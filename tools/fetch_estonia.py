@@ -18,6 +18,7 @@ DETAIL = ['102_nolv_j','103_pinnavorm_j','202_seisuveekogu_a','203_vooluveekogu_
 TILED = ['501_tee_j']
 DETAIL_FILES = [f'estonia/etak-{code}' for code in DETAIL]+[
     f'estonia/etak-{code}-{i}' for code in TILED for i in range(len(EDGES)-1)]
+CHM = 'estonia/6383_chm_suvi_2022.tif'
 
 
 def fetch(url, name):
@@ -73,6 +74,10 @@ if __name__ == '__main__':
         params=dict(lang_id=1,plugin_act='otsing',kaardiruut=sheet,andmetyyp='dem_1m_geotiff',
                     dl=1,f=f'{sheet}_dtm_1m.tif',page_id=614)
         fetch(PORTAL+urllib.parse.urlencode(params),name)
+    # Summer 2022 canopy heights, 4 m cells. Sheet 6383 (1:20 000) covers both DTM sheets.
+    params=dict(lang_id=1,plugin_act='otsing',kaardiruut=6383,andmetyyp='chm_geotiff',
+                dl=1,f=Path(CHM).name,page_id=614)
+    fetch(PORTAL+urllib.parse.urlencode(params),CHM)
     tiles = list(enumerate(zip(EDGES,EDGES[1:])))
     for i,(a,b) in tiles:
         layer(f'region401part{i}','401_hoone_ka',a,b)

@@ -1,6 +1,7 @@
 import {canvas} from './canvas.mjs';
 import {suggestCourse,landGrid,groundGrid} from './world.mjs';
 import {contours,drawLandforms,drawEarthworks,draw} from './relief.mjs';
+import {canopyPatches} from './canopy.mjs';
 import {segmentIndex} from './geometry.mjs';
 import {symbols,groundSymbols,culvertSymbols} from './details.mjs';
 
@@ -68,8 +69,16 @@ export function compose(area,layers){
     paint(f.points,f.type,{rings:f.rings,colour,ground});
     if(dots)stipple(f.rings,dots);
   }
+  const canopy=layers.find(l=>l.canopy)?.canopy;
+  const gaps=canopy&&surveyed.length?read(g):null;
   const mapped=areas.filter(f=>!f.cover).sort((a,b)=>a.type-b.type);
   for(const f of mapped)if(f.type!==4)paint(f.points,f.type,{rings:f.rings,ground:Math.min(2,f.type)});
+  if(canopy){
+    const cover=read(g);
+    for(const f of canopyPatches(canopy,area.metres,(x,y)=>cover[pixel(x,y)]===0,
+      (x,y)=>gaps&&gaps[pixel(x,y)]>=1&&gaps[pixel(x,y)]<=3))
+      paint(null,f.type,{rings:f.rings,colour:f.rough?coverStyle.rough.colour:undefined,ground:2});
+  }
   for(const f of areas)if(f.type===4)paint(f.points,4,{rings:f.rings,ground:0});
   if(elevation)contours(c,elevation,landforms);
   drawEarthworks(c,lines,s);
@@ -127,7 +136,7 @@ export function compose(area,layers){
       buildings:buildings.map(f=>({height:f.height,points:f.points.map(place),faces:f.faces,kind:f.kind,roof:f.roof})),
       fences:fences.map(f=>({kind:f.kind,points:f.points.map(place),height:f.height,style:f.style})),
       landmarks:landmarks.map(p=>({...place(p),kind:p.kind,height:p.height})),
-      land:{cols:512,rows:512,values,deep},ground:{cols:512,rows:512,values:groundGrid(labels,classes,values,size)}};
+      land:{cols:512,rows:512,values,deep},ground:{cols:512,rows:512,values:groundGrid(labels,classes,values,size)},canopy};
   }
   let low=Infinity,high=-Infinity;
   if(elevation)for(const h of elevation.values){low=Math.min(low,h);high=Math.max(high,h)}

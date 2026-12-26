@@ -159,14 +159,21 @@ export function detailModels({world,add,box,log,crown,at,tree,obstacle,surface,r
    }
  }
  // Decorative growth only on mapped vegetation, outside road and water cells.
- const {ground:floor}=world;
+ // Where a canopy model exists it decides how much light reaches the ground:
+ // thickets and gaps are lush, tall closed stands are nearly bare.
+ const {canopy,ground:floor}=world;
+ const cover=(x,z)=>{
+   const u=Math.min(canopy.cols-1,Math.floor(x/canopy.cell)),v=Math.min(canopy.rows-1,Math.floor(z/canopy.cell));
+   const h=canopy.values[v*canopy.cols+u];
+   return h<2?.13:h<=6?.34:h<=12?.12:h<=18?.06:.035;
+ };
  const bare=(x,z)=>{
    const type=floor.values[Math.min(floor.rows-1,Math.floor(z/H*floor.rows))*floor.cols+Math.min(floor.cols-1,Math.floor(x/W*floor.cols))];
    return type>=3;
  };
  for(let i=0;i<Math.min(28000,W*H/12);i++){
    const x=rand()*W,z=rand()*H,type=surface(x,z);
-   if(type!==2&&type!==3&&!(type===0&&rand()<.08))continue;
+   if(type!==2&&type!==3&&!(type===0&&rand()<(canopy?cover(x,z):.08)))continue;
    if(floor&&bare(x,z))continue;
    const h=(type===3?1.2:.46)*(.5+rand());
    add('growth',crown,x,at(x,z)+h*.35,z,h*.78,h*.68,h*.71,rand()<.5?0x537838:0x698844);

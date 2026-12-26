@@ -67,6 +67,14 @@ export function cropSurvey(area,data){
     const ring=ringsOf([outer]);
     return ring.length?[[kind,ring.concat(ringsOf(holes))]]:[];
   });
+  if(data.canopy){
+    const {cell,cols,rows,values}=data.canopy,count=Math.ceil(m/cell),crop=[];
+    for(let row=0;row<count;row++){
+      const j=Math.min(rows-1,Math.floor((z+(row+.5)*cell)/cell));
+      for(let col=0;col<count;col++)crop.push(values[j*cols+Math.min(cols-1,Math.floor((x+(col+.5)*cell*scale)/cell))]);
+    }
+    extra.canopy={cell,cols:count,rows:count,values:crop};
+  }
   if(data.credits)extra.credits=data.credits;
   return {...extra,area:[area.lat,area.lon,m],cm,buildings,trees:data.trees.map(point).filter(inside),
     marks:data.marks.map(([kind,h,p])=>[kind,h,point(p)]).filter(a=>inside(a[2])),

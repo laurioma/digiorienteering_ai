@@ -48,6 +48,13 @@ reasons. They were tuned by eye on hillshades, not in the field. Dumped or
 quarried ground is the least certain. Check a sample outdoors before relying
 on them for a competition.
 
+## Canopy
+
+The 2022 canopy height model has 4 m cells. It guides decorative undergrowth.
+A connected patch of at least 800 m² of low forest becomes light green, and a
+similar gap in the canopy becomes open land. Canopy height is only a hint of
+runnability. Laser returns near the ground would be needed to measure it.
+
 ## Diagnosing flat terrain
 
 Check the source label and elevation range in Fieldwork before investigating

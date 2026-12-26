@@ -14,6 +14,7 @@ from shapely import STRtree, transform
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
+import canopy
 from etak import TO_GPS, TO_GRID, built, features, mapped, parts, to_grid
 from landforms import along, detect, sampler
 
@@ -76,6 +77,7 @@ def survey(db):
 
 def prepare():
     CACHE.mkdir(exist_ok=True)
+    canopy.prepare(CACHE)
     for i, name in enumerate(['63831.tif', 'estonia/63832_dtm_1m.tif']):
         with Image.open(BASE / name) as im:
             if (im.size != (5000, 5000) or im.tag_v2[33922][3:5] != (530000+5000*i, 6585000)
@@ -216,6 +218,9 @@ def extract(lat, lon, metres, *, regional=False):
             for piece in clip(part!='lines',rings,metres):
                 result[part].append([kind,piece] if part=='areas' else [kind,piece[0],value])
     db.close()
+    result['canopy']=canopy.sample(CACHE,metres,lambda x,y: TO_GRID.transform(west+x/dx,south+y/dy))
+    if result['canopy']:
+        result['credits']=canopy.CREDIT
     return result
 
 

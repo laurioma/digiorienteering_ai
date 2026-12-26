@@ -29,7 +29,7 @@ export function surveyLayer(area,data,osm){
     if(kind==='Üksik kivi'||kind==='Kivihunnik')rocks.push(mark);
     else if(['Torn','Korsten','Sidemast'].includes(kind))landmarks.push(mark);
   }
-  const {landforms,lines,areas}=terrainDetail(data,{check,validPoint,paper,elevation,m});
+  const {landforms,lines,areas,canopy}=terrainDetail(data,{check,validPoint,paper,elevation,m});
   // Prefer one national footprint per matched building, retaining unmatched OSM features.
   function bounds({points}){
     let x=Infinity,y=Infinity,u=-Infinity,v=-Infinity;
@@ -69,7 +69,7 @@ export function surveyLayer(area,data,osm){
   }
   const merged=mergeLines(osm.lines||[],lines,k);
   return {source:'Geo3D · DTM · ETAK',credit:'Maa- ja Ruumiamet · Geo3D, DTM, ETAK'+(data.credits?', '+data.credits:''),
-    elevation,trees,rocks,landmarks,fences,buildings,landforms,areas,lines:merged.lines,merged:merged.report};
+    elevation,trees,rocks,landmarks,fences,buildings,landforms,areas,canopy,lines:merged.lines,merged:merged.report};
 }
 
 // Optional keys. Packs and sessions saved before they existed simply lack them.
@@ -107,8 +107,14 @@ function terrainDetail(data,{check,validPoint,paper,elevation,m}){
     check(Array.isArray(rings)&&rings.length>0&&rings.every(validRing));
     if(Object.hasOwn(cover,name))areas.push({type:cover[name],cover:name,rings:rings.map(r=>r.map(paper))});
   }
+  const canopy=data.canopy??undefined;
+  if(canopy!==undefined){
+    const {cell,cols,rows,values}=canopy;
+    check(cell>=1&&cell<=50&&[cols,rows].every(v=>Number.isInteger(v)&&v*cell>=m&&(v-2)*cell<m)&&
+      Array.isArray(values)&&values.length===cols*rows&&values.every(v=>Number.isInteger(v)&&v>=0&&v<=60));
+  }
   check(data.credits==null||typeof data.credits==='string'&&data.credits.length<=200);
-  return {landforms,lines,areas};
+  return {landforms,lines,areas,canopy};
 }
 // National slope lines have no recorded direction. Orient them by the terrain
 // and leave out those the elevation model does not confirm.

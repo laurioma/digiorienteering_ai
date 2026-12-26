@@ -1,10 +1,13 @@
 """Check the survey tools on synthetic terrain. Needs requirements-estonia.txt; skipped without it."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import numpy as np
 
 try:
     from shapely.geometry import LineString, MultiPolygon, Point, box
+    import canopy
     import estonia
     import etak
     import landforms
@@ -111,3 +114,16 @@ class LayerTest(unittest.TestCase):
         wall = lambda x,y: 2.5 if abs(x)<2 else 1. if x<0 else 0.
         self.assertEqual(etak.wall_height(line,wall), 1.5)
         self.assertIsNone(etak.wall_height(line,lambda x,y: 5.))
+
+
+class CanopyTest(unittest.TestCase):
+    def test_cells(self):
+        with TemporaryDirectory(dir=Path(__file__).parent) as name:
+            self.assertIsNone(canopy.sample(name,8,None))
+            grid = np.zeros((10,10), np.uint8)
+            grid[8,1], grid[7,2] = 5, 9
+            np.save(Path(name)/'canopy.npy', grid)
+            # The square's south-west corner is the corner of row 8, column 1.
+            corner = canopy.WEST+4, canopy.NORTH-36
+            result = canopy.sample(name,6,lambda x,y: (corner[0]+x,corner[1]+y))
+            self.assertEqual(result, dict(cell=4, cols=2, rows=2, values=[5,0,0,9]))
