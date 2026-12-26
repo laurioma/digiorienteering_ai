@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pine Ridge · Orienteering</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#173531;color:#fffdf0;font-family:system-ui,sans-serif;overflow:hidden;font-variant-numeric:tabular-nums}
+canvas{display:block;touch-action:none;cursor:grab}aside,header,footer,#hud,#msg,#map{position:fixed;pointer-events:none}
+header,#hud,footer,#msg{display:flex;align-items:center;gap:14px;background:#102e27ed;border:1px solid #ffffff25;border-radius:12px;padding:13px 18px;font-size:14px}
+header{left:3vw;top:4vh;font-size:18px;font-weight:650}i{display:inline-block;width:21px;height:21px;background:linear-gradient(135deg,#fff 50%,#fe6028 50%);transform:rotate(-8deg)}
+#hud{top:4vh;right:3vw}#bearing{color:#d8f78e;font-weight:650}#time{font-family:monospace;font-size:16px}
+aside{left:5vw;bottom:10vh;max-width:min(410px,90vw);border-radius:18px;background:#102e27f5;padding:30px;pointer-events:auto;box-shadow:0 12px 50px #102e2744}
+h1{font-size:clamp(34px,4vw,48px);font-weight:550;letter-spacing:-.05em;margin:8px 0 16px}
+p{font-size:15px;line-height:1.55;color:#e3eadf}small{color:#d8f78e;letter-spacing:.14em;font-size:11px;font-weight:700}
+button{color:#142e23;cursor:pointer;background:#d8f78e;border:0;border-radius:9px;padding:15px 20px;font:bold 16px system-ui;width:100%;margin-top:8px}
+footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#msg{bottom:15vh;background:#f8feeb;color:#172e28;font-weight:650}
+#map{right:4vw;top:50%;transform:translateY(-47%) rotate(2deg);width:min(47vw,72vh);background:#fffdf1;color:#122821;border-radius:4px;padding:12px;box-shadow:0 15px 30px #17281b4d}
+#map img{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain}
+#map b{display:flex;justify-content:space-between;align-items:center;padding:5px;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:850px){#map{width:min(68vw,61vh)}aside{left:4vw;bottom:4vh;padding:18px;max-width:42vw}header,#hud,footer{font-size:12px;gap:6px;padding:10px}aside p{font-size:13px}body:not(.running) #map{width:44vw}footer{max-width:96vw;white-space:normal}}
+@media(max-width:580px){header{display:none}aside{max-width:92vw}body:not(.running) #map{display:none}#map{width:92vw}}
+</style>
+<body>
+<header><i></i><span id="place"></span></header>
+<div id="hud"><span id="bearing">N 000°</span> · <span id="next">Control 1</span> · <span id="time">00:00</span></div>
+<div id="map"><b><span id="title"></span><span>↑ N</span></b><img alt="Orienteering course map" src="data:image/png;base64,__PNG__"><b><span id="scale"></span><span id="contours"></span></b></div>
+<aside id="panel"><small id="tag">ORIENTEERING &nbsp; / &nbsp; FIELD TEST</small><h1 id="heading">Find your line</h1>
+<p id="intro"></p><p>Use WASD to move, Shift to run and drag to look. Press M for your map and F to punch within 5 metres.</p>
+<button id="start">Start course &nbsp; →</button></aside>
+<footer hidden>WASD move &nbsp; · &nbsp; Drag to look &nbsp; · &nbsp; Shift run &nbsp; · &nbsp; M map &nbsp; · &nbsp; F punch &nbsp; · &nbsp; R restart</footer>
+<div id="msg" hidden></div>
+<script id="data" type="application/json">__WORLD__</script>
+<!--
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+-->
+<script>__BUNDLE__</script></body></html>
