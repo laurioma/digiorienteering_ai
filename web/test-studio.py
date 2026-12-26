@@ -64,7 +64,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     page.keyboard.press('v')
     assert preview.locator('#locator').count() == 0
     assert preview.locator('#next').inner_text() == 'Control 1'
-    assert preview.locator('#compass').is_hidden()
+    assert preview.locator('#compass').is_visible()
     page.keyboard.press('c')
     preview.locator('#compass').wait_for()
     page.keyboard.press('b')

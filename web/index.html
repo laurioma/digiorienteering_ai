@@ -47,7 +47,7 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 <body>
 <header><i></i><span id="place"></span></header>
 <div id="hud"><span id="bearing">N 000°</span> · <span id="next">Control 1</span> · <span id="time">00:00</span></div>
-<div id="compass" hidden>
+<div id="compass">
 <svg id="dial" viewBox="-80 -80 160 160" text-anchor="middle" aria-label="Set azimuth by dragging the compass">
 <circle r="71" fill="#102e27ed" stroke="#e9ecd6" stroke-width="3"/>
 <g id="rose"><path d="M0 -40L7 0H-7Z" fill="#ff4939"/><path d="M0 40L7 0H-7Z" fill="white"/></g>
@@ -62,9 +62,9 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 <button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit whole map">Fit</button><button id="plus" aria-label="Zoom in">+</button>
 <button id="close" aria-label="Close map">×</button></div></div>
 <aside id="panel"><small id="tag">ORIENTEERING &nbsp; / &nbsp; FIELD TEST</small><h1 id="heading">Find your line</h1>
-<p id="intro"></p><p>Move with WASD or ↑ ↓. Move the mouse to look. Esc releases it. Run at 35 km/h. Hold Shift to walk at 15 km/h. Terrain affects speed. Left-click or M for the map. Right-click or C for the compass. Double-click or B to set a bearing. Pass within 5 metres of each flag to punch automatically.</p>
+<p id="intro"></p><p>Move with WASD or ↑ ↓. Move the mouse to look. Esc releases it. Run at 35 km/h. Hold Shift to walk at 15 km/h. Terrain affects speed. Left-click or M for the map. The compass stays visible. Double-click or B to set a bearing. Pass within 5 metres of each flag to punch automatically.</p>
 <button id="start">Start course &nbsp; →</button></aside>
-<footer hidden>WASD / ↑↓ move · Shift walk · Left / M map · Right / C compass · Double-click / B bearing · R restart</footer>
+<footer hidden>WASD / ↑↓ move · Shift walk · Left / M map · Double-click / B bearing · R restart</footer>
 <div id="msg" hidden></div>
 <script id="data" type="application/json">__WORLD__</script>
 <!--

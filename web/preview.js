@@ -323,7 +323,7 @@ function zoomMap(factor,cx=0,cy=0){
  panX=cx+(panX-cx)*ratio;panY=cy+(panY-cy)*ratio;
  zoom=next;positionMap();
 }
-const field=renderer.domElement,instrument=el('compass');
+const field=renderer.domElement;
 let clickTimer;
 function look(){
  field.focus({preventScroll:true});
@@ -341,13 +341,8 @@ function showMap(open,setting=false){
 }
 function toggleMap(){showMap(map.hidden)}
 function toggleBearing(){
- instrument.hidden=false;
  const enter=!navigation.setting;
  showMap(enter,enter);
-}
-function toggleCompass(){
- if(navigation.setting)showMap(true);
- instrument.hidden=!instrument.hidden;
 }
 view.addEventListener('wheel',e=>{
  e.preventDefault();
@@ -385,7 +380,7 @@ el('contours').textContent=world.interval?world.interval+' m contours':g?'Height
 el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.';
 function reset(){
  x=spawn.x;z=spawn.z; yaw=0;pitch=-.056;index=0;start=performance.now();last=start;until=0;
- clearTimeout(clickTimer);clickTimer=null;instrument.hidden=true;navigation.reset();keys.clear();msg.hidden=true;fitMap();
+ clearTimeout(clickTimer);clickTimer=null;navigation.reset();keys.clear();msg.hidden=true;fitMap();
 }
 reset();
 el('start').onclick=()=>{
@@ -414,17 +409,12 @@ window.onkeydown=e=>{
  if(e.code.startsWith('Arrow'))e.preventDefault();
  keys.add(e.code); if(e.repeat)return;
  if(e.code==='KeyM')toggleMap();
- if(e.code==='KeyC')toggleCompass();
  if(e.code==='KeyB')toggleBearing();
  if(e.code==='KeyR'){reset();showMap(false)}
 };
 window.onkeyup=e=>keys.delete(e.code);
 window.onblur=()=>{keys.clear();pointer=null;clearTimeout(clickTimer);clickTimer=null};
 window.oncontextmenu=e=>{if(active)e.preventDefault()};
-window.onmousedown=e=>{
- if(!active||e.button!==2)return;
- e.preventDefault();toggleCompass();
-};
 field.onclick=handleClick;
 function handleClick(){
  if(!active)return;

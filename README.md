@@ -101,7 +101,7 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
 
 ### Controls
 
-Left-click or M toggles the map. Right-click or C toggles the compass.
+Left-click or M toggles the map. The compass stays visible during the run.
 Double-click or press B to set a bearing. Click your estimated position on the
 north-up map, then the destination. Press B again to run with the compass open.
 Drag the map to pan or scroll to zoom. Esc releases the mouse.
