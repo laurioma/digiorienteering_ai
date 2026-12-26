@@ -101,7 +101,7 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
 
 Drag the compass to set a target azimuth, or click Lock to hold the current bearing. Right-drag between two points on the north-up map to measure a bearing. Follow the green arrow and click the target readout to clear it.
 
-Use WASD or ↑/↓ to run, hold Shift to walk and ←/→ or mouse drag to turn. Press M
+Use WASD or ↑/↓ to run at 35 km/h, hold Shift to walk at 15 km/h on open ground and ←/→ or mouse drag to turn. Press M
 to read the map and R to restart. Controls and finish register automatically within 5 metres. The timer
 includes map reading. The north-up map hides your location.
 

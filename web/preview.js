@@ -402,7 +402,8 @@ function frame(t){
  requestAnimationFrame(frame);
  const dt=clamp((t-last)/1000,0,.05);last=t;
  if(active){
-  const step=dt*(keys.has('ShiftLeft')||keys.has('ShiftRight')?3.7:7)*(movement[surface(x,z)]??1);
+  const kmh=keys.has('ShiftLeft')||keys.has('ShiftRight')?15:35;
+  const step=dt*(kmh/3.6)*(movement[surface(x,z)]??1);
   const forward=keys.has('KeyW')||keys.has('ArrowUp');
   const backward=keys.has('KeyS')||keys.has('ArrowDown');
   const a=forward-backward,b=keys.has('KeyD')-keys.has('KeyA');
