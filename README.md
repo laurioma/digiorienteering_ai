@@ -33,7 +33,7 @@ API. Standalone pages try Overpass directly, subject to browser and service rest
 
 ## Make a course
 
-1. Choose **OpenStreetMap**. Drag or click the map to centre the highlighted
+1. Choose **Change area**. Drag or click the map to centre the highlighted
    square, or enter latitude and longitude in decimal degrees. Choose 500 m,
    1 km or 2 km and click **Load area**. This replaces the current session.
    The hosted studio requests visible preview tiles from tile.openstreetmap.org.

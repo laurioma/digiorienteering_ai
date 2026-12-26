@@ -20,7 +20,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     page.wait_for_selector('#objects:not(:empty)')
     assert page.locator('header input, header label').count() == 0
     assert 'image' not in page.inner_text('header').lower()
-    page.click('#openWorld')
+    page.click('#changeArea')
     page.wait_for_selector('#areaMap .leaflet-overlay-pane path')
     before = page.input_value('#lon')
     page.locator('#areaMap').click(position={'x': 415, 'y': 240})
@@ -186,7 +186,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     hosted.route(re.compile('^https?:'),respond)
     hosted.goto('http://fieldwork.test/studio/')
     hosted.wait_for_selector('#objects:not(:empty)')
-    hosted.click('#openWorld')
+    hosted.click('#changeArea')
     hosted.fill('#lat','59.3925')
     hosted.fill('#lon','24.6905')
     hosted.click('#useArea')
@@ -204,7 +204,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     hosted.wait_for_selector(opened)
     assert requests == ['osm','survey']
     assert hosted.inner_text('#source') == 'OpenStreetMap'
-    hosted.click('#openWorld')
+    hosted.click('#changeArea')
     assert hosted.is_checked('#regional')
     game = browser.new_page()
     game.on('pageerror',lambda e: errors.append(str(e)))

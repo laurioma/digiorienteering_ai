@@ -56,7 +56,7 @@ function install(a,data,course,regional=null,wanted=!!regional){
   $('objects').textContent=scene.summary;
   setMode('pan');fit();
 }
-$('openWorld').onclick=$('changeArea').onclick=()=>{
+$('changeArea').onclick=()=>{
   $('regional').checked=useSurvey;
   $('lat').value=area.lat;$('lon').value=area.lon;$('area').value=area.metres;
   $('areaStatus').textContent='Loading an area replaces the course. Survey coverage includes central Nõmme. The full square must fit inside the survey.';
