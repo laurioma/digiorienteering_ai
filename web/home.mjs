@@ -85,6 +85,12 @@ function showResult(){
   $('submit').textContent=user?'Save my time':'Save my time with Google';
 }
 async function signIn(){
+  const settings=await fetch(SERVICE_URL+'/auth/v1/settings',{headers:{apikey:PUBLIC_KEY}});
+  if(!settings.ok||!(await settings.json()).external?.google){
+    const message='Google sign-in is not enabled yet. You can still run as a guest.';
+    if(!$('result').hidden)$('hint').textContent=message;
+    throw Error(message);
+  }
   const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:base}});
   if(error)throw error;
 }

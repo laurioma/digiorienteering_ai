@@ -32,8 +32,8 @@ jobs:
       - run: python -m unittest discover -s tools
       - run: npm --prefix web run studio
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://sxkxjdkxcenhxagwqdmu.supabase.co' }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_IeouWa3A_0nLIpnQbT3iqQ_Dq5i_lHR' }}
       - name: Stage Fieldwork and redirect existing links
         run: |
           mkdir -p _site/studio _site/play
