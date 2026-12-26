@@ -61,7 +61,7 @@ with sync_playwright() as pw:
         expect(page.locator("#touch-controls")).to_be_visible()
         expect(page.locator("#track")).to_be_hidden()
         assert not page.evaluate("!!document.pointerLockElement")
-        for selector in ["#move", "#touch-map", "#touch-bearing", "#restart"]:
+        for selector in ["#move", "#touch-map", "#touch-bearing"]:
             box = page.locator(selector).bounding_box()
             assert 0 <= box["x"] and box["x"] + box["width"] <= width, selector
             assert 0 <= box["y"] and box["y"] + box["height"] <= height, selector
@@ -90,7 +90,8 @@ with sync_playwright() as pw:
         expect(page.locator("#azimuth")).to_contain_text("090°")
         page.locator("#touch-bearing").tap()
         expect(page.locator("#map")).to_be_hidden()
-        page.locator("#restart").tap()
+        assert page.locator("#touch-actions button").count() == 2
+        page.keyboard.press("r")
         page.locator('#bearing:has-text("000°")').wait_for()
         pad = page.locator("#move").bounding_box()
         stick = point(pad, dy=-pad["width"] * .32)
@@ -135,7 +136,7 @@ with sync_playwright() as pw:
         light = brightness(page)
         assert light > 120, light
         assert not errors, errors
-        print(f"{width}x{height}: touch look, map, zoom, bearing, restart, movement-to-finish and night start passed")
+        print(f"{width}x{height}: touch look, map, zoom, bearing, movement-to-finish and night start passed")
         context.close()
 
     context = browser.new_context(viewport=dict(width=1280, height=800))

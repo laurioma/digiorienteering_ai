@@ -451,8 +451,7 @@ function reset(){
  clearTimeout(clickTimer);clickTimer=null;navigation.reset();keys.clear();touch.reset();msg.hidden=true;fitMap();
 }
 const touch=touchControls({field,pad:el('move'),knob:el('knob'),
- buttons:[[el('touch-map'),toggleMap],[el('touch-bearing'),toggleBearing],
- [el('restart'),()=>{if(active){reset();showMap(false)}}]],
+ buttons:[[el('touch-map'),toggleMap],[el('touch-bearing'),toggleBearing]],
  look:(dx,dy)=>{
   if(!active||!map.hidden)return;
   yaw+=dx*.004;pitch=clamp(pitch-dy*.004,-1.3,1.3);
