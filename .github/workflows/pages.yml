@@ -31,14 +31,12 @@ jobs:
       - run: npm --prefix web test
       - run: python -m unittest discover -s tools
       - run: npm --prefix web run studio
-      - run: python tools/build.py --out generated-demo --html PineRidge.html
-      - name: Stage public pages only
+      - name: Stage Fieldwork and redirect existing links
         run: |
           mkdir -p _site/studio _site/play
-          cp deploy/index.html _site/index.html
-          python -c "from PIL import Image; Image.open('generated-demo/Map.png').resize((720,720), Image.Resampling.LANCZOS).save('_site/course.png')"
-          cp Fieldwork.html _site/studio/index.html
-          cp PineRidge.html _site/play/index.html
+          cp Fieldwork.html _site/index.html
+          cp deploy/redirect.html _site/studio/index.html
+          cp deploy/redirect.html _site/play/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

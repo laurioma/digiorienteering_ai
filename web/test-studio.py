@@ -17,7 +17,17 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.set_content((root/'Fieldwork.html').read_text(encoding='utf8'))
-    page.wait_for_function("document.querySelector('#filename').textContent.includes('Demo')")
+    page.wait_for_selector('#objects:not(:empty)')
+    page.click('#openWorld')
+    page.wait_for_selector('#areaMap .leaflet-overlay-pane path')
+    before = page.input_value('#lon')
+    page.locator('#areaMap').click(position={'x': 415, 'y': 240})
+    assert page.input_value('#lon') != before
+    page.select_option('#area', '1000')
+    page.fill('#lat', '59.39')
+    page.keyboard.press('Tab')
+    assert page.input_value('#lat') == '59.39'
+    page.click('#cancelArea')
 
     def save(button, name):
         page.click('#export')
@@ -25,71 +35,62 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
             page.click('#'+button)
         download.value.save_as(tmp/name)
 
-    def load(path, title):
+    save('unity', 'original.zip')
+    for ext in ['jpg','tiff','pdf','webp','png']:
+        path = tmp/('course.'+ext)
+        Image.new('RGB',(680,680),'lightblue').save(path)
         page.set_input_files('#file', path)
-        page.wait_for_function("title => document.querySelector('#filename').textContent===title", arg=title)
-        assert 'candidate' in page.inner_text('#status')
+        page.wait_for_selector('#align[open]')
+        page.fill('#angle','15')
+        page.click('#applyImage')
+        assert page.inner_text('#filename') == path.name
 
-    save('unity', 'demo.zip')
-    with ZipFile(tmp/'demo.zip') as archive:
-        world = json.loads(archive.read('World.json'))
-        assert world['spawn'] == {'x': 155, 'z': 32}
-        assert len(world['controls']) == 5
+    save('unity','aligned.zip')
+    with ZipFile(tmp/'original.zip') as a, ZipFile(tmp/'aligned.zip') as b:
+        assert a.read('World.json') == b.read('World.json')
+        assert a.read('Map.png') != b.read('Map.png')
+        world = json.loads(a.read('World.json'))
+        assert world['sources'] == ['OpenStreetMap','Geo3D · DTM · ETAK']
+        assert len(world['trees']) > 3000
+        assert world['elevation']['cols'] == 501
+        assert max(world['elevation']['values']) - min(world['elevation']['values']) > 30
+        assert world['fences'] and world['buildings'][0]['faces']
+        assert world['features'] and world['buildings']
+        assert 0 in world['land']['values']
+
     page.click('#play')
     preview = page.frame_locator('#game')
     preview.locator('#start').click()
+    page.keyboard.down('v')
+    preview.locator('#locator').wait_for(state='visible')
+    assert 'Control 1' in preview.locator('#locator').inner_text()
+    page.keyboard.up('v')
+    preview.locator('#locator').wait_for(state='hidden')
     page.keyboard.press('m')
     preview.locator('#map').wait_for(state='visible')
-    preview.locator('#plus').click()
-    assert 'scale(' in preview.locator('#sheet').get_attribute('style')
     page.click('#play')
-
-    for ext in ['jpg','tiff','pdf','webp','png']:
-        path = tmp/('course-'+ext+'.'+ext)
-        Image.open(root/'web/demo.png').resize((680,680)).save(path)
-        load(path,path.stem)
-
-    def drag(x,y,u,v):
-        page.mouse.move(x,y)
-        page.mouse.down()
-        page.mouse.move(u,v,steps=6)
-        page.mouse.up()
-
-    page.click('#crop')
-    drag(770,300,1040,630)
-    page.click('#measure')
-    page.mouse.click(750,300)
-    page.mouse.click(900,300)
-    page.fill('#known','300')
-    page.click('#apply')
-    page.click('#classes button:nth-child(2)')
-    drag(790,480,860,520)
     page.click('#course')
     for x,y in [(800,600),(900,400),(700,300)]:
         page.mouse.click(x,y)
     page.click('#pan')
-    drag(900,400,920,420)
     save('unity','a.zip')
     save('browser','run.html')
     save('session','edit.fieldwork')
-    page.click('#demo')
-    page.wait_for_function("document.querySelector('#filename').textContent.includes('Demo')")
-    load(tmp/'edit.fieldwork','course-png')
+    page.click('#baseMap')
+    page.set_input_files('#file', tmp/'edit.fieldwork')
+    page.wait_for_function("document.querySelector('#filename').textContent==='course.png'")
     save('unity','b.zip')
     with ZipFile(tmp/'a.zip') as a, ZipFile(tmp/'b.zip') as b:
         world = json.loads(a.read('World.json'))
         assert world == json.loads(b.read('World.json'))
         assert a.read('Map.png') == b.read('Map.png')
         assert len(world['controls']) == 2
-        # The 150 px baseline is 300 m. First flag was dragged to 120 px east, 180 px north.
-        assert abs(world['controls'][0]['x']-world['spawn']['x']-240)<0.01
-        assert abs(world['controls'][0]['z']-world['spawn']['z']-360)<0.01
     game = browser.new_page()
     game.on('pageerror',lambda e: errors.append(str(e)))
     game.set_content((tmp/'run.html').read_text(encoding='utf8'))
     game.wait_for_selector('#start')
     assert json.loads(game.text_content('#data')) == world
-    assert game.inner_text('#place') == 'course-png'
+    assert game.inner_text('#place') == world['name']
     assert not errors, errors
     browser.close()
-    print('Studio import, embedded preview, calibration, course editing, round trip and export parity passed.')
+    print('Studio import, embedded preview, alignment, course editing, round trip and export parity passed.')

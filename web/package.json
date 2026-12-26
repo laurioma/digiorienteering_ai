@@ -1,12 +1,14 @@
 {
   "private": true,
   "scripts": {
+    "start": "node serve.mjs",
     "build": "esbuild preview.js --bundle --minify --outfile=preview.bundle.js",
     "studio": "npm run build && node package-studio.mjs",
     "test": "node --test test-*.mjs"
   },
   "dependencies": {
     "fflate": "0.8.2",
+    "leaflet": "1.9.4",
     "pdfjs-dist": "5.4.624",
     "three": "0.180.0",
     "utif": "3.1.0"

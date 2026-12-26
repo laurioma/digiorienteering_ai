@@ -1,70 +1,128 @@
-# Fieldwork • Orienteering simulator
+# Fieldwork · Orienteering simulator
 
-Two game frontends share the same world data and navigation map. The image editor and the Three.js game run in a current desktop browser. The Unity frontend is a set of scripts and resources for a Unity 6 URP project.
+[Open Fieldwork](https://laurioma.github.io/digiorienteering_ai/) · [Offline studio](Fieldwork.html) · [Hosting guide](deploy/README.md)
 
-| Open | Purpose |
-| --- | --- |
-| [Fieldwork.html](Fieldwork.html) | Convert a raster map, correct the result, set a course and explore it |
-| [PineRidge.html](PineRidge.html) | Play the original generated course with actual hills |
-| [Hosting guide](deploy/README.md) | Serve both pages and an optional Unity Web build using HTTPS |
+Generate a course from OpenStreetMap, align an optional navigation image, and run in 3D.
+The Nõmme sample includes surveyed terrain, vegetation and structures. Uncheck
+**Use Estonian survey data** before loading it to compare with OSM alone.
 
-## Try an image
+Run `npm --prefix web start` with Node 22.13+ and open [local Fieldwork](http://127.0.0.1:5181/).
+The local server requests only the chosen geographic area from the public Overpass
+API. Standalone pages try Overpass directly, subject to browser and service restrictions.
 
-1. Download and open Fieldwork.html in desktop Chrome or Edge. It contains all runtime code. Use **Open map** or drop an image. Supported inputs include PNG, JPEG, WebP, browser-decodable images, single TIFF pages and the first page of a PDF. Use an unmarked, north-up map. The default Pine Ridge example has known scale and boulders.
-2. **Crop area** by dragging a rectangle inside the map border to avoid titles, legends and margins. Cropping keeps the current metres per pixel and regenerates suggested controls. Undo restores the previous crop.
-3. Enter the width of the cropped area **in metres**, or click **Measure two points**, click both ends of a known distance, enter its metres and click **Set scale**. A scale ratio by itself cannot determine ground distances without the image's print dimensions. Until calibrated a new upload uses one metre per working pixel.
-4. Compare **Original** with **Detected**. Choose a terrain brush and drag to correct areas. Paint forest or another class over a false trail to remove it. Switch off automatic trails to trace paths yourself. Use **Boulder** to place rocks. Zoom with the wheel and hold Shift while dragging to pan. Undo reverses edits. A source colour estimate is available on hover over each brush.
-5. Check every suggested marker. Drag a marker in **Pan** mode, or select **New course** and click start, then each control and finally the finish. Upload a clean map to avoid duplicate printed controls. The generator cannot identify forbidden areas reliably.
-6. Select **Run 3D** to open Three.js next to the map. Click Start course inside the game. Use M to open the map, the wheel to zoom and drag to pan. Close 3D to return to the full editor. Editing invalidates the run.
-7. **Export** downloads either a standalone Three.js HTML game, a Unity ZIP containing World.json and Map.png, or an editable .fieldwork session. Open the latter through Open map. Save before closing or switching maps. Sessions contain the entire resized sheet, including pixels outside the crop. HTML and Unity exports contain the cropped map. Only share maps you have rights to publish.
+1. Choose **OpenStreetMap**. Drag or click the map to centre the highlighted
+   square, or enter latitude and longitude in decimal degrees. Choose 500 m,
+   1 km or 2 km and click **Load area**. This replaces the current session.
+   The hosted studio requests visible preview tiles from tile.openstreetmap.org.
+   Opening the HTML directly shows the current generated map instead.
+2. Use the generated navigation map or **Open image** (PNG, JPEG, WebP, TIFF or first
+   PDF page). Drag, scale and rotate the image against matching OSM landmarks.
+   Opacity is for alignment. The game uses the aligned image at full opacity, with
+   the OSM map visible beyond its edges. **Use OSM map** switches back. Select
+   **Align image** to restore or adjust the image.
+3. Choose **New course**, click the start, controls and finish, then choose **Pan**
+   to move markers. Review suggested controls for access and reachability.
+4. **Run 3D** opens the browser preview. Press M for the navigation map.
+   Hold V for an optional direction and distance hint to the next flag.
+   Flags can stand up to 3.2 m beside an obstacle. The 5 m punch radius
+   remains centred on the mapped point.
+5. Export a standalone game, a Unity ZIP (Map.png and World.json) or an editable
+   .fieldwork session. Open sessions with **Open image**. Version 2 sessions include
+   the OSM extract and full resized image, including parts outside the area. Earlier
+   raster sessions are incompatible. Images stay local. Share only permitted maps.
 
-For Unity, extract both ZIP files into the project's Assets/Resources folder alongside TrailLit.mat. Keep the texture's original aspect ratio (Non Power of 2 set to None, max size at least 2048). The Unity map supports wheel or +/- zoom, dragging or WASD to pan and 0 to reset. See setup below.
+### Regional survey data
 
-### Accuracy and limits
+The local server can add survey data to custom areas between Harku and Nõmme.
+The whole square must fit inside the available terrain sheets and the study
+bounds (59.366–59.400 N, 24.560–24.706 E). Municipal datasets can have gaps.
+Try 59.380, 24.600 with 2 km selected. Other locations use OSM alone.
+Static hosting includes survey data for the Nõmme sample only. Survey data is stored in saved
+sessions, so it remains available when reopening them offline.
 
-- The conversion uses colour thresholds adjusted for paper and green ink, followed by dark-line thinning, dashed-line linking and manual corrections. Black fences, north lines or text can become trails. Symbols, building footprints, olive restricted areas and contour heights are not automatically reconstructed. Blue ink can represent marshes or lines. Check the classifications.
-- The source is flattened on white and resized to at most 1600 px along the longer edge. Inputs are limited to 48 MB, with a 48 megapixel check on decoded bitmaps. Some TIFF encodings, encrypted PDFs and PDFs requiring external fonts may fail. Work on small map sections for best results.
-- **Image-based worlds are flat.** Brown lines remain visible on the paper map. The separately generated Pine Ridge game uses its original elevation grid. Map-up is game north. There is no geographic registration or automatic LiDAR download.
-- Both exports use the same metre coordinates, paths, trees, control points, boulders and land cells. Land row 0 is south. The six codes are forest, open, light green, dense, water and trail (0–5). Movement multipliers are 1, 1, 0.78, 0.48, 0.35 and 1. Water can be crossed. Trees are seeded with a capped sample budget and thin out on very large maps. Land cells are limited to 512 per side. Different renderers use their own meshes and lighting.
-- Editor sessions store editable state and recompute detections on load. The ZIP and standalone HTML freeze the result for a particular version. No map data is sent to a server by the editor.
+To prepare the optional local cache, use a
+Python 3.11+ virtual environment named .venv in the repository root. Activate it,
+then run these commands. Allow several GB of disk space. Downloads are skipped
+for files already present in Builds.
 
-### Rebuild both web frontends
+~~~sh
+python -m pip install -r requirements-estonia.txt
+python tools/fetch_estonia.py
+python tools/estonia.py prepare
+npm --prefix web start
+~~~
 
-Use Node 22.13+ and Python with requirements.txt. Run these commands from the repository root.
+The server uses .venv when present or FIELDWORK_PYTHON for a custom interpreter.
+To regenerate the embedded survey pack, run `python tools/estonia.py sample`
+then `npm --prefix web run studio`. Keep the OSM samples and survey centres aligned.
 
-```sh
+- [Geo3D](https://geoportaal.maaruum.ee/est/ruumiandmed/geo3d/laadi-3d-andmed-alla-p833.html)
+  supplies Harku and Tallinn crown centres, diameter, height and coniferous or
+  deciduous classification. A crown may represent a group. Trunk placement and
+  tree meshes are approximations. The paper map shows individual OSM tree symbols.
+- [DTM sheets 63831 and 63832](https://geoportaal.maaruum.ee/est/ruumiandmed/korgusandmed/laadi-korgusandmed-alla-p614.html)
+  provide 1 m ground elevations. The game samples 501 × 501 grid nodes at
+  1, 2 or 4 m spacing for 500 m, 1 km or 2 km areas. The map uses 2.5 m contours.
+  Positions are transformed to EPSG:3301 and heights remain in EH2000.
+- [ETAK](https://geoportaal.maaruum.ee/est/teenused/wms-wfs-wcs-teenused-p65.html)
+  supplies building footprints linked by ID to Geo3D LOD2 walls and roofs.
+  Missing models use extrusions. Fences, walls, rock piles, stones, chimneys,
+  masts and towers use simplified shapes. Fence lines are visual and passable.
+  Overlapping sources are matched approximately. Survey years can differ.
+- DTM, Geo3D and ETAK © Maa- ja Ruumiamet. Sample extracted 26 December 2026.
+  The Three.js preview and standalone browser game render the survey layers.
+  The Unity ZIP carries the world data. Its existing renderer does not implement
+  the new buildings, fences, detailed vegetation or tower models.
+
+### Data and limits
+
+- The OSM adapter produces map features in a shared 1024 × 1024 north-up coordinate
+  system. The world composer accepts multiple layers. Navigation images never
+  supply objects or change world geometry. Course markers are user or editor placed.
+- Roads, paths, waterways, common land cover, buildings and individual tree and rock
+  nodes are supported. Woods affect ground cover only. Sparse mapping means sparse
+  scenery. Unclassified ground is open. Without a survey the terrain is flat.
+  Water is passable. Heights and road widths use estimates when necessary.
+- Coverage depends on returned OSM objects. Large enclosing areas, complex relations
+  and features crossing the boundary can be incomplete. Local metre conversion is
+  approximate. The map is a simulation, not a surveyed course.
+- Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+  under the Open Database License (ODbL). The filtered Nõmme extract is available
+  in [web/nomme.json](web/nomme.json) under ODbL. Run `node web/update-sample.mjs`
+  then rebuild the studio to refresh it.
+
+### Controls
+
+Use WASD or ↑/↓ to move, Shift to run and ←/→ or mouse drag to turn. Press M
+to read the map, F to punch within 5 metres and R to restart. The timer
+includes map reading. The north-up map hides your location.
+
+### Build and test
+
+Use Node 22.13+ and Python 3.11+ from the repository root.
+
+~~~sh
 npm --prefix web ci
 npm --prefix web test
 npm --prefix web run studio
+python -m pip install -r requirements.txt
 python -m unittest discover -s tools
-python tools/build.py --out generated-demo --html PineRidge.html
-```
+~~~
 
-The studio command rebuilds the preview bundle and embeds the game in Fieldwork.html. The last command builds the separate Pine Ridge demo without changing your imported Unity resources. For optional browser checks install the Python playwright package and Chromium, then run `python web/test-studio.py`. Set CHROMIUM to a specific browser executable if desired.
-
-## Pine Ridge
-A first-person orienteering prototype for a desktop browser and Unity 6. The supplied 320 × 320 m forest is original. Its four numbered controls are on boulders and the double circle is a trail junction. Terrain and contours come from one grid with 2.5 m contour spacing. The map stays north up and hides the player.
-
-## Play the standalone preview
-Open PineRidge.html in a desktop browser supporting WebGL 2. The file is self-contained. Click Start course. Use WASD to move, Shift to run, drag to look or turn with the left/right arrows. M shows the map. F punches the next flag within 5 metres. R restarts. The compass bearing increases clockwise from north. The time includes map reading.
-
-The preview uses Three.js. Unity and the preview use the same positions, landforms and course, with different meshes, lighting, speed and camera handling.
+For browser checks install Python Playwright and Chromium, then run
+`python web/test-studio.py`. Set CHROMIUM to a specific browser executable if desired.
 
 ## Use in Unity
 1. Create a fresh Unity 6 Universal 3D (URP) project. Use the Input System package with Active Input Handling set to Input System Package (New) or Both.
-2. Copy the contents of the supplied Assets folder into the project's Assets folder. Use an empty 3D scene, optionally with a main camera and a directional light. No prefab setup is required. Explore creates the runtime scene on entering Play Mode.
-3. Press Play and click to capture the mouse. Move the mouse to turn. Esc releases it and pauses. Close the map with M to move and punch. The fifth control is the finish.
+2. Copy the contents of the supplied Assets folder into the project's Assets folder. Export a Unity ZIP from Fieldwork and place World.json and Map.png in Assets/Resources. Use an empty 3D scene, optionally with a main camera and a directional light. No prefab setup is required. Explore creates the runtime scene on entering Play Mode.
+3. Press Play and click to capture the mouse. Move the mouse to turn. Esc releases it and pauses. Close the map with M to move and punch. The last control is the finish.
 4. For Web, install Unity Web Build Support, save and add the scene to a Web build profile, then use Build And Run. Compilation and Web export still need verification on a machine with Unity installed.
 
-## Generate a map
-Use Python 3.11 or newer from the directory containing this file. The default destination overwrites the generated World.json and Map.png. Keep both files together.
+## Import OCAD 9
 
-```sh
-python -m pip install -r requirements.txt
-python -m unittest discover -s tools
-python tools/build.py --html PineRidge.html
+~~~sh
 python tools/build.py my-map.ocd --out imported --html imported.html
-```
+~~~
 
 Replace my-map.ocd with your authorized OCAD 9 file. Inspect imported.html, then copy imported/World.json and imported/Map.png into Unity's Assets/Resources to use that course. Large maps may require cropping beforehand for browser performance. The browser preview is embedded at build time. After changing web/preview.js run npm ci and npm run build inside web, then regenerate the HTML with Python. The bundled Three.js license appears in the HTML and web/THREE-LICENSE.txt.
 

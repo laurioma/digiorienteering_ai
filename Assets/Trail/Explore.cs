@@ -147,7 +147,8 @@ namespace Trail
             yaw = Mathf.Repeat(yaw + delta.x, 360);
             pitch = Mathf.Clamp(pitch - delta.y, -85, 85);
             var input = new Vector3((key.dKey.isPressed ? 1 : 0) - (key.aKey.isPressed ? 1 : 0), 0,
-                (key.wKey.isPressed ? 1 : 0) - (key.sKey.isPressed ? 1 : 0));
+                (key.wKey.isPressed || key.upArrowKey.isPressed ? 1 : 0) -
+                (key.sKey.isPressed || key.downArrowKey.isPressed ? 1 : 0));
             float step = (key.leftShiftKey.isPressed ? 6 : 3.2f) * Mathf.Min(.1f, Time.deltaTime);
             position += Quaternion.Euler(0, yaw, 0) * input.normalized * (step * world.SpeedAt(position));
             foreach (var obstacle in forest.Obstacles)
@@ -177,7 +178,7 @@ namespace Trail
                 $"{compass}   {heading:000}°       {target}       {(int)seconds/60:00}:{(int)seconds%60:00}");
             string hint = Cursor.lockState != CursorLockMode.Locked ? "Click to explore" :
                 showMap ? "Wheel / +/-   Zoom     WASD / drag   Pan     0   Fit     M   Close" : CanPunch ? "F   Punch control" :
-                "WASD   Move     Shift   Run     M   Map     R   Restart     Esc   Release";
+                "WASD / ↑↓   Move     Shift   Run     M   Map     R   Restart     Esc   Release";
             GUI.Box(new Rect(w/2-215,h-46,430,33), hint);
         }
 

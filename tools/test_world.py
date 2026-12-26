@@ -1,41 +1,30 @@
-"""Reproducibility and map-to-ground checks for the included course."""
+"""Check the OCAD export helpers with a small synthetic course."""
 import unittest
-import numpy as np
 from math import hypot
-from build import example, populate
+
+import numpy as np
+from build import grid, point, populate
 from cartography import render
 
 
 class WorldTest(unittest.TestCase):
     def test_alignment(self):
-        world = example()
+        points = [point(x, 100) for x in (20, 60, 100, 140, 180)]
+        world = dict(width=200, height=200, scale=5000, interval=2.5,
+                     features=[dict(kind='line', symbol=505000, points=points, holes=[])])
         populate(world)
         image = render(world, 800)
-        for i,p in enumerate(world["controls"]):
-            x = round(800*p["x"]/world["width"])
-            y = round(800*(1-p["z"]/world["height"]))
-            # Check every circle, not just the map's outer bounds.
-            pink = sum(1 for r,g,b in np.asarray(image.crop((x-25,y-25,x+26,y+26)),dtype=int).reshape(-1,3)
-                       if r > g+50 and b > g+30)
-            self.assertGreater(pink,120)
-            if i<4:
-                self.assertTrue(any(f['kind']=='point' and f['points'][0]==p for f in world['features']))
-            else:
-                self.assertGreaterEqual(sum(p in f["points"] for f in world["features"] if f["symbol"]//1000 in (505,506)),2)
-            self.assertFalse(any(hypot(t['x']-p['x'], t['z']-p['z'])<2 for t in world["trees"]))
+        self.assertEqual(len(world['controls']), 4)
+        for p in world['controls']:
+            x, y = round(4*p['x']), round(800-4*p['z'])
+            region = np.asarray(image.crop((x-65, y-65, x+66, y+66)), dtype=int)
+            r, g, b = region[:, :, :3].transpose(2, 0, 1)
+            self.assertGreater(np.count_nonzero((r > g+50) & (b > g+30)), 120)
+            self.assertFalse(any(hypot(t['x']-p['x'], t['z']-p['z']) < 2 for t in world['trees']))
 
     def test_heights(self):
-        w = example()
-        h = w['elevation']
-        self.assertEqual(len(h['values']),h['cols']*h['rows'])
-        for f in w['features']:
-            if f['symbol']//1000 not in (101,102):
-                continue
-            for p in f["points"]:
-                x,z = p['x']/w['width']*(h['cols']-1),p['z']/w['height']*(h['rows']-1)
-                i,j = min(int(x),h['cols']-2),min(int(z),h['rows']-2)
-                k = j*h['cols']+i
-                a,b = x-i,z-j
-                v = h['values']
-                y = v[k]*(1-max(a,b))+v[k+h['cols']+1]*min(a,b)+(v[k+1]*(a-b) if a>b else v[k+h['cols']]*(b-a))
-                self.assertLess(abs(y-round(y/w['interval'])*w['interval']),.01)
+        world = {}
+        grid(world, np.array([[1., 2., 3.], [4., 5., 6.]]))
+        self.assertEqual(world['elevation'], dict(cols=3, rows=2, values=[1, 2, 3, 4, 5, 6]))
+        with self.assertRaises(ValueError):
+            grid(world, np.array([[1., np.nan], [3., 4.]]))

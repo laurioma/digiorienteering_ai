@@ -28,10 +28,23 @@ function surface(x,z){
 function terrainTexture(){
  // Plane UV (0,0) is southwest after the X rotation. DataTexture starts at that same corner.
  const colors=[0x899954,0xc6b663,0x759448,0x486b36,0x4596c8,0xb3996d];
+ // Bake canopy shade into the ground once, keeping the per-frame cost fixed.
+ const shade=new Float32Array(land.cols*land.rows).fill(1);
+ for(const {x,z,crown,height} of world.trees){
+  if(!crown)continue;
+  const u=(x-height*.13)*land.cols/W,v=(z-height*.08)*land.rows/H;
+  const r=Math.max(1,crown*.7*land.cols/W);
+  for(let j=Math.max(0,Math.floor(v-r));j<=Math.min(v+r,land.rows-1);j++)
+   for(let i=Math.max(0,Math.floor(u-r));i<=Math.min(u+r,land.cols-1);i++){
+    const falloff=Math.max(0,1-((u-i)**2+(v-j)**2)/(r*r));
+    const index=j*land.cols+i;
+    shade[index]=Math.max(.58,shade[index]*(1-.29*falloff));
+   }
+ }
  const data=new Uint8Array(land.cols*land.rows*4);
  for(let i=0;i<land.values.length;i++){
   const c=colors[land.values[i]]??colors[0];
-  data[4*i]=c>>16;data[4*i+1]=c>>8;data[4*i+2]=c;data[4*i+3]=255;
+  data[4*i]=(c>>16)*shade[i];data[4*i+1]=(c>>8&255)*shade[i];data[4*i+2]=(c&255)*shade[i];data[4*i+3]=255;
  }
  const tex=new T.DataTexture(data,land.cols,land.rows);
  tex.colorSpace=T.SRGBColorSpace;
@@ -58,40 +71,143 @@ function add(key,geo,x,y,z,w,h,d,c,rot=0){
  batches.get(key).items.push([dummy.matrix.clone(),new T.Color(c)]);
 }
 const cone=new T.ConeGeometry(1,1,8),log=new T.CylinderGeometry(.7,1,1,7),rock=new T.DodecahedronGeometry(1),box=new T.BoxGeometry();
-const ground=new T.PlaneGeometry(W,H,(g?.cols||2)-1,(g?.rows||2)-1);
-ground.rotateX(-Math.PI/2);ground.translate(W/2,0,-H/2);
-const pos=ground.attributes.position,colors=[];
-for(let i=0;i<pos.count;i++){
- const x=pos.getX(i),z=-pos.getZ(i); pos.setY(i,at(x,z));
- colors.push(...new T.Color(land?0xffffff:0x899954).multiplyScalar(.84+.08*Math.sin(x/6)+.21*rand()).toArray());
+const groundMaterial=new T.MeshLambertMaterial({vertexColors:true,map:land?terrainTexture():null});
+const chunks=g?.cols===501&&g.rows===501?10:1;
+for(let row=0;row<chunks;row++)for(let col=0;col<chunks;col++){
+ const ground=new T.PlaneGeometry(W/chunks,H/chunks,((g?.cols||2)-1)/chunks,((g?.rows||2)-1)/chunks);
+ ground.rotateX(-Math.PI/2);ground.translate((col+.5)*W/chunks,0,-(row+.5)*H/chunks);
+ const pos=ground.attributes.position,uv=ground.attributes.uv,colors=[];
+ const color=new T.Color(land?0xffffff:0x899954);
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=-pos.getZ(i);pos.setY(i,at(x,z));uv.setXY(i,x/W,z/H);
+  const value=.84+.08*Math.sin(x/6)+.21*rand();
+  colors.push(color.r*value,color.g*value,color.b*value);
+ }
+ ground.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ ground.computeVertexNormals();ground.computeBoundingSphere();
+ const mesh=new T.Mesh(ground,groundMaterial);
+ mesh.userData.cell=chunks>1;scene.add(mesh);
 }
-ground.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-ground.computeVertexNormals();
-scene.add(new T.Mesh(ground,new T.MeshLambertMaterial({vertexColors:true,map:land?terrainTexture():null})));
 const obstacles=new Map(),ribbon=[];
 function obstacle(x,z,r){
  const key=Math.floor(x/12)+','+Math.floor(z/12);
  if(!obstacles.has(key))obstacles.set(key,[]);
  obstacles.get(key).push({x,z,r});
 }
-function tree({x,z}){
- let h=8+rand()*11, y=at(x,z),r=.13+rand()*.16;
+const crown=new T.IcosahedronGeometry(1,1);
+function tree({x,z,height,crown:width,conifer}){
+ const h=height||8+rand()*11,y=at(x,z),r=height?clamp(h*.009,.08,.32):.13+rand()*.16;
  obstacle(x,z,r);
  add('logs',log,x,y+h*.37-.4,z,r,h*.8,r,rand()<.26?0x998473:0x624437);
+ if(width&&!conifer){
+  const radius=width/2;
+  const leaves=[0x658842,0x557c3b,0x74974d,0x87a850][Math.floor(rand()*4)];
+  add('leaf',crown,x,y+h*.74,z,radius,h*.26,radius,leaves,rand()*3);
+  add('leaf',crown,x+radius*.26,y+h*.58,z-radius*.18,radius*.7,h*.17,radius*.74,leaves,rand()*3);
+  return;
+ }
  const hue=rand(), leaves=hue<.3?0x244934:hue<.65?0x366540:0x476c37;
  for(let j=0;j<3;j++){
-  const radius=h*(.166-.028*j);
-  add('needles',cone,x,y+h*(.50+j*.152),z,radius,h*.47,radius,leaves,j);
+  const radius=width?width*.5*(1-.2*j):h*(.166-.028*j);
+  add('needles',cone,x,y+h*((width ? .461 : .50)+j*.152),z,radius,h*.47,radius,leaves,j);
  }
 }
 world.trees.forEach(tree);
+const walls=new T.MeshLambertMaterial({color:0xb69274,side:T.DoubleSide});
+const roof=new T.MeshLambertMaterial({color:0x73544a,side:T.DoubleSide});
+// CityGML faces may be nearly vertical. Project each face onto the plane
+// perpendicular to its dominant normal before triangulating its rings.
+function buildingModel(faces){
+ const vertices=[],colors=[];
+ for(const face of faces){
+  const normal=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
+  const ring=face[0];
+  for(let i=1;i<ring.length;i++){
+   a.fromArray(ring[i-1]);b.fromArray(ring[i]);normal.add(a.cross(b));
+  }
+  if(normal.lengthSq()<1e-10)continue;
+  normal.normalize();
+  const axis=[Math.abs(normal.x),Math.abs(normal.y),Math.abs(normal.z)];
+  const drop=axis.indexOf(Math.max(...axis));
+  const coords=[];
+  const rings=face.map(r=>{
+   const points=[];
+   for(const p of r){
+    const q=new T.Vector2(p[(drop+1)%3],p[(drop+2)%3]);
+    if(q.equals(points.at(-1)||{})||q.equals(points[0]||{}))continue;
+    points.push(q);coords.push(p);
+   }
+   return points;
+  });
+  const color=axis[2]>.45?roof.color:walls.color;
+  for(const tri of T.ShapeUtils.triangulateShape(rings[0],rings.slice(1))){
+   for(const index of tri){
+    const [x,z,h]=coords[index];
+    vertices.push(x,h,-z);colors.push(color.r,color.g,color.b);
+   }
+  }
+ }
+ if(!vertices.length)return false;
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ geo.computeVertexNormals();
+ scene.add(new T.Mesh(geo,facade));
+ return true;
+}
+const facade=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+for(const building of world.buildings||[]){
+ const p=building.points;
+ if(!building.faces?.length||!buildingModel(building.faces)){
+  const shape=new T.Shape(p.slice(0,-1).map(q=>new T.Vector2(q.x,q.z)));
+  const levels=p.map(q=>at(q.x,q.z)),bottom=Math.min(...levels)-.2;
+  const geometry=new T.ExtrudeGeometry(shape,{depth:building.height+Math.max(...levels)-bottom,bevelEnabled:false});
+  geometry.rotateX(-Math.PI/2);geometry.translate(0,bottom,0);
+  scene.add(new T.Mesh(geometry,[roof,walls]));
+ }
+ for(let i=1;i<p.length;i++){
+  const a=p[i-1],b=p[i],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z));
+  for(let j=0;j<n;j++)obstacle(a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n,.48);
+ }
+}
+for(const {points,kind} of world.fences||[]){
+ const wall=kind!=='Piirdeaed';
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z;
+  const len=Math.hypot(dx,dz),n=Math.ceil(len/(wall ? .65 : 2.4));
+  const angle=Math.atan2(dz,dx);
+  for(let j=0;j<n;j++){
+   const x=a.x+dx*j/n,z=a.z+dz*j/n,y=at(x,z);
+   const u=x+dx/(2*n),v=z+dz/(2*n),h=at(u,v);
+   if(wall)add('wall',box,u,h+.55,v,len/n+.05,1.4,.4,0x817f75,angle);
+   else{
+    add('post',box,x,y+.68,z,.14,1.55,.14,0x514638,angle);
+    for(const level of [.48,1.14])add('rail',box,u,h+level,v,len/n+.06,.105,.08,0x78624e,angle);
+   }
+  }
+ }
+}
+for(const {x,z,height,kind} of world.landmarks||[]){
+ const h=height||15,y=at(x,z),mast=kind==='Sidemast',tower=kind==='Torn';
+ const r=mast ? .32 : tower?1.8:1;
+ add('tower',log,x,y+h/2,z,r,h,r,tower?0x93806a:mast?0xb7bdbe:0x985e48);
+ if(tower)add('cap',box,x,y+h,z,4,1.4,4,0x645346);
+ if(mast)for(let i=1;i<=3;i++)add('aerial',box,x,y+h-i*1.6,z,3,.18,.2,0xdedede,i);
+ obstacle(x,z,r);
+}
 for(const f of features){
  const s=Math.floor(f.symbol/1000),p=f.points;
  if(f.kind==='point'){
   const {x,z}=p[0],y=at(x,z);
   if(s===419)tree(p[0]);
   if(s>=204&&s<=207){
-   const r=s===207?2:1.25;
+   const r=f.height?clamp(f.height/1.22,.35,5):s===207?2:1.25;
+   if(s===204){
+    for(let i=0;i<8;i++){
+     const u=x+Math.sin(i)*1.1,v=z+Math.cos(i)*1.1;
+     add('rock',rock,u,at(u,v)+.15,v,.68,.45,.58,0x73746e,i);
+    }
+   }
    add('rock',rock,x,y+.31,z,r,r*.91,r*.9,0x777976,rand()*3);
    obstacle(x,z,r*.85);
   }
@@ -100,7 +216,7 @@ for(const f of features){
   for(let i=1;i<p.length;i++){
    const a=p[i-1],b=p[i],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz),n=g?Math.ceil(L/1.2):Number(L>0);
    for(let j=0;j<n;j++){
-    const width=s<=505?1.2:.69;
+    const width=f.width?f.width/2:s<=505?1.2:.69;
     function edge(t,side){
      const x=a.x+dx*t+side*width*dz/L,z=a.z+dz*t-side*width*dx/L;
      return [x,at(x,z)+.045,-z];
@@ -116,9 +232,35 @@ const trail=new T.BufferGeometry();
 trail.setAttribute('position',new T.Float32BufferAttribute(ribbon,3));
 trail.computeVertexNormals();
 scene.add(new T.Mesh(trail,new T.MeshLambertMaterial({color:0xb3996d,side:T.DoubleSide})));
-for(const {x,z} of controls){
+// A surveyed trunk or boulder can occupy the precise control coordinate.
+// Keep the navigation and punch coordinates intact and mount the flag beside it.
+function flagSite(p){
+ const nearby=[];
+ for(let i=Math.floor(p.x/12)-1;i<=Math.floor(p.x/12)+1;i++)
+  for(let j=Math.floor(p.z/12)-1;j<=Math.floor(p.z/12)+1;j++)
+   for(const q of obstacles.get(i+','+j)||[])if(Math.hypot(p.x-q.x,p.z-q.z)<q.r+4)nearby.push(q);
+ for(const r of [0,1,1.8,2.6,3.2]){
+  for(let i=0;i<(r?16:1);i++){
+   const x=p.x+r*Math.sin(i*Math.PI/8),z=p.z-r*Math.cos(i*Math.PI/8);
+   if(x<0||x>W||z<0||z>H)continue;
+   if(nearby.every(q=>Math.hypot(q.x-x,q.z-z)>q.r+.65))return {x,z};
+  }
+ }
+ return p;
+}
+const flags=controls.map(flagSite);
+for(const [number,{x,z}] of flags.entries()){
  const y=at(x,z);
- add('posts',log,x,y+1,z,.047,2,.047,0x302728);
+ add('posts',log,x,y+1.04,z,.047,2.08,.047,0x302728);
+ const plaque=document.createElement('canvas');
+ plaque.width=256;plaque.height=112;
+ const ink=plaque.getContext('2d');
+ ink.fillStyle='#192e29';ink.fillRect(0,0,256,112);
+ ink.fillStyle='#fff';ink.fillRect(6,6,244,100);
+ ink.fillStyle='#192e29';ink.font='bold 80px sans-serif';ink.textAlign='center';ink.textBaseline='middle';
+ ink.fillText(number===flags.length-1?'FIN':String(number+1),128,60,225);
+ const label=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(plaque)}));
+ label.scale.set(.62,.27,1);label.position.set(x,y+2.31,-z);scene.add(label);
  for(let i=0;i<4;i++){
   const flag=new T.BufferGeometry();
   flag.setAttribute('position',new T.Float32BufferAttribute([-.33,0,.33,.33,.65,.33,-.33,.65,.33,-.33,0,.33,.33,0,.33,.33,.65,.33],3));
@@ -127,7 +269,7 @@ for(const {x,z} of controls){
   mesh.position.set(x,y+1.43,-z);mesh.rotation.y=i*Math.PI/2;scene.add(mesh);
  }
 }
-if(W*H<300000)for(let i=0;i<4500;i++){
+if(!world.sources&&W*H<300000)for(let i=0;i<4500;i++){
  const x=rand()*W,z=rand()*H;
  if(surface(x,z)>=4)continue;
  add('grass',cone,x,at(x,z)+.02,z,.08,.08+rand()*.25,.095,rand()>.5?0x728137:0xacb466);
@@ -210,11 +352,29 @@ el('start').onclick=()=>{
  document.body.classList.add('running');renderer.domElement.focus({preventScroll:true});
 };
 function distance(p){return Math.hypot(p.x-x,p.z-z)}
+function inRange(){return distance(controls[index])<=5}
+const locator=el('locator'),projected=new T.Vector3();
+function locateFlag(){
+ locator.hidden=!active||!map.hidden||!keys.has('KeyV');
+ if(locator.hidden)return;
+ const p=flags[index];
+ camera.updateMatrixWorld();
+ projected.set(p.x,at(p.x,p.z)+2.5,-p.z).project(camera);
+ const bearing=Math.atan2(p.x-x,p.z-z)-yaw;
+ const behind=Math.cos(bearing)<0;
+ const side=Math.sin(bearing)<0?-1:1;
+ const horizontal=behind?side*2:projected.x;
+ const arrow=Math.abs(horizontal)>1?(side<0?'← ':'→ '):'';
+ locator.textContent=arrow+el('next').textContent+' · '+Math.round(distance(p))+' m';
+ const margin=locator.offsetWidth/2+8;
+ locator.style.left=clamp((1+horizontal)*innerWidth/2,margin,innerWidth-margin)+'px';
+ locator.style.top=clamp((1-(behind?0:projected.y))*innerHeight/2,100,innerHeight-85)+'px';
+}
 function clock(ms){
  const s=Math.floor(ms/1000);return [Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
 function punch(){
- if(distance(controls[index])>5){until=performance.now()+1400;msg.textContent='Move within 5 m of the next flag';return}
+ if(!inRange()){until=performance.now()+1400;msg.textContent='Move within 5 m of the next flag';return}
  if(++index===controls.length){
   active=false;panel.hidden=false;foot.hidden=true;map.hidden=false;msg.hidden=true;fitMap();
   document.body.classList.remove('running');el('tag').textContent='COURSE COMPLETE';
@@ -225,6 +385,7 @@ function punch(){
 }
 window.onkeydown=e=>{
  if(!active)return;
+ if(e.code.startsWith('Arrow'))e.preventDefault();
  keys.add(e.code); if(e.repeat)return;
  if(e.code==='KeyF')punch();
  if(e.code==='KeyM')toggleMap();
@@ -240,7 +401,9 @@ function frame(t){
  const dt=clamp((t-last)/1000,0,.05);last=t;
  if(active){
   const step=dt*(keys.has('ShiftLeft')||keys.has('ShiftRight')?7:3.7)*(movement[surface(x,z)]??1);
-  const a=keys.has('KeyW')-keys.has('KeyS'),b=keys.has('KeyD')-keys.has('KeyA');
+  const forward=keys.has('KeyW')||keys.has('ArrowUp');
+  const backward=keys.has('KeyS')||keys.has('ArrowDown');
+  const a=forward-backward,b=keys.has('KeyD')-keys.has('KeyA');
   yaw+=dt*1.7*(keys.has('ArrowRight')-keys.has('ArrowLeft'));
   if(a||b){
    const v=step/Math.hypot(a,b);
@@ -258,18 +421,20 @@ function frame(t){
   el('time').textContent=clock(Math.max(0,t-start));
   el('next').textContent=index===controls.length-1?'Finish':'Control '+(index+1);
   if(t>until){
-   msg.hidden=distance(controls[index])>5;
+   msg.hidden=!inRange();
    msg.textContent='F · Punch '+el('next').textContent.toLowerCase();
   }else msg.hidden=false;
  }
  const heading=((Math.round(yaw*180/Math.PI)%360)+360)%360;
  el('bearing').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8]+' '+String(heading).padStart(3,'0')+'°';
  camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
+ locateFlag();
  const pose=[x,z,yaw,pitch,innerWidth,innerHeight].join();
  if(frame.pose!==pose){
   frame.pose=pose;
   for(const obj of scene.children)if(obj.userData.cell){
-   obj.visible=camera.position.distanceTo(obj.boundingSphere.center)<140+obj.boundingSphere.radius;
+   const sphere=obj.boundingSphere||obj.geometry.boundingSphere;
+   obj.visible=camera.position.distanceTo(sphere.center)<180+sphere.radius;
   }
   renderer.render(scene,camera);
  }

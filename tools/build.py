@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 import random
 
-import contourpy
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -22,38 +21,6 @@ def grid(world, data):
     if not np.isfinite(data).all():
         raise ValueError("Fill missing ground heights before importing")
     world["elevation"] = dict(cols=cols, rows=rows, values=data.round(3).ravel().tolist())
-
-
-def example():
-    w = dict(name="Pine Ridge", interval=2.5, scale=5000, width=320, height=320, features=[])
-    axis = np.linspace(0, 320, 129)
-    x, z = np.meshgrid(axis, axis)
-    y = (3 + 0.012*z + 1.1*np.sin(x/35+z/49) +
-         13*np.exp(-((x-86)**2+(z-190)**2)/2450) +
-         8*np.exp(-((x-247)**2+(z-90)**2)/2700) -
-         5*np.exp(-((x-196)**2+(z-211)**2)/1100))
-    grid(w, y)
-    def feature(code, coords, kind='line'):
-        w["features"].append(dict(symbol=code*1000, kind=kind,
-                                  points=[point(*p) for p in coords], holes=[]))
-    contours = contourpy.contour_generator(x=axis, y=axis, z=y)
-    for h in np.arange(0, 20, 2.5):
-        for line in contours.lines(h):
-            feature(102 if h % 12.5 == 0 else 101, line)
-    feature(505, [(157,0),(155,32),(155,71),(140,100),(136,125),(144,171),(141,195),(155,237),(150,270),(126,320)])
-    feature(505, [(0,66),(45,73),(110,65),(155,71),(180,79),(213,127),(240,153),(283,160),(320,142)])
-    feature(506, [(45,73),(55,104),(80,119),(136,125),(190,121),(213,127)])
-    feature(505, [(0,214),(33,240),(76,237),(120,245),(155,237),(215,255),(254,231),(264,185),(240,153)])
-    feature(506, [(80,119),(112,164),(118,200),(76,237)])
-    feature(506, [(144,171),(175,183),(213,174),(240,153)])
-    feature(401, [(189,139),(199,182),(229,202),(261,183),(258,147),(223,135)], 'area')
-    feature(401, [(22,56),(33,93),(49,105),(70,84),(66,65)], 'area')
-    feature(406, [(166,90),(190,108),(219,101),(214,50),(173,48)], 'area')
-    feature(406, [(9,145),(32,187),(59,176),(65,150),(49,123)], 'area')
-    for p in [(146,72),(84,145),(90,147),(67,196),(104,202),(75,229),(153,246),(218,180),(265,118),(289,253),(159,125),(164,121),(132,55),(55,79),(207,213)]:
-        feature(206, [p], 'point')
-    w.update(spawn=point(155,32), controls=[point(146,72),point(84,145),point(75,229),point(218,180),point(213,127)])
-    return w
 
 
 def populate(w):
@@ -113,25 +80,22 @@ def populate(w):
 
 def build():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("ocd",nargs="?",type=Path)
-    parser.add_argument("--out",type=Path,default=ROOT/"Assets/Resources")
+    parser.add_argument("ocd",type=Path)
+    parser.add_argument("--out",type=Path,default=ROOT/"Builds/imported")
     parser.add_argument("--html",type=Path)
     parser.add_argument("--heights",type=Path,help="Prealigned .npy elevation grid in metres, row 0 south")
     args = parser.parse_args()
     from cartography import render
-    if args.ocd:
-        from ocad import read_map
-        w = read_map(args.ocd)
-        w["features"] = [f for f in w["features"] if not f.get("hidden")]
-        if args.heights:
-            data = np.load(args.heights,allow_pickle=False)
-            if data.ndim!=2 or min(data.shape)<2 or max(data.shape)>512:
-                parser.error("Use a regular 2D array, 2 to 512 samples on each side")
-            grid(w, data.astype(float))
-        else:
-            print("No aligned heights supplied. Imported terrain will be flat.")
+    from ocad import read_map
+    w = read_map(args.ocd)
+    w["features"] = [f for f in w["features"] if not f.get("hidden")]
+    if args.heights:
+        data = np.load(args.heights,allow_pickle=False)
+        if data.ndim!=2 or min(data.shape)<2 or max(data.shape)>512:
+            parser.error("Use a regular 2D array, 2 to 512 samples on each side")
+        grid(w, data.astype(float))
     else:
-        w = example()
+        print("No aligned heights supplied. Imported terrain will be flat.")
     populate(w)
     data = json.dumps(w,allow_nan=False,separators=(',',':'))
     buf = io.BytesIO()

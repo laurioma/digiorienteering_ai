@@ -1,142 +1,183 @@
-import {zipSync,strToU8} from 'fflate';
+import {zipSync,strToU8,gunzipSync,strFromU8} from 'fflate';
 import {canvas,decode} from './images.mjs';
-import {detect} from './detect.mjs';
-import {makeWorld,suggestCourse} from './world.mjs';
+import {compose,size} from './layers.mjs';
+import {demo,endpoint,queryFor,osmLayer} from './osm.mjs';
+import sample from './nomme.json';
+import {surveyLayer} from './survey.mjs';
+import {showAreaMap} from './area-map.mjs';
+
 const $=id=>document.getElementById(id);
-const view=$('canvas'), ctx=view.getContext('2d'), frame=$('game');
-const names=['Forest','Open','Light green','Dense','Water','Trail'];
-const colors=['#f5f5e9','#ffb920','#96d589','#2b804d','#269ede','#263a35'];
-const rgb=colors.map(c=>c.match(/[a-f0-9]{2}/gi).map(s=>parseInt(s,16)));
-const modes={pan:'Drag controls or pan · Wheel to zoom',crop:'Drag a rectangle around the playable area',measure:'Click two points a known distance apart',course:'Click start, controls, then finish · Undo removes the last point',rock:'Click to place a boulder'};
-let src,detected,state,base,overlay,labels,paths,history=[],mode='pan',ruler=[],drag,over=true;
-let W,H,k=1,ox=0,oy=0,token=0;
+const nommeSurvey=JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(NOMME_SURVEY),c=>c.charCodeAt(0)))));
+const local=location.origin==='http://127.0.0.1:5181';
+let survey;
+const view=$('canvas'),ctx=view.getContext('2d'),frame=$('game');
+const box={x:0,y:0,w:size,h:size};
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+let state,scene,area,extract,image,pending,transform,active,drag,mode='pan',markers=true;
+let ox=0,oy=0,k=1,history=[],revision=0;
 function say(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error)}
 function hideGame(){
-  if(!frame.hidden){frame.hidden=true;frame.removeAttribute('srcdoc');$('play').textContent='▶  Run 3D'}
+  frame.hidden=true;frame.removeAttribute('srcdoc');$('play').textContent='▶  Run 3D';
+}
+function line(c,points,width,color){
+  c.lineWidth=width;c.lineJoin=c.lineCap='round';c.strokeStyle=color;
+  c.beginPath();for(const p of points)c.lineTo(p.x,p.y);c.stroke();
+}
+function snapshot(){
+  hideGame();history.push(structuredClone(state.course));if(history.length>35)history.shift();
 }
 function setMode(m){
-  mode=m; ruler=[];$('ruler').hidden=m!=='measure';
-  for(const id of Object.keys(modes)) $(id).classList.toggle('active',m===id);
-  Array.from($('classes').children).forEach((b,i)=>b.classList.toggle('active',i===mode));
-  $('tip').textContent=modes[m]||'Drag to paint '+names[m].toLowerCase()+' · Undo to reverse';
-  view.style.cursor=m==='pan'?'grab':'crosshair';
-  draw();
-}
-for(const id of ['pan','crop','measure','rock']) $(id).onclick=()=>setMode(id);
-names.forEach((name,i)=>{
-  const button=document.createElement('button');
-  button.innerHTML='<i style="background:'+colors[i]+'"></i>'+name;
-  button.onclick=()=>{setMode(i);setOverlay(true)};
-  $('classes').append(button);
-});
-function snapshot(){
-  hideGame();
-  history.push(structuredClone(state));
-  if(history.length>35)history.shift();
-}
-function inBox(p){
-  const b=state.box;
-  return p.x>=b.x && p.x<b.x+b.w && p.y>=b.y && p.y<b.y+b.h;
-}
-function update(){
-  const {box,metres,course,auto}=state;
-  $('width').value=+metres.toFixed(2);
-  $('auto').checked=auto;
-  $('dimensions').textContent=Math.round(metres)+' × '+Math.round(metres*box.h/box.w)+' m · '+(state.calibrated?'Scale set':'Estimated width. Calibrate before racing.');
-  $('summary').textContent=course.length<2?'Place at least two points':(course.length-2)+(course.length===3?' control':' controls')+' + finish · '+Math.round(course.slice(1).reduce((sum,p,i)=>sum+dist(p,course[i]),0)*metres/box.w)+' m straight line';
-  $('undo').disabled=!history.length;
-  say(box.w+' × '+box.h+' px  ·  '+paths.filter(path=>path.some(inBox)).length+' candidate trails  ·  '+state.rocks.filter(inBox).length+' boulders');
-  draw();
-}
-function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
-function line(c,points,width,color){
-  if(!points.length)return;
-  c.lineWidth=width;c.lineJoin=c.lineCap='round';c.strokeStyle=color;
-  c.beginPath();c.moveTo(points[0].x,points[0].y);
-  for(const p of points)c.lineTo(p.x,p.y);
-  if(points.length===1)c.lineTo(points[0].x+.01,points[0].y);
-  c.stroke();
-}
-function strokes(c){
-  if(state.auto)for(const p of detected.paths)line(c,p,3,colors[5]);
-  for(const s of state.edits)line(c,s.p,s.size,colors[s.id]);
-}
-// A correction mask also clips auto-detected trail vectors at painted boundaries.
-function rebuild(){
-  paths=state.auto?detected.paths.slice():[];
-  for(const s of state.edits)if(s.id===5)paths.push(s.p);
-  labels=base.slice();
-  const c=overlay.getContext('2d',{willReadFrequently:true});
-  c.clearRect(0,0,W,H);strokes(c);
-  const img=c.getImageData(0,0,W,H),d=img.data;
-  for(let i=0;i<labels.length;i++){
-    const j=i*4;
-    if(d[j+3]>=110){
-      let min=Infinity;
-      for(let t=0;t<rgb.length;t++){
-        const [r,g,b]=rgb[t],err=Math.abs(d[j]-r)+Math.abs(d[j+1]-g)+Math.abs(d[j+2]-b);
-        if(err<min){labels[i]=t;min=err}
-      }
-    }
-    const a=rgb[labels[i]];
-    d[j]=a[0];d[j+1]=a[1];d[j+2]=a[2];d[j+3]=labels[i]===0?32:255;
-  }
-  c.putImageData(img,0,0);
+  mode=m;markers=true;
+  $('pan').classList.toggle('active',m==='pan');
+  $('course').classList.toggle('active',m==='course');
+  $('tip').textContent=m==='pan'?'Drag markers or pan · Wheel to zoom':'Click start, controls and finish · Select Pan when done';
   update();
 }
-function suggested(){
-  return suggestCourse({...state,width:W,labels,paths});
+function update(){
+  const route=state.course;
+  $('undo').disabled=!history.length;
+  $('markers').classList.toggle('active',markers);
+  $('filename').textContent=active?image.name:'Generated OSM map';
+  $('editImage').disabled=!image;
+  $('baseMap').disabled=!active;
+  $('summary').textContent=route.length<2?'Place a start and finish':(route.length-2)+' controls + finish · '+Math.round(route.slice(1).reduce((sum,p,i)=>sum+dist(p,route[i]),0)*area.metres/size)+' m';
+  say('OpenStreetMap · '+area.lat.toFixed(5)+', '+area.lon.toFixed(5));
+  draw();
 }
-function validate(s,w,h){
-  const {box,edits,rocks,course,name,metres}=s;
-  function point(p){return Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<w&&p.y>=0&&p.y<h}
-  if(typeof name!=='string'||name.length>256||!Number.isFinite(metres)||metres<=0||
-     !point(box)||!Number.isInteger(box.x)||!Number.isInteger(box.y)||![box.w,box.h].every(v=>Number.isInteger(v)&&v>0)||box.x+box.w>w||box.y+box.h>h||
-     ![rocks,course].every(list=>Array.isArray(list)&&list.length<2000&&list.every(point))||
-     !Array.isArray(edits)||edits.length>5000||!edits.every(e=>Number.isInteger(e.id)&&e.id>=0&&e.id<=5&&Number.isFinite(e.size)&&e.size>0&&e.size<=65&&Array.isArray(e.p)&&e.p.every(point)))
-    throw Error('Invalid editor session.');
+function install(a,data,course,photo=null,showImage=false,regional=null){
+  const osm=osmLayer(a,data);
+  const next=compose(a,regional?[osm,surveyLayer(a,regional,osm)]:[osm]);
+  if(course!==undefined&&(!Array.isArray(course)||course.length>2000||!course.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<size&&p.y>=0&&p.y<size)))throw Error('Invalid course.');
+  hideGame();
+  scene=next;area=a;extract=data;image=photo;active=!!photo&&showImage;survey=regional;
+  state={course:course??scene.suggest(),box,rocks:[],name:'Fieldwork '+area.lat.toFixed(5)+' '+area.lon.toFixed(5)};
+  drag=null;history=[];
+  $('source').textContent=(data===sample?'Nõmme · ':'')+(regional?'OSM + survey':'OpenStreetMap');
+  $('national').hidden=!regional;
+  $('dimensions').textContent=area.metres+' × '+area.metres+' m · '+scene.relief;
+  $('detail').textContent=regional?'North up · 2.5 m contours':'North up · Flat terrain';
+  $('objects').textContent=scene.summary;
+  setMode('pan');fit();
 }
-async function load(file){
-  const id=++token;
-  if(!file && file!==null)return;
-  say('Reading map…');hideGame();
+$('openWorld').onclick=$('changeArea').onclick=()=>{
+  $('lat').value=area.lat;$('lon').value=area.lon;$('area').value=area.metres;
+  $('areaStatus').textContent='Loading an area replaces the course. Nõmme includes offline survey data. Other areas use OSM unless the local survey cache covers them.';
+  $('picker').showModal();
+  showAreaMap(area,scene.map);
+};
+$('cancelArea').onclick=()=>$('picker').close();
+$('picker').onclose=()=>{revision++;$('useArea').disabled=false};
+$('sample').onclick=()=>{
+  install(demo,sample,undefined,null,false,$('regional').checked?nommeSurvey:null);
+  $('picker').close();
+};
+async function getSurvey(a){
+  if(a.lat===demo.lat&&a.lon===demo.lon&&a.metres===demo.metres)return nommeSurvey;
+  if(!local)return null;
+  const res=await fetch('/survey?'+new URLSearchParams(a),{signal:AbortSignal.timeout(30000)});
+  if(res.status===204)return null;
+  if(!res.ok)throw Error('Survey unavailable');
+  return res.json();
+}
+$('useArea').onclick=async()=>{
+  const id=++revision;
   try{
-    let saved;
-    const demo=file===null;
-    if(demo)file=await (await fetch(DEMO_IMAGE)).blob();
-    if(/\.fieldwork$/i.test(file.name)){
-      if(file.size>40000000)throw Error('Oversized session.');
-      const session=JSON.parse(await file.text());
-      if(session.version!==1||!/^data:image\/png;base64,/.test(session.image))throw Error('Invalid editor session.');
-      saved=session.state;
-      file=await (await fetch(session.image)).blob();
-    }
-    const photo=await decode(file);
-    const ratio=Math.min(1,1600/Math.max(photo.width,photo.height));
-    const w=Math.round(photo.width*ratio),h=Math.round(photo.height*ratio);
-    if(Math.min(w,h)<32)throw Error('Use a larger map image.');
-    if(saved)validate(saved,w,h);
-    const sheet=canvas(w,h), c=sheet.getContext('2d');
-    c.fillStyle='white';c.fillRect(0,0,w,h);c.drawImage(photo,0,0,w,h);photo.close?.();
-    if(id!==token)return;
-    const result=detect(c.getImageData(0,0,w,h));
-    detected=result;W=w;H=h;src=sheet;overlay=canvas(W,H);
-    base=detected.labels.map(n=>n===5?0:n);
-    state=saved||{box:{x:0,y:0,w,h},name:demo?'Pine Ridge':file.name.replace(/\.[^.]+$/,'').slice(0,200)||'Course',metres:demo?320:w,calibrated:demo,course:[],edits:[],rocks:[],auto:true};
-    history=[];drag=null;
-    $('filename').textContent=state.name+(demo?'  ·  Demo':'');
-    detected.palette.forEach((color,i)=>{
-      const btn=$('classes').children[i];
-      btn.title='Source palette estimate '+color;
-      btn.firstChild.style.background=colors[i];
-    });
-    rebuild();
-    if(demo)state.rocks=DEMO_ROCKS.map(p=>({x:p.x*w/320,y:h-p.z*h/320}));
-    if(!saved)state.course=demo?[[155,32],[146,72],[84,145],[75,229],[218,180],[213,127]].map(([x,z])=>({x:x*w/320,y:h-z*h/320})):suggested();
-    update();setMode('pan');fit();
-  }catch(e){say('Could not load map. '+e.message,true);console.error(e)}
+    const a={lat:$('lat').valueAsNumber,lon:$('lon').valueAsNumber,metres:Number($('area').value)};
+    const query=queryFor(a.lat,a.lon,a.metres);
+    $('useArea').disabled=true;$('areaStatus').textContent='Reading OpenStreetMap features…';
+    const url=local?'/osm?'+new URLSearchParams(a):endpoint+encodeURIComponent(query);
+    const res=await fetch(url,{signal:AbortSignal.timeout(28000)});
+    if(!res.ok)throw Error('Overpass returned '+res.status);
+    const data=await res.json();
+    if(id!==revision)return;
+    if(!data.elements?.length)throw Error('No map objects found here.');
+    const wanted=$('regional').checked;
+    $('areaStatus').textContent='Checking terrain, buildings and vegetation…';
+    const pack=wanted?await getSurvey(a).catch(()=>null):null;
+    if(id!==revision)return;
+    install(a,data,undefined,null,false,pack);$('picker').close();
+    if(wanted&&!pack)say('No survey available for this area. Loaded OpenStreetMap only.');
+  }catch(e){
+    if(id!==revision)return;
+    $('useArea').disabled=false;
+    $('areaStatus').textContent=e.message+' Try another area, the local server or the Nõmme sample.';
+  }
+};
+function paint(c,photo,t,opacity=1){
+  c.save();c.globalAlpha=opacity;c.translate(size/2+t.x,size/2+t.y);
+  c.rotate(t.angle*Math.PI/180);
+  const factor=size/Math.max(photo.width,photo.height)*t.scale/100;
+  c.scale(factor,factor);c.drawImage(photo,-photo.width/2,-photo.height/2);c.restore();
 }
+function paper(c){
+  c.drawImage(scene.map,0,0);
+  if(active)paint(c,image.sheet,image.transform);
+}
+const preview=$('alignment');
+function align(){
+  const c=preview.getContext('2d');
+  c.setTransform(preview.width/size,0,0,preview.width/size,0,0);
+  c.drawImage(scene.map,0,0);
+  paint(c,pending.sheet,transform,$('opacity').value/100);
+  for(const key of ['angle','scale','opacity'])$(key+'Value').value=$(key).value+(key==='angle'?'°':'%');
+}
+function reset(t={x:0,y:0,scale:100,angle:0}){
+  transform={...t};$('angle').value=t.angle;$('scale').value=t.scale;$('opacity').value=55;align();
+}
+function edit(photo){
+  pending=photo;reset(photo.transform);$('align').showModal();
+}
+for(const key of ['angle','scale','opacity'])$(key).oninput=()=>{
+  transform.angle=+$('angle').value;transform.scale=+$('scale').value;align();
+};
+let shift;
+preview.onpointerdown=e=>{
+  preview.setPointerCapture(e.pointerId);
+  shift={x:e.clientX,y:e.clientY,start:{...transform}};
+};
+preview.onpointermove=e=>{
+  if(!shift)return;
+  transform.x=shift.start.x+(e.clientX-shift.x)*size/preview.clientWidth;
+  transform.y=shift.start.y+(e.clientY-shift.y)*size/preview.clientHeight;align();
+};
+preview.onlostpointercapture=()=>{shift=null};
+$('resetImage').onclick=()=>reset();
+$('cancelImage').onclick=()=>$('align').close();
+$('applyImage').onclick=()=>{
+  image={...pending,transform};active=true;hideGame();$('align').close();update();
+};
+$('editImage').onclick=()=>edit(image);
+$('baseMap').onclick=()=>{active=false;hideGame();update()};
+async function openFile(file){
+  if(!file)return;
+  const id=++revision;
+  try{
+    if(file.size>96000000)throw Error('Maximum session size is 96 MB.');
+    if(/\.fieldwork$/i.test(file.name)){
+      const s=JSON.parse(await file.text());
+      if(s.version!==2)throw Error('Use an OSM session. Earlier image-only sessions have no world coordinates.');
+      let photo;
+      if(s.image){
+        const {url,name,transform:t}=s.image;
+        if(!/^data:image\/png;base64,/.test(url)||typeof name!=='string'||![t.x,t.y,t.angle,t.scale].every(Number.isFinite)||t.scale<10||t.scale>800)throw Error('Invalid image layer.');
+        const bitmap=await decode(await (await fetch(url)).blob());
+        const sheet=canvas(bitmap.width,bitmap.height);sheet.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
+        photo={sheet,name,transform:t};
+      }
+      if(id===revision)install(s.area,s.extract,s.course,photo,s.active,s.survey);
+      return;
+    }
+    const bitmap=await decode(file);
+    const scale=Math.min(1,2400/Math.max(bitmap.width,bitmap.height));
+    const sheet=canvas(Math.max(1,Math.round(bitmap.width*scale)),Math.max(1,Math.round(bitmap.height*scale)));
+    sheet.getContext('2d').drawImage(bitmap,0,0,sheet.width,sheet.height);bitmap.close?.();
+    if(id===revision)edit({name:file.name,sheet});
+  }catch(e){say(e.message,true)}
+}
+$('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
+document.ondragover=e=>e.preventDefault();
+document.ondrop=e=>{e.preventDefault();if(!document.querySelector('dialog[open]'))openFile(e.dataTransfer.files[0])};
 function drawCourse(c){
   const {course:route,box,rocks}=state;
   const r=Math.max(2,Math.min(box.w,box.h)*.023);
@@ -167,150 +208,78 @@ function drawCourse(c){
   });
   c.restore();
 }
+
 function fit(){
-  if(!state||!view.clientWidth)return;
-  const {x,y,w,h}=state.box;
-  k=Math.max(.02,Math.min((view.clientWidth-46)/w,(view.clientHeight-85)/h));
-  ox=(view.clientWidth-w*k)/2-x*k;oy=(view.clientHeight-h*k)/2-y*k-16;
-  draw();
+  if(!state)return;
+  k=Math.max(.02,Math.min(view.clientWidth-38,view.clientHeight-85)/size);
+  ox=(view.clientWidth-size*k)/2;oy=(view.clientHeight-size*k)/2-15;draw();
 }
 function draw(){
-  if(!src||!view.clientWidth)return;
-  const dpr=Math.min(2,devicePixelRatio);
-  const cw=view.clientWidth,ch=view.clientHeight;
-  if(view.width!==Math.round(cw*dpr)||view.height!==Math.round(ch*dpr)){
-    view.width=Math.round(cw*dpr);view.height=Math.round(ch*dpr);
-  }
-  ctx.resetTransform();ctx.clearRect(0,0,view.width,view.height);
-  ctx.setTransform(k*dpr,0,0,k*dpr,ox*dpr,oy*dpr);
-  ctx.save();
-  ctx.shadowColor='#103c3438';ctx.shadowBlur=15;ctx.shadowOffsetY=5;ctx.drawImage(src,0,0);ctx.restore();
-  if(over){
-    ctx.save();ctx.globalAlpha=.88;
-    for(const s of state.edits)line(ctx,s.p,s.size,colors[s.id]);
-    ctx.restore();ctx.globalAlpha=+$('opacity').value/100;ctx.drawImage(overlay,0,0);ctx.globalAlpha=1}
-  if(drag?.type==='brush')line(ctx,drag.p,drag.size,colors[drag.id]);
-  if(over)drawCourse(ctx);
-  else if(state.course.length && mode==='course')drawCourse(ctx);
-  const {x,y,w,h}=state.box;
-  ctx.fillStyle='#173c3477';ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(x,y,w,h);ctx.fill('evenodd');
-  if(drag?.type==='crop'){
-    ctx.strokeStyle='#005e4d';ctx.lineWidth=2/k;
-    ctx.strokeRect(drag.a.x,drag.a.y,drag.b.x-drag.a.x,drag.b.y-drag.a.y);
-  }
-  line(ctx,ruler,3/k,'#ef591f');
-  for(const p of ruler){ctx.fillStyle='#ef591f';ctx.beginPath();ctx.arc(p.x,p.y,5/k,0,2*Math.PI);ctx.fill()}
+  if(!state)return;
+  const d=devicePixelRatio;
+  view.width=Math.round(view.clientWidth*d);view.height=Math.round(view.clientHeight*d);
+  ctx.setTransform(k*d,0,0,k*d,ox*d,oy*d);
+  ctx.beginPath();ctx.rect(0,0,size,size);ctx.clip();
+  paper(ctx);if(markers)drawCourse(ctx);
   $('zoom').textContent=Math.round(k*100)+'%';
 }
 function zoom(f,x=view.clientWidth/2,y=view.clientHeight/2){
   const next=clamp(k*f,.02,25);
   ox=x-(x-ox)*next/k;oy=y-(y-oy)*next/k;k=next;draw();
 }
-function pos(e){
-  const rect=view.getBoundingClientRect();
-  return {x:clamp((e.clientX-rect.left-ox)/k,0,W-.001),y:clamp((e.clientY-rect.top-oy)/k,0,H-.001)};
-}
-function setOverlay(value){
-  over=value;$('original').classList.toggle('active',!over);$('detected').classList.toggle('active',over);draw();
-}
+function pos(e){return {x:(e.offsetX-ox)/k,y:(e.offsetY-oy)/k}}
 view.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.18:1/1.18,e.offsetX,e.offsetY)};
 view.onpointerdown=e=>{
-  if(!state||drag)return;
-  const rect=view.getBoundingClientRect();
-  if(mode!=='pan' && !e.shiftKey && (e.clientX-rect.left<ox || e.clientY-rect.top<oy || e.clientX-rect.left>ox+k*W || e.clientY-rect.top>oy+k*H))return;
+  const p=pos(e);
   view.setPointerCapture(e.pointerId);
-  const p=pos(e),b=state.box;
-  if(over && mode==='pan' && e.button===0 && !e.shiftKey){
-    const index=state.course.findIndex(q=>dist(p,q)<Math.max(9/k,.03*Math.min(b.w,b.h)));
-    if(index>=0){
-      snapshot();
-      drag={type:'control',index};
-      return;
-    }
+  const index=markers?state.course.findIndex(q=>dist(p,q)<Math.max(9/k,26)):-1;
+  if(e.shiftKey||e.button!==0||(mode==='pan'&&index<0)){
+    drag={x:e.clientX-ox,y:e.clientY-oy};return;
   }
-  if(mode==='pan'||e.button===1||e.shiftKey){drag={type:'pan',x:e.clientX-ox,y:e.clientY-oy};return}
-  if(mode==='crop'){drag={type:'crop',a:p,b:p};return}
-  if(p.x<b.x||p.y<b.y||p.x>=b.x+b.w||p.y>=b.y+b.h)return;
-  if(mode==='measure'){
-    if(ruler.length===2)ruler=[];
-    ruler.push(p);draw();
-    if(ruler.length===2)say('Enter the real distance and click Set scale.');
-  }else if(mode==='rock'||mode==='course'){
-    snapshot();(mode==='rock'?state.rocks:state.course).push(p);setOverlay(true);update();
-  }else{
-    drag={type:'brush',id:mode,p:[p],size:+$('size').value};draw();
-  }
+  if(mode==='course'){
+    if(p.x<0||p.y<0||p.x>=size||p.y>=size)return;
+    snapshot();markers=true;state.course.push(p);update();
+  }else{snapshot();drag={index}}
 };
 view.onpointermove=e=>{
   if(!drag)return;
-  if(drag.type==='pan'){ox=e.clientX-drag.x;oy=e.clientY-drag.y}
-  else if(drag.type==='crop')drag.b=pos(e);
-  else if(drag.type==='control'){
+  if(drag.index===undefined){ox=e.clientX-drag.x;oy=e.clientY-drag.y}
+  else{
     const p=pos(e);
-    if(inBox(p))state.course[drag.index]=p;
+    state.course[drag.index]={x:clamp(p.x,0,size-.01),y:clamp(p.y,0,size-.01)};
   }
-  else if(dist(drag.p.at(-1),pos(e))>1)drag.p.push(pos(e));
   draw();
 };
-view.onpointerup=e=>{
-  const action=drag;drag=null;
-  if(action?.type==='control')update();
-  else if(action?.type==='brush'){
-    snapshot();state.edits.push(action);rebuild();
-  }else if(action?.type==='crop'){
-    const a=action.a,b=pos(e);
-    const w=Math.round(Math.abs(a.x-b.x)),h=Math.round(Math.abs(a.y-b.y));
-    if(Math.min(w,h)<32){draw();say('Select at least 32 pixels on each side.',true);return}
-    snapshot();state.metres*=w/state.box.w;
-    state.box={x:Math.floor(Math.min(a.x,b.x)),y:Math.floor(Math.min(a.y,b.y)),w,h};
-    state.course=suggested();setMode('pan');update();fit();
-  }
-};
-view.onpointercancel=()=>{drag=null;update()};
-$('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
-document.ondragover=e=>{e.preventDefault();$('board').classList.add('drag')};
-document.ondragleave=()=>$('board').classList.remove('drag');
-document.ondrop=e=>{e.preventDefault();$('board').classList.remove('drag');load(e.dataTransfer.files[0])};
-$('demo').onclick=()=>load(null);
+view.onlostpointercapture=()=>{drag=null;update()};
+$('pan').onclick=()=>setMode('pan');
 $('fit').onclick=fit;$('minus').onclick=()=>zoom(.8);$('plus').onclick=()=>zoom(1.25);
-$('opacity').oninput=()=>setOverlay(true);
-$('size').oninput=()=>$('diameter').textContent=$('size').value+'px';
-$('detected').onclick=()=>setOverlay(true);$('original').onclick=()=>setOverlay(false);
-$('auto').onchange=()=>{snapshot();state.auto=$('auto').checked;rebuild()};
-$('undo').onclick=()=>{if(history.length){hideGame();state=history.pop();rebuild();fit()}};
-$('course').onclick=()=>{snapshot();state.course=[];setOverlay(true);setMode('course');update()};
-$('suggest').onclick=()=>{snapshot();state.course=suggested();setOverlay(true);setMode('pan');update()};
-function scale(m){
-  if(!Number.isFinite(m)||m<=0){update();say('Set a positive distance.',true);return}
-  snapshot();state.metres=m;state.calibrated=true;setMode('pan');update();
+$('markers').onclick=()=>{markers=!markers;update()};
+$('undo').onclick=()=>{if(history.length){hideGame();state.course=history.pop();update()}};
+$('course').onclick=()=>{snapshot();state.course=[];setMode('course')};
+$('suggest').onclick=()=>{snapshot();state.course=scene.suggest();setMode('pan')};
+function create(){
+  const world=scene.world(state.course);
+  const sheet=canvas(size,size),c=sheet.getContext('2d');
+  paper(c);drawCourse(c);
+  c.fillStyle='#fffe';c.fillRect(0,size-24,size,24);
+  c.font='15px sans-serif';c.fillStyle='#123a32';c.fillText(world.credits,8,size-7,size-16);
+  return {image:sheet.toDataURL().split(',')[1],data:JSON.stringify(world)};
 }
-$('width').onchange=()=>scale(+$('width').value);
-$('apply').onclick=()=>{
-  if(ruler.length!==2||dist(...ruler)<2){say('Select two distinct points on the map.',true);return}
-  scale(+$('known').value*state.box.w/dist(...ruler));
-};
+function session(){
+  const layer=image?{name:image.name,transform:image.transform,url:image.sheet.toDataURL()}:null;
+  return {version:2,area,extract,survey,image:layer,active,course:state.course};
+}
 function download(blob,name){
   const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(blob);link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
-function create(){
-  const {box:b}=state;
-  const world=makeWorld({...state,width:W,labels,paths});
-  const sheet=canvas(b.w,b.h), c=sheet.getContext('2d');
-  c.translate(-b.x,-b.y);c.drawImage(src,0,0);
-  for(const edit of state.edits)line(c,edit.p,edit.id===5?Math.min(edit.size,3):edit.size,edit.id===0?'white':colors[edit.id]);
-  drawCourse(c);
-  const image=sheet.toDataURL().split(',')[1];
-  const data=JSON.stringify(world);
-  say(world.trees.length.toLocaleString()+' trees · '+world.features.length+' features · '+(state.calibrated?'Scale set':'Estimated scale'));
-  return {image,data};
-}
+
 function generate(action){
   $('exportMenu').hidden=true;
   try{
     const stem=state.name.replace(/[^\p{L}\p{N} _-]/gu,'_').trim()||'Course';
     if(action==='session'){
-      download(new Blob([JSON.stringify({version:1,image:src.toDataURL(),state})]),stem+'.fieldwork');return;
+      download(new Blob([JSON.stringify(session())]),stem+'.fieldwork');return;
     }
     const {image,data}=create();
     if(action==='unity'){
@@ -329,5 +298,6 @@ $('play').onclick=()=>frame.hidden?generate('play'):hideGame();
 $('export').onclick=()=>$('exportMenu').hidden=!$('exportMenu').hidden;
 for(const id of ['browser','unity','session'])$(id).onclick=()=>generate(id);
 document.addEventListener('click',e=>{if(!e.target.closest('#export,#exportMenu'))$('exportMenu').hidden=true});
+
 new ResizeObserver(fit).observe($('board'));
-load(null);
+install(demo,sample,undefined,null,false,nommeSurvey);

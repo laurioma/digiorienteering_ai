@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fieldwork · Orienteering map studio</title>
 <style>
+__LEAFLET__
 *{box-sizing:border-box}body{margin:0;background:#f4f4ed;color:#173c34;font:14px/1.45 system-ui,sans-serif;--pine:#103e34;--lime:#d4f48a;--line:#d6ded5}
 header,.row,.toolbar,footer,.tabbar,.group{display:flex;align-items:center;gap:8px}header{background:#123a32;padding:0 22px;color:white;height:68px;gap:14px}header b{font-size:21px;letter-spacing:-.8px}header small{border-left:1px solid #ffffff44;padding-left:14px;color:#cfddd6}
 svg{display:block}button,.button,input,select{font:inherit;color:inherit}button,.button,select{background:white;border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-weight:600;cursor:pointer;white-space:nowrap}button:hover,.button:hover{background:#e8f2de;color:#123a32}
@@ -17,7 +18,6 @@ h2{font-size:15px;display:flex;gap:10px;align-items:center;margin:0 0 12px;lette
 p,small,footer{font-size:12px;color:#597169}p{margin:8px 0 0}#filename{font-weight:650;word-break:break-word}
 #drop{border:1.5px dashed #9eb4a8;display:block;text-align:center;padding:12px;background:#eff4e9;border-radius:8px;cursor:pointer}#drop small{display:block;margin-top:3px}
 .row{margin-top:9px;justify-content:space-between}.row button{flex:1;font-size:13px}.row label{display:flex;gap:6px;align-items:center}
-#classes{display:grid;grid-template-columns:1fr 1fr;gap:6px}#classes button{display:flex;align-items:center;text-align:left;font-size:12px;padding:8px;gap:7px}i{display:inline-block;width:14px;height:14px;border:1px solid #173c3433;border-radius:4px}
 article{min-width:0;min-height:0;display:grid;grid-template-rows:auto 1fr auto}
 .toolbar,footer{padding:12px 16px;flex-wrap:wrap;background:#fcfcf8}.toolbar{border-bottom:1px solid var(--line)}.toolbar button{font-size:13px}
 #stage{position:relative;min-height:0;display:flex;overflow:hidden;background:radial-gradient(#bac9c0 1px,transparent 1.2px) 0 0/19px 19px,#e3e9e3}
@@ -31,36 +31,66 @@ iframe{width:53%;border:0;border-left:3px solid #38594d;background:#123a32}foote
 #board.drag{outline:4px solid #69ac55;outline-offset:-5px}
 @media(max-width:980px){header small,#detail{display:none}main{grid-template-columns:270px minmax(0,1fr)}section{padding:13px}.toolbar{gap:4px;padding:7px}.toolbar button{padding:6px 9px}iframe{width:100%}#stage:has(iframe:not([hidden])) #board{display:none}}
 @media(max-width:690px){main{display:flex;flex-direction:column-reverse;height:auto}article{height:65dvh}header{padding:0 10px;gap:6px}header b{font-size:16px}header svg{display:none}header button,header .button{font-size:12px;padding:7px}section{padding:15px 20px}#tip{bottom:4px}footer{padding:7px}aside{overflow:visible}}
+dialog{color:inherit;border:0;border-radius:16px;padding:22px;width:min(520px,96vw)}
+dialog::backdrop{background:#102e27ad}dialog .row{flex-wrap:wrap}
+dialog input[type=number]{width:118px}
+#picker{width:min(690px,96vw)}
+#areaMap{height:clamp(235px,50dvh,500px);margin:14px 0;border-radius:10px;background:#e6ebe4}
+#areaMap:after{content:"";position:absolute;z-index:500;left:50%;top:50%;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);background:#ad0067;border:2px solid white;pointer-events:none}
+#areaMap .leaflet-control-attribution{font-size:11px}
+#tileMessage{color:#93401b}
+#alignment{position:static;width:min(100%,48vh);height:auto;display:block;margin:12px auto;cursor:move}
+#align label{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+#align label span{width:80px}#align output{min-width:60px;text-align:right}
+a{color:inherit}#source{font-size:13px;font-weight:600}
+#filename{font-size:13px}#attribution{font-size:11px}
 </style></head>
 <body>
 <header>
 <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#d4f48a" d="M1 7 12 3v26L1 33zM14 3l10 4v26l-10-4zM26 7l9-4v26l-9 4z"/><circle cx="18" cy="18" r="7" stroke="#103e34" stroke-width="2.5" fill="none"/></svg>
 <b>Fieldwork</b><small>Orienteering map studio</small>
-<label class="button push" for="file">Open map</label><input id="file" type="file" hidden accept="image/*,.pdf,.tif,.tiff,.fieldwork">
+<button class="push" id="openWorld">OpenStreetMap</button>
+<label class="button" for="file">Open image</label><input id="file" type="file" hidden accept="image/*,.pdf,.tif,.tiff,.fieldwork">
 <button id="play">▶ &nbsp;Run 3D</button><button class="primary" id="export">Export &nbsp;↓</button>
 </header>
+<dialog id="picker">
+<h2>Choose an OpenStreetMap area</h2>
+<p>Drag the map or click to centre the pink square. Scroll to zoom.</p>
+<div id="areaMap" aria-label="OpenStreetMap area preview"></div>
+<p id="tileMessage" role="status" hidden></p>
+<div class="row"><label>Latitude <input id="lat" type="number" step="any"></label><label>Longitude <input id="lon" type="number" step="any"></label></div>
+<div class="row"><label>Width <select id="area"><option value="500">500 m</option><option value="1000">1 km</option><option value="2000">2 km</option></select></label>
+<label><input id="regional" type="checkbox" checked> Use Estonian survey data where available</label></div>
+<div class="row"><button id="sample">Load Nõmme sample</button></div>
+<p id="areaStatus" role="status"></p>
+<div class="row"><button id="cancelArea">Cancel</button><button class="primary" id="useArea">Load area</button></div>
+</dialog>
+<dialog id="align">
+<h2>Align navigation image</h2>
+<p>Drag the image over matching roads or junctions. Adjust size and rotation until the landmarks line up. Only the paper map changes.</p>
+<canvas id="alignment" width="640" height="640"></canvas>
+<label><span>Size</span><input id="scale" type="range" min="10" max="800" value="100"><output id="scaleValue"></output></label>
+<label><span>Rotation</span><input id="angle" type="range" min="-180" max="180" step=".1" value="0"><output id="angleValue"></output></label>
+<label><span>Opacity</span><input id="opacity" type="range" min="0" max="100" value="55"><output id="opacityValue"></output></label>
+<div class="row"><button id="cancelImage">Cancel</button><button id="resetImage">Reset</button><button class="primary" id="applyImage">Use image</button></div>
+</dialog>
 <div id="exportMenu" hidden><button id="unity">Unity assets &nbsp;·&nbsp; ZIP</button><p>World.json and Map.png for Assets/Resources.</p>
 <button id="browser">Three.js game &nbsp;·&nbsp; HTML</button><p>Self-contained browser game for desktop.</p>
-<button id="session">Save editable map</button><p>Reopen this .fieldwork file with Open map.</p></div>
+<button id="session">Save editable map</button><p>Reopen this .fieldwork file with Open image.</p></div>
 <main><aside>
-<section><h2><span>01</span> Source map</h2>
-<label id="drop" for="file"><div id="filename">Loading…</div><small>Drop a map here or click to browse</small></label>
-<p>PNG, JPEG, WebP, TIFF, PDF &amp; more. Files stay on this device.</p>
-<div class="row"><button id="crop">Crop area</button><button id="demo">Load demo</button></div>
+<section><h2><span>01</span> 3D world</h2>
+<div id="source"></div><p id="dimensions"></p><p id="objects"></p>
+<p id="national" hidden>Geo3D · DTM · ETAK © Maa- ja Ruumiamet</p>
+<div class="row"><button id="changeArea">Change area</button></div>
+<p id="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></p>
 </section>
-<section><h2><span>02</span> Ground scale</h2>
-<div class="row"><label for="width">Map width, m</label><input id="width" type="number" min="20" max="20000" step="any" value="320"></div>
-<div class="row"><button id="measure">Measure two points</button></div>
-<div id="ruler" hidden><div class="row"><label for="known">Distance, m</label><input id="known" type="number" value="100" step="any" min="1"></div><div class="row"><button id="apply">Set scale</button></div></div>
-<p id="dimensions"></p>
+<section><h2><span>02</span> Navigation map</h2>
+<label id="drop" for="file"><div id="filename">Open image</div><small>Drop an image or click to browse</small></label>
+<p>PNG, JPEG, WebP, TIFF, PDF or saved session. Images stay on this device.</p>
+<div class="row"><button id="baseMap">Use OSM map</button><button id="editImage">Align image</button></div>
+<p>Switch maps without changing the course or 3D objects.</p>
 </section>
-<section><h2><span>03</span> Land cover &amp; trails</h2>
-<div id="classes"></div>
-<div class="row"><label for="size">Brush</label><input id="size" type="range" min="2" max="65" value="14"><small id="diameter">14px</small></div>
-<div class="row"><label><input id="auto" type="checkbox" checked> Detect trails</label><button id="rock">Boulder</button></div>
-<p>Paint a class to replace a detection. Use the trail brush to draw missing paths.</p>
-</section>
-<section><h2><span>04</span> Course</h2>
+<section><h2><span>03</span> Course</h2>
 <div id="summary"></div>
 <div class="row"><button id="course">New course</button><button id="suggest">Suggest</button></div>
 <p>Click start, controls, then finish. In Pan mode, drag a marker to move it. Check suggested routes for margins and restricted areas.</p>
@@ -68,12 +98,10 @@ iframe{width:53%;border:0;border-left:3px solid #38594d;background:#123a32}foote
 </aside>
 <article><div class="toolbar">
 <button id="pan" class="active">Pan</button><button id="undo">↶ Undo</button>
-<button id="original">Original</button><button id="detected" class="active">Detected</button>
-<input aria-label="Detection opacity" title="Detection opacity" style="width:72px" id="opacity" type="range" min="0" max="100" value="54">
+<button id="markers" class="active">Show course</button>
 <div class="group push"><button id="minus" aria-label="Zoom out">−</button><span id="zoom">100%</span><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
 </div>
 <div id="stage"><div id="board"><canvas id="canvas"></canvas><div id="tip"></div></div><iframe hidden title="Three.js course preview" id="game"></iframe></div>
 <footer><span id="status" role="status">Preparing map…</span><span class="push" id="detail">North up &nbsp; · &nbsp; Flat terrain</span></footer>
 </article></main>
-<script type="module">__STUDIO__</script>
-</body></html>
+<script type="module">__STUDIO__</script></body></html>
