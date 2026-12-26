@@ -66,6 +66,35 @@ with sync_playwright() as pw:
     page.wait_for_selector('#list:has-text("No matching maps")')
     assert page.is_hidden('#result')
     assert page.is_hidden('#result-map')
+    saved = page.evaluate('''()=>new Promise(done=>{const open=indexedDB.open('orienteering:/',1);open.onsuccess=()=>{
+        const all=open.result.transaction('maps').objectStore('maps').getAll();all.onsuccess=()=>{open.result.close();done(all.result)}}})''')
+    for full in True, False:
+        phone = browser.new_context(viewport=dict(width=390,height=844),is_mobile=True,has_touch=True).new_page()
+        phone.on('pageerror', lambda e: errors.append(str(e)))
+        if not full:
+            phone.add_init_script("Object.defineProperty(Document.prototype,'fullscreenEnabled',{get:()=>false})")
+        phone.goto('http://127.0.0.1:5181/')
+        phone.wait_for_selector('#list:has-text("No courses yet")')
+        phone.evaluate('''maps=>new Promise(done=>{const open=indexedDB.open('orienteering:/',1);open.onsuccess=()=>{
+            const put=open.result.transaction('maps','readwrite');put.oncomplete=()=>{open.result.close();done()};
+            for(const m of maps)put.objectStore('maps').put(m)}})''', saved)
+        phone.reload()
+        phone.wait_for_selector('.card')
+        assert phone.is_visible('#homescreen') != full
+        phone.locator('#run').tap()
+        phone.wait_for_selector('iframe')
+        phone.wait_for_function('full=>!!document.fullscreenElement===full', arg=full)
+        assert phone.is_hidden('#full')
+        if full:
+            phone.evaluate('document.exitFullscreen()')
+            phone.locator('#full').tap()
+            phone.wait_for_function('!!document.fullscreenElement')
+        phone.locator('#back').tap()
+        phone.wait_for_function('!document.fullscreenElement')
+    page.fill('#search','')
+    page.click('#run')
+    page.wait_for_selector('iframe')
+    assert page.evaluate('!document.fullscreenElement') and page.is_hidden('#full') and page.is_hidden('#homescreen')
     assert not errors, errors
-    print('Save, reload, guest finish and map search passed.')
+    print('Save, reload, guest finish, map search and phone full screen passed.')
     browser.close()

@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Orienteering">
 <title>Orienteering · Map browser</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f5ef;color:#143a33;font:15px system-ui}header{background:#113831;color:white}
@@ -35,11 +36,12 @@ iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
 <div class="grid"><div id="list"></div>
 <article hidden id="details"><img id="cover" alt="Course preview">
 <section><div class="row"><div><small id="source"></small><h2 id="name"></h2><p id="stats"></p></div><button id="run">Run in 3D →</button></div>
+<p id="homescreen" hidden>To play without the browser bars, tap Share, then Add to Home Screen, and open Orienteering from there. Maps saved in this browser stay here.</p>
 <div class="row" id="actions" hidden><button id="publish">Publish map</button><button id="remove">Remove from device</button><button id="unpublish">Unpublish</button></div></section>
 <section><div class="row"><h3>Leaderboard</h3><small>Personal bests</small></div>
 <div id="result" hidden><strong id="finish"></strong><p id="hint"></p>
 <div id="result-map" hidden><img id="result-sheet" alt="Course map with your completed track in red"><svg id="result-track" aria-label="Your completed track"><path vector-effect="non-scaling-stroke"/><path vector-effect="non-scaling-stroke"/></svg></div>
 <button id="submit">Save my time with Google</button></div>
 <p id="message"></p><div id="board"></div></section></article></div></main>
-<div id="game" hidden><button id="back">← Map browser</button></div>
+<div id="game" hidden><div><button id="back">← Map browser</button><button id="full" hidden>Full screen</button></div></div>
 <script type="module">__STUDIO__</script></body></html>

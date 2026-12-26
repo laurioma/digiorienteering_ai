@@ -195,11 +195,25 @@ $('cover').onclick=()=>{
   const img=$('cover'),full=img.style.height==='auto';
   img.style.height=full?'':'auto';img.style.cursor=full?'zoom-in':'zoom-out';
 };
+// Browsers allow full screen only during a tap, so ask before the course downloads.
+const phone=matchMedia('(pointer: coarse)').matches,page=document.documentElement;
+function enterFull(){
+  if(phone&&document.fullscreenEnabled)page.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+}
+function leaveFull(){
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+}
+document.onfullscreenchange=()=>{$('full').hidden=!phone||!document.fullscreenEnabled||!!document.fullscreenElement};
+document.onfullscreenchange();
+$('full').onclick=enterFull;
+// iPhones have no full screen for web pages, only for sites on the home screen.
+$('homescreen').hidden=!phone||document.fullscreenEnabled||matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
 function closeGame(){
-  frame?.remove();frame=null;$('game').hidden=true;
+  frame?.remove();frame=null;$('game').hidden=true;leaveFull();
 }
 $('back').onclick=closeGame;
 $('run').onclick=async()=>{
+  enterFull();
   const m=selected,start={id:m.id};
   // Compare IDs: the online list can replace the selected object for the same course.
   const stale=()=>starting!==start||selected?.id!==m.id;
@@ -227,7 +241,10 @@ $('run').onclick=async()=>{
     frame.srcdoc=GAME_TEMPLATE.replace('__PNG__',()=>image).replace('__WORLD__',()=>JSON.stringify(world).replaceAll('<','\\u003c'));
     running=m;runningMap={image,width:world.width,height:world.height};
     $('game').append(frame);$('game').hidden=false;
-  }catch(e){error(e)}finally{if(starting===start){starting=null;$('run').disabled=false}}
+  }catch(e){error(e)}finally{
+    if(starting===start){starting=null;$('run').disabled=false}
+    if(!frame&&!starting)leaveFull();
+  }
 };
 window.addEventListener('message',e=>{
   if(!frame||e.source!==frame.contentWindow||e.data?.type!=='course-finished')return;

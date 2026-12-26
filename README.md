@@ -122,6 +122,9 @@ After finishing, your actual track appears in red on the course map, both
 in standalone games and the map browser's result. It stays hidden during
 the run, clears on restart, and is not uploaded with leaderboard times.
 
+On Android phones and tablets a run opens in full screen. iPhones allow this
+only for sites opened from the Home Screen: tap Share, then Add to Home Screen.
+
 On a phone or tablet, use the left thumb pad to move and drag the scenery
 with the right thumb to look. Map toggles the navigation sheet; drag it to
 pan and use +, - or Fit to zoom. Bearing opens the north-up map: tap your
