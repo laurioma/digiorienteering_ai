@@ -31,14 +31,17 @@ async function coursePayload(m){
   if(!content)throw Error('This course is no longer available.');
   return atob(content);
 }
+// The built-in course has a leaderboard, so map changes must not move its route.
+const route=[[480.21774208635804,894.6700697593228],[268.1309508754675,661.6938741758245],[340.76118745845247,361.8273607674404],
+  [653.9058082506422,201.46386534366349],[809.7642366668965,434.32606924744965],[614.543632727037,643.6375920634065]].map(([x,y])=>({x,y}));
 async function starter(){
   const osm=osmLayer(demo,sample);
   const survey=JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(NOMME_SURVEY),c=>c.charCodeAt(0)))));
   const scene=compose(demo,[osm,surveyLayer(demo,survey,osm)]);
-  const course=scene.suggest(),world=scene.world(course),c=scene.map.getContext('2d');
-  drawCourse(c,{course,box:{x:0,y:0,w:size,h:size},rocks:[]});
+  const world=scene.world(route),c=scene.map.getContext('2d');
+  drawCourse(c,{course:route,box:{x:0,y:0,w:size,h:size},metres:demo.metres,ink:scene.ink});
   c.fillStyle='#fffe';c.fillRect(0,size-24,size,24);
-  c.fillStyle='#123a32';c.font='15px sans-serif';c.fillText(world.credits,8,size-7,size-16);
+  c.fillStyle='#123a32';c.font='15px sans-serif';c.fillText(scene.legend+' · '+world.credits,8,size-7,size-16);
   return record('nomme-v1','Nõmme',scene.map.toDataURL().split(',')[1],world);
 }
 function stats(m){return m.distance+' m · '+m.controls+' controls + finish'}

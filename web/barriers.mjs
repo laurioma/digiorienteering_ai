@@ -1,4 +1,6 @@
 // Distances in world metres. Keep long, thin barriers solid at running speed.
+// Fences and walls below this height can be climbed. The map symbols follow it.
+export const impassable=f=>(f.height??1.5)>=1.2;
 export function barriers(world){
  const {land,width,height}=world;
  const water=new Set(land?.deep);
@@ -20,7 +22,7 @@ export function barriers(world){
      }
    }
  }
- for(const f of world.fences||[])if((f.height??1.5)>=1.2)add(f.points,.32,true);
+ for(const f of world.fences||[])if(impassable(f))add(f.points,.32,true);
  for(const f of world.details||[])if(f.kind==='cliff'&&f.height>=1.2)add(f.points,.48);
  for(const f of world.buildings||[])add(f.points,.3);
  function blocked(x,z){

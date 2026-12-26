@@ -81,6 +81,10 @@ export function rings(parts){
   return result;
 }
 
+// Classes that share a movement type but not a map symbol.
+const areaKind=t=>['heath','wetland','scrub'].includes(t.natural)?t.natural:t.landuse==='farmland'?'farmland':
+  t.leisure==='park'&&!t.natural&&!t.landuse?'park':undefined;
+
 // Source adapters return objects in north-up editor coordinates.
 export function osmLayer(area,data){
   validate(data);
@@ -93,7 +97,7 @@ export function osmLayer(area,data){
       const type=t.natural==='water'?4:t.natural==='scrub'?3:0;
       const group=inner=>rings(item.members.filter(m=>m.type==='way'&&(m.role==='inner')===inner).map(m=>m.geometry));
       const outer=group(false);
-      if(outer.length)layer.areas.push({type,id,rings:outer.concat(group(true)).map(r=>r.map(point))});
+      if(outer.length)layer.areas.push({type,id,kind:areaKind(t),rings:outer.concat(group(true)).map(r=>r.map(point))});
       continue;
     }
     if(item.type==='node'){
@@ -133,7 +137,7 @@ export function osmLayer(area,data){
         ['asphalt','paved','concrete','paving_stones'].includes(t.surface)?'paved':
         ['dirt','earth','ground','unpaved','sand','grass'].includes(t.surface)||width<2?'trail':
         t.highway==='track'?'gravel':'paved';
-      for(const path of clipWay(points,1024))layer.lines.push({id,points:path,width,kind:'road',surface,bridge:!!t.bridge&&t.bridge!=='no'});
+      for(const path of clipWay(points,1024))layer.lines.push({id,points:path,width,kind:'road',highway:t.highway,faint:/^(bad|horrible|no)$/.test(t.trail_visibility)||undefined,surface,bridge:!!t.bridge&&t.bridge!=='no'});
     }else if(t.waterway&&t.waterway!=='riverbank'&&t.natural!=='water'){
       if(t.tunnel==='culvert'||t.tunnel==='yes')continue;
       const deep=['river','canal'].includes(t.waterway);
@@ -144,7 +148,7 @@ export function osmLayer(area,data){
         t.natural==='wood'||t.landuse==='forest'?0:t.natural==='scrub'?3:
         ['heath','wetland'].includes(t.natural)?2:
         ['grass','farmland','meadow','recreation_ground'].includes(t.landuse)||['park','pitch'].includes(t.leisure)||t.natural==='grassland'?1:null;
-      if(type!==null)layer.areas.push({type,points,id});
+      if(type!==null)layer.areas.push({type,points,id,kind:areaKind(t)});
     }
   }
   return layer;

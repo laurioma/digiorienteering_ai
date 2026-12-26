@@ -1,25 +1,32 @@
 import {canvas} from './canvas.mjs';
 import {suggestCourse,landGrid,groundGrid} from './world.mjs';
-import {contours,drawLandforms,drawEarthworks,draw} from './relief.mjs';
 import {canopyPatches} from './canopy.mjs';
 import {segmentIndex} from './geometry.mjs';
-import {symbols,groundSymbols,culvertSymbols} from './details.mjs';
+import {drawPaper} from './paper.mjs';
+import {sheet} from './symbols.mjs';
 
 export const size=1024;
-const palette=['#fcfcf5','#ffce63','#bbe695','#79bf72','#6ac3ed','#433a33','#686462'];
-const codes=['#000000','#ff0000','#00ff00','#ffff00','#0000ff','#ff00ff','#00ffff'];
-// Ground classes for groundGrid() in world.mjs, one bit per colour channel.
-const groundCodes=['#000000','#ff0000','#00ff00','#ffff00','#0000ff','#ff00ff','#00ffff','#ffffff'];
-// Survey land cover in drawing order.
-const coverStyle={
-  forest:{colour:palette[0],ground:0},open:{colour:palette[1],ground:1},green:{colour:palette[1],ground:1},
-  sport:{colour:palette[1],ground:1},rough:{colour:'#ffe7ab',ground:2,dots:'#fff'},
-  sand:{colour:'#ffe19a',ground:3,dots:'#8a7440'},yard:{colour:'#c9cc7c',ground:4},parking:{colour:'#d8cbb9',ground:5}
-};
+// One bit per colour channel, so antialiased edges still read as either side.
+const codes=['#000000','#ff0000','#00ff00','#ffff00','#0000ff','#ff00ff','#00ffff','#ffffff'];
+// Survey land cover from bottom to top: movement type and ground class.
+const covers={forest:[0,0],open:[1,1],green:[1,1],sport:[1,1],rough:[1,2],sand:[1,3],yard:[1,4],parking:[1,5]};
+// Bottom to top. A park says how land is used, not what grows there, so woods and
+// surveyed cover show through it. Any other OSM area wins over the survey, and
+// water always stays on top.
+export function layerAreas(areas){
+  const order=Object.keys(covers),park=f=>!f.cover&&f.kind==='park';
+  return {
+    parks:areas.filter(park),
+    surveyed:areas.filter(f=>covers[f.cover]).sort((a,b)=>order.indexOf(a.cover)-order.indexOf(b.cover)),
+    mapped:areas.filter(f=>!f.cover&&f.type!==4&&!park(f)).sort((a,b)=>a.type-b.type),
+    ponds:areas.filter(f=>f.type===4)
+  };
+}
 export function compose(area,layers){
-  const map=canvas(size,size),mask=canvas(size,size),cover=canvas(size,size);
+  // The course is printed between the base and the ink, see course.mjs.
+  const map=canvas(size,size),ink=canvas(size,size),mask=canvas(size,size),cover=canvas(size,size);
   const c=map.getContext('2d'),m=mask.getContext('2d'),g=cover.getContext('2d');
-  const scale=size/area.metres,s=area.metres>1000?.65:area.metres>500?.85:1;
+  const scale=size/area.metres;
   const collect=key=>layers.flatMap(l=>l[key]||[]);
   const buildings=collect('buildings'),trees=collect('trees'),rocks=collect('rocks');
   const fences=collect('fences'),landmarks=collect('landmarks');
@@ -28,14 +35,16 @@ export function compose(area,layers){
   const lines=collect('lines'),roads=lines.filter(l=>l.kind==='road');
   const fixtures=collect('fixtures'),landforms=collect('landforms'),rails=lines.filter(l=>l.kind==='rail');
   const paths=roads.map(l=>l.points);
-  function paint(points,type,{width=0,rings=[points],colour=palette[type],ground}={}){
-    for(const ctx of [c,m,g]){
+  // The movement mask and the ground classes share every shape, so both agree at
+  // the edges. The paper map is drawn separately from the same objects.
+  function paint(rings,type,ground,width=0){
+    for(const [ctx,code] of [[m,type],[g,ground]]){
       ctx.beginPath();
       for(const ring of rings){
         ctx.moveTo(ring[0].x,ring[0].y);
         for(const p of ring)ctx.lineTo(p.x,p.y);
       }
-      ctx.fillStyle=ctx.strokeStyle=ctx===c?colour:ctx===m?codes[type]:groundCodes[ground];
+      ctx.fillStyle=ctx.strokeStyle=codes[code];
       if(width){
         ctx.lineWidth=Math.max(1.8,width*scale);
         ctx.lineJoin=ctx.lineCap='round';
@@ -43,74 +52,44 @@ export function compose(area,layers){
       }else ctx.fill('evenodd');
     }
   }
-  // A dot screen in the ISOM manner, aligned across neighbouring areas.
-  function stipple(rings,colour){
-    const tile=canvas(8,8),t=tile.getContext('2d');
-    t.fillStyle=colour;
-    for(const [x,y] of [[2,2],[6,6]]){t.beginPath();t.arc(x,y,colour==='#fff'?1.5:.7,0,Math.PI*2);t.fill()}
-    c.beginPath();for(const ring of rings)draw(c,ring);
-    c.fillStyle=c.createPattern(tile,'repeat');c.fill('evenodd');
-  }
   const read=ctx=>{
     const pixels=ctx.getImageData(0,0,size,size).data,values=new Uint8Array(size*size);
     for(let i=0,j=0;i<values.length;i++,j+=4)values[i]=(pixels[j]>>7)+2*(pixels[j+1]>>7)+4*(pixels[j+2]>>7);
     return values;
   };
-  const pixel=(x,y)=>Math.floor(y)*size+Math.floor(x);
-  c.fillStyle='#f0eee3';c.fillRect(0,0,size,size);
+  const pixel=(x,y)=>Math.min(size-1,Math.floor(y))*size+Math.min(size-1,Math.floor(x));
   m.fillStyle=codes[1];m.fillRect(0,0,size,size);
-  g.fillStyle=groundCodes[7];g.fillRect(0,0,size,size);
-  // Survey land cover fills what OSM leaves blank. An explicit OSM area wins,
-  // except that water always stays on top.
-  const areas=collect('areas'),covers=Object.keys(coverStyle);
-  const surveyed=areas.filter(f=>f.cover&&f.type!==4).sort((a,b)=>covers.indexOf(a.cover)-covers.indexOf(b.cover));
-  for(const f of surveyed){
-    const {colour,ground,dots}=coverStyle[f.cover];
-    paint(f.points,f.type,{rings:f.rings,colour,ground});
-    if(dots)stipple(f.rings,dots);
-  }
+  g.fillStyle=codes[7];g.fillRect(0,0,size,size);
+  const areas=collect('areas').map(f=>({...f,rings:f.rings||[f.points]}));
+  const {parks,surveyed,mapped,ponds}=layerAreas(areas);
+  for(const f of parks)paint(f.rings,f.type,1);
+  for(const f of surveyed)paint(f.rings,...covers[f.cover]);
   const canopy=layers.find(l=>l.canopy)?.canopy;
   const gaps=canopy&&surveyed.length?read(g):null;
-  const mapped=areas.filter(f=>!f.cover).sort((a,b)=>a.type-b.type);
-  for(const f of mapped)if(f.type!==4)paint(f.points,f.type,{rings:f.rings,ground:Math.min(2,f.type)});
+  for(const f of mapped)paint(f.rings,f.type,Math.min(2,f.type));
+  const patches=[];
   if(canopy){
     const cover=read(g);
-    for(const f of canopyPatches(canopy,area.metres,(x,y)=>cover[pixel(x,y)]===0,
-      (x,y)=>gaps&&gaps[pixel(x,y)]>=1&&gaps[pixel(x,y)]<=3))
-      paint(null,f.type,{rings:f.rings,colour:f.rough?coverStyle.rough.colour:undefined,ground:2});
+    patches.push(...canopyPatches(canopy,area.metres,(x,y)=>cover[pixel(x,y)]===0,
+      (x,y)=>gaps&&gaps[pixel(x,y)]>=1&&gaps[pixel(x,y)]<=3));
+    for(const f of patches)paint(f.rings,f.type,2);
   }
-  for(const f of areas)if(f.type===4)paint(f.points,4,{rings:f.rings,ground:0});
-  if(elevation)contours(c,elevation,landforms);
-  drawEarthworks(c,lines,s);
-  drawLandforms(c,landforms,rocks,elevation,s);
-  for(const f of lines)if(f.kind==='water'&&f.deep)paint(f.points,4,{width:f.width,ground:0});
+  for(const f of ponds)paint(f.rings,4,0);
+  const ground=read(g);
+  for(const f of lines)if(f.kind==='water'&&f.deep)paint([f.points],4,0,f.width);
   // Capture deep water separately so small ditches only slow the runner down.
   const water=m.getImageData(0,0,size,size).data;
-  for(const f of lines)if(f.kind==='water'&&!f.deep)paint(f.points,4,{width:f.width,colour:f.width*scale<3?'#3f9fd6':undefined,ground:0});
-  groundSymbols(c,lines,s);
+  for(const f of lines)if(f.kind==='water'&&!f.deep)paint([f.points],4,0,f.width);
   for(const f of rails){
-    g.beginPath();draw(g,f.points);g.strokeStyle=groundCodes[6];g.lineWidth=Math.max(1.8,3.4*scale);g.stroke();
+    g.beginPath();for(const p of f.points)g.lineTo(p.x,p.y);
+    g.strokeStyle=codes[6];g.lineWidth=Math.max(1.8,3.4*scale);g.stroke();
   }
-  for(const f of roads)paint(f.points,5,{width:f.width,ground:f.surface==='trail'?7:f.surface==='gravel'?6:5});
-  for(const f of buildings)paint(f.points,6,{ground:4});
-  culvertSymbols(c,lines,s);
-  for(const f of fences){
-    c.beginPath();c.strokeStyle='#393436';c.lineWidth=(f.kind==='Piirdeaed'?2:4)*s;
-    for(const p of f.points)c.lineTo(p.x,p.y);
-    c.stroke();
-    c.setLineDash([1.5*s,13*s]);c.lineWidth=7*s;c.stroke();c.setLineDash([]);
-  }
-  for(const p of landmarks){
-    c.strokeStyle='#222';c.lineWidth=2;c.strokeRect(p.x-4,p.y-4,8,8);
-    c.fillStyle='#222';c.fillRect(p.x-1,p.y-1,2,2);
-  }
-  symbols(c,lines,fixtures);
-  for(const p of trees.filter(t=>!t.crown)){
-    c.beginPath();c.arc(p.x,p.y,4*s,0,Math.PI*2);c.strokeStyle='#237949';c.lineWidth=2*s;c.stroke();
-  }
-  for(const p of rocks){
-    c.beginPath();c.arc(p.x,p.y,3,0,Math.PI*2);c.fillStyle='#292525';c.fill();
-  }
+  for(const f of roads)paint([f.points],5,f.surface==='trail'?7:f.surface==='gravel'?6:5,f.width);
+  for(const f of buildings)paint([f.points],6,4);
+  drawPaper(c,ink.getContext('2d'),{metres:area.metres,cover:[...parks,...surveyed,...mapped,...patches,...ponds],lines,buildings,fences,
+    trees:trees.filter(t=>!t.crown),rocks,landmarks,fixtures,landforms,elevation,
+    forest:(x,y)=>ground[pixel(x,y)]===0,paved:(x,y)=>ground[pixel(x,y)]===5,grass:(x,y)=>[1,2,3,7].includes(ground[pixel(x,y)])});
+  c.drawImage(ink,0,0);
   const labels=read(m).map(v=>Math.min(6,v)),classes=read(g);
   const box={x:0,y:0,w:size,h:size};
   // Yards are private and tracks are dangerous, so no control belongs there.
@@ -131,7 +110,7 @@ export function compose(area,layers){
       spawn:point(course[0]),controls:course.slice(1).map(point),features,
       fixtures:fixtures.map(p=>({...place(p),kind:p.kind})),
       details:lines.filter(l=>!['road','clearing','gully'].includes(l.kind)).map(({type,...l})=>({...l,points:l.points.map(place)})),
-      elevation,interval:elevation?2.5:undefined,
+      elevation,interval:elevation?sheet(area.metres).interval:undefined,
       trees:visibleTrees.map(p=>({...place(p),height:p.height,crown:p.crown,conifer:p.conifer,year:p.year})),
       buildings:buildings.map(f=>({height:f.height,points:f.points.map(place),faces:f.faces,kind:f.kind,roof:f.roof})),
       fences:fences.map(f=>({kind:f.kind,points:f.points.map(place),height:f.height,style:f.style})),
@@ -141,5 +120,7 @@ export function compose(area,layers){
   let low=Infinity,high=-Infinity;
   if(elevation)for(const h of elevation.values){low=Math.min(low,h);high=Math.max(high,h)}
   const relief=elevation?low.toFixed(1)+'–'+high.toFixed(1)+' m elevation':'Flat terrain';
-  return {map,world,suggest,labels,relief,summary:roads.length+' paths and roads · '+buildings.length+' buildings · '+visibleTrees.length.toLocaleString('en')+' trees · '+fences.length+' fences/walls · '+(rocks.length+landmarks.length)+' landmarks'};
+  const print=sheet(area.metres);
+  const legend='1:'+print.scale.toLocaleString('en').replace(',',' ')+(elevation?' · contours '+print.interval+' m':'');
+  return {map,ink,legend,world,suggest,labels,relief,summary:roads.length+' paths and roads · '+buildings.length+' buildings · '+visibleTrees.length.toLocaleString('en')+' trees · '+fences.length+' fences/walls · '+(rocks.length+landmarks.length)+' landmarks'};
 }

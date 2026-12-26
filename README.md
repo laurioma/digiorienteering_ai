@@ -86,7 +86,7 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
   tree meshes are approximations. The paper map shows individual OSM tree symbols.
 - [DTM sheets 63831 and 63832](https://geoportaal.maaruum.ee/est/ruumiandmed/korgusandmed/laadi-korgusandmed-alla-p614.html)
   provide 1 m ground elevations. The game samples a grid at
-  1 m spacing for 500 m areas and 2 m for wider ones. The map uses 2.5 m contours.
+  1 m spacing for 500 m areas and 2 m for wider ones. The map uses 2.5 m contours, or 5 m for 2 km.
   Positions are transformed to EPSG:3301 and heights remain in EH2000.
 - [ETAK](https://geoportaal.maaruum.ee/est/teenused/wms-wfs-wcs-teenused-p65.html)
   supplies building footprints linked by ID to Geo3D LOD2 walls and roofs, plus paths,
@@ -118,7 +118,7 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
 
 ### Controls
 
-After finishing, your actual track appears in blue on the course map, both
+After finishing, your actual track appears in red on the course map, both
 in standalone games and the map browser's result. It stays hidden during
 the run, clears on restart, and is not uploaded with leaderboard times.
 

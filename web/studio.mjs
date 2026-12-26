@@ -47,12 +47,12 @@ function install(a,data,course,regional=null,wanted=!!regional){
   if(course!==undefined&&(!Array.isArray(course)||course.length>2000||!course.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<size&&p.y>=0&&p.y<size)))throw Error('Invalid course.');
   hideGame();
   scene=next;area=a;extract=data;survey=regional;useSurvey=wanted;
-  state={course:course??scene.suggest(),box,rocks:[],name:'Fieldwork '+area.lat.toFixed(5)+' '+area.lon.toFixed(5)};
+  state={course:course??scene.suggest(),box,metres:area.metres,ink:scene.ink,name:'Fieldwork '+area.lat.toFixed(5)+' '+area.lon.toFixed(5)};
   drag=null;history=[];
   $('source').textContent=(data===sample?'Nõmme · ':'')+(regional?'OSM + survey':'OpenStreetMap');
   $('national').hidden=!regional;
   $('dimensions').textContent=area.metres+' × '+area.metres+' m · '+scene.relief;
-  $('detail').textContent=regional?'North up · 2.5 m contours':'North up · Flat terrain';
+  $('detail').textContent='North up · '+scene.legend+(regional?'':' · Flat terrain');
   $('objects').textContent=scene.summary;
   setMode('pan');fit();
 }
@@ -179,7 +179,7 @@ function create(){
   const sheet=canvas(size,size),c=sheet.getContext('2d');
   c.drawImage(scene.map,0,0);drawCourse(c,state);
   c.fillStyle='#fffe';c.fillRect(0,size-24,size,24);
-  c.font='15px sans-serif';c.fillStyle='#123a32';c.fillText(world.credits,8,size-7,size-16);
+  c.font='15px sans-serif';c.fillStyle='#123a32';c.fillText(scene.legend+' · '+world.credits,8,size-7,size-16);
   return {image:sheet.toDataURL().split(',')[1],data:JSON.stringify(world)};
 }
 function session(){

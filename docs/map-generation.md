@@ -35,8 +35,27 @@
 
 For square width `m`, convert editor coordinates with `xWorld = x * m / 1024`
 and `zWorld = (1024 - y) * m / 1024`. Keep grid nodes distinct from cell
-centres. Survey packs hold centimetres. The world uses metres. Contours at
-2.5 m intervals and the 3D surface share the same elevation grid.
+centres. Survey packs hold centimetres. The world uses metres. Contours and
+the 3D surface share the same elevation grid.
+
+## Map symbols
+
+[symbols.mjs](../web/symbols.mjs) holds every colour, size and the drawing order.
+Sizes are in map millimetres from ISOM 2017-2 and ISSprOM 2019-2, both
+Revision 6, January 2024.
+
+| Width | Specification | Print scale | Contours |
+|---|---|---:|---:|
+| 500 m | ISSprOM | 1:4 000 | 2.5 m |
+| 1 km | ISOM | 1:10 000 | 2.5 m |
+| 2 km | ISOM | 1:15 000 | 5 m |
+
+[paper.mjs](../web/paper.mjs) draws the sheet. The movement mask is separate, so
+a wider symbol never changes speed or collisions. Fences, walls and cliffs look
+impassable exactly when [barriers.mjs](../web/barriers.mjs) blocks them.
+Unmapped ground appears as rough open land. Lamps, bins, signs and benches exist
+only in 3D. The IOF defines print colours, so the screen colours are close
+matches. Saved courses keep the map image they were created with.
 
 ## Small landforms
 

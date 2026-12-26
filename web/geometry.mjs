@@ -52,6 +52,28 @@ export function lineLength(points){
   return sum;
 }
 
+// Remove the part of a line inside a circle.
+export function cutCircle(points,centre,radius){
+  const parts=[];
+  let part=[];
+  const flush=()=>{if(part.length>1)parts.push(part);part=[]};
+  points.forEach((b,i)=>{
+    if(i){
+      const a=points[i-1],dx=b.x-a.x,dy=b.y-a.y,u=a.x-centre.x,v=a.y-centre.y,l=dx*dx+dy*dy||1;
+      const m=-(u*dx+v*dy)/l,d=m*m-(u*u+v*v-radius*radius)/l;
+      if(d>0){
+        const at=t=>({x:a.x+dx*t,y:a.y+dy*t}),from=m-Math.sqrt(d),to=m+Math.sqrt(d);
+        if(from>0&&from<1)part.push(at(from));
+        if(from<1&&to>0)flush();
+        if(to>0&&to<1)part.push(at(to));
+      }
+    }
+    if(Math.hypot(b.x-centre.x,b.y-centre.y)>=radius)part.push(b);
+  });
+  flush();
+  return parts;
+}
+
 // Hash line segments into square cells. Searches must stay within one cell size.
 export function segmentIndex(cell){
   const cells=new Map(),key=(u,v)=>u*65536+v;
@@ -86,7 +108,7 @@ export function segmentIndex(cell){
         if(s.owner===skip||direction&&Math.abs(s.dx*direction.x+s.dy*direction.y)<.8*s.length)continue;
         const t=Math.max(0,Math.min(1,((p.x-s.x)*s.dx+(p.y-s.y)*s.dy)/(s.length*s.length)));
         const x=s.x+t*s.dx,y=s.y+t*s.dy,d=Math.max(0,Math.hypot(p.x-x,p.y-y)-s.radius);
-        if(d<distance||!best&&d<=distance){distance=d;best={x,y,distance:d}}
+        if(d<distance||!best&&d<=distance){distance=d;best={x,y,distance:d,angle:Math.atan2(s.dy,s.dx)}}
       }
     }
     return best;
