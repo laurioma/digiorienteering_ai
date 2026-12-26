@@ -6,7 +6,7 @@
 canvas{display:block;touch-action:none;cursor:grab}aside,header,footer,#hud,#msg,#map{position:fixed;pointer-events:none}
 header,#hud,footer,#msg{display:flex;align-items:center;gap:14px;background:#102e27ed;border:1px solid #ffffff25;border-radius:12px;padding:13px 18px;font-size:14px}
 header{left:3vw;top:4vh;font-size:18px;font-weight:650}i{display:inline-block;width:21px;height:21px;background:linear-gradient(135deg,#fff 50%,#fe6028 50%);transform:rotate(-8deg)}
-#hud{top:4vh;right:3vw}#bearing{color:#d8f78e;font-weight:650}#time{font-family:monospace;font-size:16px}
+#hud{top:4vh;right:3vw}#hud{color:#c4d3c6}#hud b{color:#fffdf0;font-weight:650}#next{color:#d8f78e!important}
 aside{left:5vw;bottom:10vh;max-width:min(410px,90vw);border-radius:18px;background:#102e27f5;padding:30px;pointer-events:auto;box-shadow:0 12px 50px #102e2744}
 h1{font-size:clamp(34px,4vw,48px);font-weight:550;letter-spacing:-.05em;margin:8px 0 16px}
 p{font-size:15px;line-height:1.55;color:#e3eadf}small{color:#d8f78e;letter-spacing:.14em;font-size:11px;font-weight:700}
@@ -59,7 +59,7 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .touch.map-open #move{visibility:hidden}
 .touch.running #compass{left:max(16px,env(safe-area-inset-left));bottom:158px;width:90px}
 .touch.setting #compass{bottom:auto}
-.touch #hud{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));font-size:12px;padding:8px;gap:5px}
+.touch #hud{z-index:2;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));font-size:13px;padding:8px 12px;gap:12px}
 .touch #map-tools{flex-wrap:wrap}
 .touch #map-tools span{flex-basis:100%}
 .touch #map-tools button{min-width:44px;min-height:44px}
@@ -67,7 +67,7 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .touch.running #map img{max-height:calc(100dvh - 280px)}
 .touch aside{top:60px;bottom:auto;max-width:min(410px,92vw);max-height:calc(100dvh - 76px);overflow:auto}
 .touch #msg{bottom:152px;max-width:94vw;white-space:normal}
-@media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;width:min(65vw,110vh);max-height:calc(100dvh - 20px)}.touch.running #map img{max-height:calc(100dvh - 156px)}}
+@media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;left:46%;width:min(65vw,110vh);max-height:calc(100dvh - 20px)}.touch.running #map img{max-height:calc(100dvh - 156px)}}
 @media(max-height:500px){.touch.embedded:not(.finished) aside{left:calc(84px + env(safe-area-inset-left))}.touch:not(.finished) aside{padding:12px 18px}.touch:not(.finished) h1{font-size:26px;margin:2px 0 4px}.touch:not(.finished) aside p{font-size:12.5px;line-height:1.35;margin:6px 0}.touch:not(.finished) #daylight legend{display:none}.touch:not(.finished) #start{padding:12px;margin-top:4px}}
 #track{position:absolute;pointer-events:none}
 .track-outline{fill:none;stroke:white;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
@@ -83,7 +83,7 @@ body.finished{overflow:auto}
 </style>
 <body>
 <header><i></i><span id="place"></span></header>
-<div id="hud"><span id="bearing">N 000°</span> · <span id="next">Control 1</span> · <span id="time">00:00</span></div>
+<div id="hud"><span>Next: <b id="next"></b></span><span>Time: <b id="time">00:00</b></span></div>
 <div id="compass">
 <svg id="dial" viewBox="-80 -80 160 160" text-anchor="middle" aria-label="Compass. Drag to set a bearing.">
 <circle r="71" fill="#102e27ed" stroke="#e9ecd6" stroke-width="3"/>

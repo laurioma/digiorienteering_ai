@@ -505,6 +505,11 @@ field.onmousemove=e=>{
  if(e.sourceCapabilities?.firesTouchEvents||!active||!map.hidden||clickTimer)return;
  yaw+=e.movementX*.004;pitch=clamp(pitch-e.movementY*.004,-1.3,1.3);
 };
+function showNext(){
+ const last=controls.length-1;
+ el('next').textContent=index===last?'Finish':'Control '+(index+1)+' of '+last;
+}
+showNext();
 function advance(dt){
   const step=dt*speedKmh(surface(x,z))/3.6;
   const forward=keys.has('KeyW')||keys.has('ArrowUp');
@@ -551,12 +556,11 @@ function frame(t){
    advance(dt);
    if(!active)break;
   }
-  if(active)el('next').textContent=index===controls.length-1?'Finish':'Control '+(index+1);
+  if(active)showNext();
   msg.hidden=!active||t>until;
  }
  const heading=((Math.round(yaw*180/Math.PI)%360)+360)%360;
  navigation.update(navigation.setting?0:heading);
- el('bearing').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8]+' '+String(heading).padStart(3,'0')+'°';
  camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
  const pose=[x,z,yaw,pitch,innerWidth,innerHeight].join();
  if(frame.pose!==pose||stale){

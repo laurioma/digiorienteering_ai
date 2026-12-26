@@ -25,7 +25,7 @@ with sync_playwright() as pw:
     game.locator('#start').click()
     page.mouse.move(600,400)
     page.mouse.move(690,400,steps=4)
-    game.locator('#bearing:not(:has-text("000°"))').wait_for()
+    game.locator('#rose:not([transform="rotate(0)"])').wait_for()
     assert game.locator('#compass').is_visible()
     page.mouse.click(690,400,button='right')
     game.locator('#compass').wait_for()

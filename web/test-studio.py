@@ -57,7 +57,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     preview.locator('#start').click()
     page.keyboard.press('v')
     assert preview.locator('#locator').count() == 0
-    assert preview.locator('#next').inner_text() == 'Control 1'
+    assert preview.locator('#next').inner_text() == 'Control 1 of 4'
     assert preview.locator('#compass').is_visible()
     page.keyboard.press('c')
     preview.locator('#compass').wait_for()
@@ -81,7 +81,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     preview.locator('#map').wait_for(state='hidden')
     page.keyboard.down('ArrowRight')
     try:
-        preview.locator('#bearing:not(:has-text("000°"))').wait_for(timeout=4000)
+        preview.locator('#rose:not([transform="rotate(0)"])').wait_for(timeout=4000)
     finally:
         page.keyboard.up('ArrowRight')
     assert '090°' in dial.get_attribute('aria-label')

@@ -71,7 +71,7 @@ with sync_playwright() as pw:
         look["x"] += 70
         cdp.send("Input.dispatchTouchEvent", dict(type="touchMove", touchPoints=[look]))
         cdp.send("Input.dispatchTouchEvent", dict(type="touchEnd", touchPoints=[]))
-        page.locator('#bearing:not(:has-text("000°"))').wait_for()
+        page.locator('#rose:not([transform="rotate(0)"])').wait_for()
         expect(page.locator("#map")).to_be_hidden()
         page.locator("#touch-map").tap()
         expect(page.locator("#map")).to_be_visible()
@@ -96,7 +96,7 @@ with sync_playwright() as pw:
             assert dial.get_attribute("aria-label").startswith(label), dial.get_attribute("aria-label")
         assert page.locator("#touch-actions button").count() == 2
         page.keyboard.press("r")
-        page.locator('#bearing:has-text("000°")').wait_for()
+        page.locator('#rose[transform="rotate(0)"]').wait_for()
         pad = page.locator("#move").bounding_box()
         stick = point(pad, dy=-pad["width"] * .32)
         cdp.send("Input.dispatchTouchEvent", dict(type="touchStart", touchPoints=[stick]))
