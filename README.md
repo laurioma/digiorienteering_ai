@@ -106,7 +106,7 @@ Double-click or press B to set a bearing. Click your estimated position on the
 north-up map, then the destination. Press B again to run with the compass open.
 Drag the map to pan or scroll to zoom. Esc releases the mouse.
 
-Use WASD or ↑/↓ to run at 35 km/h, hold Shift to walk at 15 km/h on open ground and ←/→ or mouse movement to turn. Press M
+Use WASD or ↑/↓ to run at 35 km/h in forest, 40.25 km/h on open ground and 52.5 km/h on roads and paths. Hold Shift to walk at 15 km/h before terrain penalties. Turn with ←/→ or the mouse. Press M
 to read the map and R to restart. Controls and finish register automatically within 5 metres. The timer
 includes map reading. The north-up map hides your location.
 

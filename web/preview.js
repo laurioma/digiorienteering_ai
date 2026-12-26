@@ -1,4 +1,5 @@
 import {compass} from './compass.js';
+import {speedKmh} from './movement.mjs';
 import * as T from 'three';
 const el=id=>document.getElementById(id);
 const world=JSON.parse(el('data').textContent),{width:W,height:H,controls,features,spawn,elevation:g,land}=world;
@@ -19,7 +20,6 @@ function resize(){
 }
 window.addEventListener('resize',resize);resize();
 const clamp=T.MathUtils.clamp;
-const movement=[1,1,.78,.48,.35,1];
 function surface(x,z){
  if(!land)return 0;
  const col=clamp(Math.floor(x/W*land.cols),0,land.cols-1);
@@ -430,8 +430,8 @@ function frame(t){
  const dt=clamp((t-last)/1000,0,.05);last=t;
  if(active)el('time').textContent=clock(Math.max(0,t-start));
  if(active&&!navigation.setting){
-  const kmh=keys.has('ShiftLeft')||keys.has('ShiftRight')?15:35;
-  const step=dt*(kmh/3.6)*(movement[surface(x,z)]??1);
+  const walking=keys.has('ShiftLeft')||keys.has('ShiftRight');
+  const step=dt*speedKmh(surface(x,z),walking)/3.6;
   const forward=keys.has('KeyW')||keys.has('ArrowUp');
   const backward=keys.has('KeyS')||keys.has('ArrowDown');
   const a=forward-backward,b=keys.has('KeyD')-keys.has('KeyA');

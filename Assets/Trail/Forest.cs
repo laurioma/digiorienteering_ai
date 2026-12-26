@@ -39,11 +39,14 @@ namespace Trail
         }
 
         // Unlike the height grid these samples cover whole cells. South is row zero.
-        public float Speed(float u, float v)
+        public float Speed(float u, float v, bool walking)
         {
             int col = Mathf.Min((int)(Mathf.Clamp01(u) * cols), cols - 1);
             int row = Mathf.Min((int)(Mathf.Clamp01(v) * rows), rows - 1);
-            return Speeds[Category(row * cols + col)];
+            int category = Category(row * cols + col);
+            if (!walking && category == 5) return 1.5f;
+            if (!walking && category == 1) return 1.15f;
+            return Speeds[category];
         }
     }
 
@@ -56,8 +59,8 @@ namespace Trail
         public Feature[] features;
         public Elevation elevation;
         public Land land;
-        public float SpeedAt(Vector3 p) => land != null && land.Valid
-            ? land.Speed(p.x / width, p.z / height) : 1f;
+        public float SpeedAt(Vector3 p, bool walking) => land != null && land.Valid
+            ? land.Speed(p.x / width, p.z / height, walking) : 1f;
         public bool HasGrid => elevation != null && elevation.cols > 1 && elevation.rows > 1
             && elevation.values?.Length == elevation.cols * elevation.rows;
 

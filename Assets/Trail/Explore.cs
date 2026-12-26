@@ -149,9 +149,10 @@ namespace Trail
             var input = new Vector3((key.dKey.isPressed ? 1 : 0) - (key.aKey.isPressed ? 1 : 0), 0,
                 (key.wKey.isPressed || key.upArrowKey.isPressed ? 1 : 0) -
                 (key.sKey.isPressed || key.downArrowKey.isPressed ? 1 : 0));
-            float kmh = key.leftShiftKey.isPressed || key.rightShiftKey.isPressed ? 15 : 35;
+            bool walking = key.leftShiftKey.isPressed || key.rightShiftKey.isPressed;
+            float kmh = walking ? 15 : 35;
             float step = kmh / 3.6f * Mathf.Min(.1f, Time.deltaTime);
-            position += Quaternion.Euler(0, yaw, 0) * input.normalized * (step * world.SpeedAt(position));
+            position += Quaternion.Euler(0, yaw, 0) * input.normalized * (step * world.SpeedAt(position, walking));
             foreach (var obstacle in forest.Obstacles)
             {
                 var offset = position - new Vector3(obstacle.x, 0, obstacle.z);
