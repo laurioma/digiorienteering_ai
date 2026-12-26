@@ -92,6 +92,8 @@ def hung_backend(browser, html):
     s = Site(browser, html, hang=['course_list', 'course_scores'])
     page = s.page
     page.goto(site)
+    expect(page.locator('#list')).to_have_text('Loading courses…')
+    page.goto(site + '?map=nomme-v1')
     expect(page.locator('.card strong')).to_have_text('Nõmme')
     expect(page.locator('#run')).to_be_enabled()
     expect(page.locator('#notice')).to_contain_text('not responding', timeout=12000)
@@ -119,7 +121,7 @@ def shared_link(browser, html):
     link = site + '?map=' + forest
     s = Site(browser, html, hang=['course_list'])
     s.page.goto(link)
-    s.name('Nõmme')
+    expect(s.page.locator('#notice')).to_have_text('Loading the shared course…')
     assert s.page.url == link
     s.release()
     s.name('Forest')
@@ -127,12 +129,17 @@ def shared_link(browser, html):
     s.close()
     # A choice made while waiting wins over the link.
     s = Site(browser, html, hang=['course_list'])
+    s.page.goto(site)
+    expect(s.page.locator('#list')).to_have_text('Loading courses…')
+    s.page.evaluate('''()=>new Promise(done=>{const open=indexedDB.open('orienteering:/',1);open.onsuccess=()=>{
+        const put=open.result.transaction('maps','readwrite');put.oncomplete=()=>{open.result.close();done()};
+        put.objectStore('maps').put({id:'mine',name:'Mine',distance:500,controls:3,thumb:'',payload:'',created:1})}})''')
     s.page.goto(link)
     s.page.click('.card')
     s.release()
     expect(s.page.locator('.card')).to_have_count(2)
-    s.name('Nõmme')
-    assert s.page.url == site + '?map=nomme-v1'
+    s.name('Mine')
+    assert s.page.url == site + '?map=mine'
     s.close()
 
 
@@ -159,7 +166,7 @@ def unpublish(browser, html):
     expect(page.locator('#notice')).to_have_text('Try later')
     page.reload()
     expect(page.locator('#source')).to_have_text('Community')
-    expect(page.locator('.card')).to_have_count(2)
+    expect(page.locator('.card')).to_have_count(1)
     expect(page.locator('#remove')).to_be_hidden()
     s.fail.clear()
     page.click('#unpublish')
@@ -196,6 +203,7 @@ def pending_finish(browser, html):
     s.fail['course_list'] = (500, dict(code='XX000', message='Offline', details=None, hint=None))
     s.page.goto(site)
     expect(s.page.locator('#notice')).to_have_text('Offline')
+    expect(s.page.locator('#list')).to_have_text('No courses yet. Make one in Fieldwork.')
     s.page.evaluate("id=>sessionStorage.setItem('finish:/',JSON.stringify({id,elapsed:5000,when:Date.now()}))", 'nomme-v1')
     s.page.reload()
     expect(s.page.locator('#notice')).to_have_text('Offline')

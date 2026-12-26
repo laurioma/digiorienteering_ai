@@ -37,7 +37,7 @@ changes were tested with a mock. They still need live verification.
 
 ## Slow or unavailable backend
 
-Nõmme and courses saved on the device appear immediately and can be run while
+Courses saved on the device appear immediately and can be run while
 online courses load. After 8 seconds without an answer, a notice appears.
 Late results do not move a course the player has selected or is running. A
 shared `?map=` link opens when the list arrives. Until then its address is
@@ -67,7 +67,8 @@ An account can publish 10 courses and 40 MB of encoded data in total. If
 `my_courses` is missing (`PGRST202`), the site hides **Unpublish** and
 **Change nickname**. Everything else keeps working, without account limits.
 
-The built-in course `nomme-v1` is seeded in SQL. Its playable content is
+The test course `nomme-v1` is hidden from the map browser. Open it with
+`?map=nomme-v1`. It is seeded in SQL. Its playable content is
 bundled with the site. Keep the ID consistent across the two. A materially
 different route should receive a new ID so the old board remains meaningful.
 Times are client-reported. Identity and database checks cannot prove a

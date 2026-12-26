@@ -13,6 +13,9 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto('http://127.0.0.1:5181/')
+    page.wait_for_selector('#list:has-text("No courses yet")')
+    assert page.locator('.card').count() == 0 and page.is_hidden('#details')
+    page.goto('http://127.0.0.1:5181/?map=nomme-v1')
     assert page.inner_text('.card strong') == 'Nõmme'
     page.click('#run')
     game = page.frame_locator('iframe')
@@ -53,8 +56,9 @@ with sync_playwright() as pw:
     page.wait_for_selector('#result-map')
     assert page.locator('#result-track path').first.get_attribute('d').startswith('M')
     assert page.locator('#result-sheet').get_attribute('src').startswith('data:image/png;base64,')
+    assert page.locator('.card').count() == 1
     page.fill('#search','Nõmme')
-    assert page.inner_text('#name') == 'Nõmme'
+    page.wait_for_selector('#list:has-text("No matching maps")')
     assert page.is_hidden('#result')
     assert page.is_hidden('#result-map')
     assert not errors, errors

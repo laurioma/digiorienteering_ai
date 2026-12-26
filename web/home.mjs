@@ -18,7 +18,8 @@ const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(
 let maps=[],selected,frame,user,attempt,running,starting,runningMap,resultMap;
 // touched: the player chose something, so late online results must not move the selection.
 // managed: the database has the owner functions from deploy/courses-owner.sql.
-let touched=false,loading=!!db,managed=false;
+// waiting: the online list may still arrive. Unlike loading, it also ends on failure.
+let touched=false,loading=!!db,waiting=!!db,managed=false;
 function error(e){$('notice').textContent=e.message||String(e)}
 async function rpc(name,args={}){
   const {data,error}=await db.rpc(name,args);
@@ -31,8 +32,9 @@ async function coursePayload(m){
   if(!content)throw Error('This course is no longer available.');
   return atob(content);
 }
-// The built-in course has a leaderboard, so map changes must not move its route.
-const route=[[480.21774208635804,894.6700697593228],[268.1309508754675,661.6938741758245],[340.76118745845247,361.8273607674404],
+// A test course, listed only when opened with ?map=nomme-v1. It has a leaderboard,
+// so map changes must not move its route.
+const demoId='nomme-v1',route=[[480.21774208635804,894.6700697593228],[268.1309508754675,661.6938741758245],[340.76118745845247,361.8273607674404],
   [653.9058082506422,201.46386534366349],[809.7642366668965,434.32606924744965],[614.543632727037,643.6375920634065]].map(([x,y])=>({x,y}));
 async function starter(){
   const osm=osmLayer(demo,sample);
@@ -42,10 +44,10 @@ async function starter(){
   drawCourse(c,{course:route,box:{x:0,y:0,w:size,h:size},metres:demo.metres,ink:scene.ink});
   c.fillStyle='#fffe';c.fillRect(0,size-24,size,24);
   c.fillStyle='#123a32';c.font='15px sans-serif';c.fillText(scene.legend+' · '+world.credits,8,size-7,size-16);
-  return record('nomme-v1','Nõmme',scene.map.toDataURL().split(',')[1],world);
+  return record(demoId,'Nõmme',scene.map.toDataURL().split(',')[1],world);
 }
 function stats(m){return m.distance+' m · '+m.controls+' controls + finish'}
-function label(m){return m.created?'On this device':m.id==='nomme-v1'?'Estonia · Featured':'Community'}
+function label(m){return m.created?'On this device':m.id===demoId?'Test course':'Community'}
 function element(tag,value){
   const e=document.createElement(tag);e.textContent=value;return e;
 }
@@ -56,7 +58,7 @@ function render(id){
   $('list').replaceChildren();
   $('details').hidden=!selected;
   if(!selected){
-    $('list').textContent='No matching maps. Try another search or save a course in Fieldwork.';
+    $('list').textContent=maps.length?'No matching maps. Try another search or filter.':waiting?'Loading courses…':'No courses yet. Make one in Fieldwork.';
     return;
   }
   for(const m of visible){
@@ -261,20 +263,20 @@ async function loadOwned(){
 }
 async function init(){
   const requested=new URL(location.href).searchParams.get('map');
-  maps=[await starter()];
-  try{maps.unshift(...(await listMaps()).sort((a,b)=>b.created-a.created))}catch(e){error(e)}
+  try{maps=(await listMaps()).sort((a,b)=>b.created-a.created)}catch(e){error(e)}
   const saved=sessionStorage.getItem(pendingKey);
   attempt=JSON.parse(saved||'null');
   if(attempt&&Date.now()-attempt.when>3600000){sessionStorage.removeItem(pendingKey);attempt=null}
   const publishKey='publish:'+base,publish=sessionStorage.getItem(publishKey);
   const returned=attempt,wanted=requested||publish||attempt?.id;
+  if([requested,attempt?.id].includes(demoId))maps.push(await starter());
   render(wanted);
   if(!db)return;
   // Local courses stay usable while the online list loads, however long it takes.
   let shown='';
   const tell=text=>{if($('notice').textContent===shown)$('notice').textContent=shown=text};
   if(requested&&selected?.id!==requested)tell('Loading the shared course…');
-  const slow=setTimeout(()=>tell('Online courses are not responding. You can still run the courses below.'),8000);
+  const slow=setTimeout(()=>tell('Online courses are not responding. Courses saved on this device still work.'),8000);
   let signInError;
   try{
     const session=await db.auth.getSession();
@@ -286,7 +288,7 @@ async function init(){
     maps=maps.filter(l=>!remote.some(m=>m.id===l.id)).concat(remote);
     loading=false;tell('');
     if(signInError)error(signInError);
-  }catch(e){error(e)}finally{clearTimeout(slow)}
+  }catch(e){error(e)}finally{clearTimeout(slow);waiting=false}
   if(touched)reveal(selected?.id);else render(wanted);
   if(loading)return;
   if(user)loadOwned().catch(error);
