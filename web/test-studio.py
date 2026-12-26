@@ -61,11 +61,9 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     page.click('#play')
     preview = page.frame_locator('#game')
     preview.locator('#start').click()
-    page.keyboard.down('v')
-    preview.locator('#locator').wait_for(state='visible')
-    assert 'Control 1' in preview.locator('#locator').inner_text()
-    page.keyboard.up('v')
-    preview.locator('#locator').wait_for(state='hidden')
+    page.keyboard.press('v')
+    assert preview.locator('#locator').count() == 0
+    assert preview.locator('#next').inner_text() == 'Control 1'
     page.keyboard.press('m')
     preview.locator('#map').wait_for(state='visible')
     bounds = preview.locator('#map-view').bounding_box()

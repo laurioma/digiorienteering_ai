@@ -355,23 +355,6 @@ el('start').onclick=()=>{
 };
 function distance(p){return Math.hypot(p.x-x,p.z-z)}
 function inRange(){return distance(controls[index])<=5}
-const locator=el('locator'),projected=new T.Vector3();
-function locateFlag(){
- locator.hidden=!active||!map.hidden||!keys.has('KeyV');
- if(locator.hidden)return;
- const p=flags[index];
- camera.updateMatrixWorld();
- projected.set(p.x,at(p.x,p.z)+2.5,-p.z).project(camera);
- const bearing=Math.atan2(p.x-x,p.z-z)-yaw;
- const behind=Math.cos(bearing)<0;
- const side=Math.sin(bearing)<0?-1:1;
- const horizontal=behind?side*2:projected.x;
- const arrow=Math.abs(horizontal)>1?(side<0?'← ':'→ '):'';
- locator.textContent=arrow+el('next').textContent+' · '+Math.round(distance(p))+' m';
- const margin=locator.offsetWidth/2+8;
- locator.style.left=clamp((1+horizontal)*innerWidth/2,margin,innerWidth-margin)+'px';
- locator.style.top=clamp((1-(behind?0:projected.y))*innerHeight/2,100,innerHeight-85)+'px';
-}
 function clock(ms){
  const s=Math.floor(ms/1000);return [Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
@@ -430,7 +413,6 @@ function frame(t){
  navigation.update(heading);
  el('bearing').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8]+' '+String(heading).padStart(3,'0')+'°';
  camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
- locateFlag();
  const pose=[x,z,yaw,pitch,innerWidth,innerHeight].join();
  if(frame.pose!==pose){
   frame.pose=pose;
