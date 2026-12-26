@@ -86,8 +86,8 @@ def readonly(path):
     return sqlite3.connect(path.as_uri()+'?mode=ro', uri=True)
 
 
-def extract(lat, lon, metres):
-    if metres not in (500,1000,2000):
+def extract(lat, lon, metres, *, regional=False):
+    if metres not in ((2100,) if regional else (500,1000,2000)):
         raise ValueError('Invalid area size')
     dx,dy=111320*np.cos(np.deg2rad(lat)),111320
     r=metres/2
@@ -95,7 +95,7 @@ def extract(lat, lon, metres):
     if not (24.56<=west<east<=24.706 and 59.366<=south<north<=59.400):
         return None
     # Match the studio's north-up projection exactly, including grid convergence.
-    n=501
+    n=1051 if regional else 501
     u,v=np.meshgrid(np.linspace(west,east,n), np.linspace(south,north,n))
     e,b=TO_GRID.transform(u,v)
     xmin,xmax,ymin,ymax=e.min(),e.max(),b.min(),b.max()
@@ -153,6 +153,11 @@ def extract(lat, lon, metres):
 if __name__=='__main__':
     if sys.argv[1]=='prepare':
         prepare()
+    elif sys.argv[1]=='keskus':
+        data=extract(59.39038,24.67894,2100,regional=True)
+        if not data:
+            raise ValueError('Nõmme coverage unavailable')
+        (ROOT/'web/nomme-keskus.gz').write_bytes(gzip.compress(pack(data),mtime=0))
     elif sys.argv[1]=='sample':
         data=extract(59.392584,24.690785,500)
         (ROOT/'web/nomme.gz').write_bytes(gzip.compress(pack(data),mtime=0))

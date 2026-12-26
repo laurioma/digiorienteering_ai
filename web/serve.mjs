@@ -25,6 +25,10 @@ createServer(async(req,res)=>{
   if(req.method!=='GET'||req.headers.host!=='127.0.0.1:5181'||req.headers['sec-fetch-site']==='cross-site')return fail(403);
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
   const path=req.url.split('?')[0];
+  if(path==='/studio/nomme-keskus.gz'){
+    try {return res.end(await readFile(new URL('./nomme-keskus.gz',import.meta.url)))}
+    catch{return fail(404)}
+  }
   if(path==='/'||path==='/studio/'){
     try{
       const studio=await readFile(new URL(path==='/'?'../Builds/Home.html':'../Fieldwork.html',import.meta.url));

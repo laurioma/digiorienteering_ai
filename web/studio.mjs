@@ -6,6 +6,7 @@ import {compose,size} from './layers.mjs';
 import {demo,endpoint,queryFor,osmLayer} from './osm.mjs';
 import sample from './nomme.json';
 import {surveyLayer} from './survey.mjs';
+import {hostedSurvey} from './keskus.mjs';
 import {showAreaMap} from './area-map.mjs';
 
 const $=id=>document.getElementById(id);
@@ -60,7 +61,7 @@ function install(a,data,course,photo=null,showImage=false,regional=null){
 }
 $('openWorld').onclick=$('changeArea').onclick=()=>{
   $('lat').value=area.lat;$('lon').value=area.lon;$('area').value=area.metres;
-  $('areaStatus').textContent='Loading an area replaces the course. Nõmme includes offline survey data. Other areas use OSM unless the local survey cache covers them.';
+  $('areaStatus').textContent='Loading an area replaces the course. Survey coverage includes central Nõmme. The full square must fit inside the survey.';
   $('picker').showModal();
   showAreaMap(area,scene.map);
 };
@@ -72,7 +73,7 @@ $('sample').onclick=()=>{
 };
 async function getSurvey(a){
   if(a.lat===demo.lat&&a.lon===demo.lon&&a.metres===demo.metres)return nommeSurvey;
-  if(!local)return null;
+  if(!local)return hostedSurvey(a);
   const res=await fetch('/survey?'+new URLSearchParams(a),{signal:AbortSignal.timeout(30000)});
   if(res.status===204)return null;
   if(!res.ok)throw Error('Survey unavailable');
@@ -92,14 +93,14 @@ $('useArea').onclick=async()=>{
     if(!data.elements?.length)throw Error('No map objects found here.');
     const wanted=$('regional').checked;
     $('areaStatus').textContent='Checking terrain, buildings and vegetation…';
-    const pack=wanted?await getSurvey(a).catch(()=>null):null;
+    const pack=wanted?await getSurvey(a):null;
     if(id!==revision)return;
     install(a,data,undefined,null,false,pack);$('picker').close();
     if(wanted&&!pack)say('No survey available for this area. Loaded OpenStreetMap only.');
   }catch(e){
     if(id!==revision)return;
     $('useArea').disabled=false;
-    $('areaStatus').textContent=e.message+' Try another area, the local server or the Nõmme sample.';
+    $('areaStatus').textContent=e.message+' Try again or open the offline demo.';
   }
 };
 function paint(c,photo,t,opacity=1){
@@ -163,7 +164,8 @@ async function openFile(file){
         const sheet=canvas(bitmap.width,bitmap.height);sheet.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
         photo={sheet,name,transform:t};
       }
-      if(id===revision)install(s.area,s.extract,s.course,photo,s.active,s.survey);
+      const pack=s.survey??($('regional').checked?await getSurvey(s.area):null);
+      if(id===revision)install(s.area,s.extract,s.course,photo,s.active,pack);
       return;
     }
     const bitmap=await decode(file);
@@ -226,6 +228,7 @@ $('course').onclick=()=>{snapshot();state.course=[];setMode('course')};
 $('suggest').onclick=()=>{snapshot();state.course=scene.suggest();setMode('pan')};
 function create(){
   const world=scene.world(state.course);
+  if(!survey&&!$('regional').checked)world.flatByChoice=true;
   const sheet=canvas(size,size),c=sheet.getContext('2d');
   paper(c);drawCourse(c,state);
   c.fillStyle='#fffe';c.fillRect(0,size-24,size,24);

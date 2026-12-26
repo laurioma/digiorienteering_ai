@@ -2,6 +2,7 @@ import {createClient} from '@supabase/supabase-js';
 import {gunzipSync,strFromU8} from 'fflate';
 import {demo,osmLayer} from './osm.mjs';
 import {surveyLayer} from './survey.mjs';
+import {hostedSurvey} from './keskus.mjs';
 import {compose,size} from './layers.mjs';
 import {drawCourse} from './course.mjs';
 import sample from './nomme.json';
@@ -149,6 +150,17 @@ $('run').onclick=async()=>{
     const payload=m.payload||atob(await rpc('course_data',{course:m.id}));
     if(selected!==m)return;
     const {image,world}=unpack(payload);
+    // Older hosted saves only stored OSM. Repair the playable copy, keeping the
+    // original artwork, control coordinates and stored snapshot intact.
+    if(!world.elevation&&!world.flatByChoice&&world.centre){
+      const pack=await hostedSurvey(world.centre);
+      if(selected!==m)return;
+      if(pack){
+        world.elevation={cols:501,rows:501,values:pack.cm.map(v=>v/100)};
+        world.credits+=' · Maa- ja Ruumiamet · DTM, Geo3D';
+        if(pack.trees.length)world.trees=pack.trees.map(([x,z,height,crown,conifer,year])=>({x,z,height,crown,conifer:!!conifer,year}));
+      }
+    }
     if(!/^[a-zA-Z0-9+/]+=*$/.test(image))throw Error('Invalid map image');
     frame=document.createElement('iframe');frame.title=m.name;
     frame.setAttribute('sandbox','allow-scripts allow-pointer-lock');

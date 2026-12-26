@@ -41,6 +41,7 @@ install -d -m 755 deploy/public
 install -d -m 755 deploy/public/studio
 install -m 644 Builds/Home.html deploy/public/index.html
 install -m 644 Fieldwork.html deploy/public/studio/index.html
+install -m 644 web/nomme-keskus.gz deploy/public/studio/
 chmod 644 deploy/nginx.conf
 docker compose -f deploy/compose.yaml up -d
 curl -fI http://127.0.0.1:8080/

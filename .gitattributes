@@ -1,4 +1,5 @@
 # Packed single-file browser releases contain generated JavaScript and shaders.
 /Fieldwork.html -diff -text
 /web/nomme.gz binary
+/web/nomme-keskus.gz binary
 /web/preview.bundle.js -diff -text

@@ -66,7 +66,7 @@ a{color:inherit}#source{font-size:13px;font-weight:600}
 <div class="row"><label>Latitude <input id="lat" type="number" step="any"></label><label>Longitude <input id="lon" type="number" step="any"></label></div>
 <div class="row"><label>Width <select id="area"><option value="500">500 m</option><option value="1000">1 km</option><option value="2000">2 km</option></select></label>
 <label><input id="regional" type="checkbox" checked> Use Estonian survey data where available</label></div>
-<div class="row"><button id="sample">Load Nõmme sample</button></div>
+<details><summary>Offline option</summary><p>This opens a fixed area instead of the pink square.</p><button type="button" id="sample">Open Nõmme demo · 500 m</button></details>
 <p id="areaStatus" role="status"></p>
 <div class="row"><button id="cancelArea">Cancel</button><button class="primary" id="useArea">Load area</button></div>
 </dialog>

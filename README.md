@@ -43,7 +43,9 @@ The local server can add survey data to custom areas between Harku and Nõmme.
 The whole square must fit inside the available terrain sheets and the study
 bounds (59.366–59.400 N, 24.560–24.706 E). Municipal datasets can have gaps.
 Try 59.380, 24.600 with 2 km selected. Other locations use OSM alone.
-Static hosting includes survey data for the Nõmme sample only. Survey data is stored in saved
+Static hosting includes the offline demo plus a 2.1 km survey square centred
+at 59.39038, 24.67894. Rebuild that file with `python tools/estonia.py keskus`.
+Survey data is stored in saved
 sessions, so it remains available when reopening them offline.
 
 To prepare the optional local cache, use a

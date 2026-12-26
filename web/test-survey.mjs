@@ -32,3 +32,20 @@ test('fences, walls and towers are available even without national data',()=>{
   assert.equal(layer.fences.length,2);
   assert.equal(layer.landmarks[0].height,22);
 });
+
+test('Nõmme keskus custom areas retain real relief and surveyed trees',async()=>{
+    const {cropSurvey}=await import('./keskus.mjs');
+    const data=JSON.parse(gunzipSync(read('nomme-keskus.gz')));
+    for(const metres of [500,1000,2000]){
+        const area={lat:59.39038,lon:24.67894,metres};
+        const pack=cropSurvey(area,data);
+        const layer=surveyLayer(area,pack,{buildings:[],trees:[],rocks:[],landmarks:[],fences:[]});
+        assert.equal(pack.cm[250*501+250],data.cm[525*1051+525]);
+        assert.ok(layer.trees.length>500);
+        assert.ok(Math.max(...pack.cm.slice(0,50000))>0);
+        const relief=pack.cm.reduce((a,b)=>Math.max(a,b))-pack.cm.reduce((a,b)=>Math.min(a,b));
+        assert.ok(relief>1000);
+        console.log(metres,relief/100,layer.trees.length);
+    }
+    assert.equal(cropSurvey({lat:59.40,lon:24.68,metres:1000},data),null);
+});
