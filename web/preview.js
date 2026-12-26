@@ -5,8 +5,9 @@ import {architecture,waterways} from './structures.mjs';
 import {speedKmh,frameSteps} from './movement.mjs';
 import {touchControls} from './touch.mjs';
 import {track,trackPath} from './track.mjs';
-import {chunkGrid,chunkGeometry,jump} from './terrain.mjs';
-import {groundMaterials,grain} from './textures.mjs';
+import {chunkGrid,chunkGeometry,jump,noise} from './terrain.mjs';
+import {groundMaterials,fromLand,grain} from './textures.mjs';
+import {plants,groundCover} from './foliage.mjs';
 import * as T from 'three';
 const el=id=>document.getElementById(id);
 const world=JSON.parse(el('data').textContent),{width:W,height:H,controls,features,spawn,elevation:g,land}=world;
@@ -20,7 +21,7 @@ scene.fog=new T.FogExp2(sky,0.011);
 scene.add(new T.HemisphereLight(0xfff9ee,0x879a73,1.8));
 const sun=new T.DirectionalLight(0xffecc4,2.1);
 sun.position.set(45,50,-30);scene.add(sun);
-const level={reach:180,detail:1,tile:256};
+const level={reach:180,near:[30,80],shrubs:65,tufts:13,detail:1,tile:256};
 let stale=true;
 function resize(){
  renderer.setPixelRatio(Math.min(1.65,devicePixelRatio));
@@ -34,6 +35,12 @@ function surface(x,z){
  const col=clamp(Math.floor(x/W*land.cols),0,land.cols-1);
  const row=clamp(Math.floor(z/H*land.rows),0,land.rows-1);
  return land.values[row*land.cols+col];
+}
+const ground=world.ground?.values?.length?world.ground:land&&{...land,values:land.values.map(v=>fromLand[v]??0)};
+function classAt(x,z){
+ if(!ground)return -1;
+ const col=clamp(Math.floor(x/W*ground.cols),0,ground.cols-1),row=clamp(Math.floor(z/H*ground.rows),0,ground.rows-1);
+ return ground.values[row*ground.cols+col];
 }
 function at(x,z){
  if(!g)return 0;
@@ -50,6 +57,10 @@ function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 const mat=new T.MeshLambertMaterial({flatShading:true});
 const batches=new Map(), dummy=new T.Object3D();
 function add(key,geo,x,y,z,w,h,d,c,rot=0,tilt=0){
+ if(key==='growth'){
+  dummy.position.set(x,y,-z);dummy.scale.set(w,h,d);dummy.rotation.set(0,noise(x,z)*6.3,0,'YXZ');dummy.updateMatrix();
+  return flora.bush(x,z,dummy.matrix.clone(),new T.Color(c));
+ }
  if(!batches.has(key)) batches.set(key,{geo,items:[]});
  dummy.position.set(x,y,-z);dummy.scale.set(w,h,d);dummy.rotation.set(0,rot,tilt,'YXZ');dummy.updateMatrix();
  batches.get(key).items.push([dummy.matrix.clone(),new T.Color(c)]);
@@ -61,7 +72,7 @@ function local(mesh){
  const {center,radius}=mesh.boundingSphere||mesh.geometry.boundingSphere;
  mesh.matrixAutoUpdate=false;cells.push({mesh,x:center.x,z:-center.z,radius});scene.add(mesh);
 }
-const {soil,road,tint}=groundMaterials(world,renderer,level);
+const {soil,road,uniforms,shadeAt,tint}=groundMaterials(world,renderer,level);
 const terrain=chunkGrid(g,W,H);
 function terrainNear(x,z){
  let ahead=true;
@@ -84,22 +95,14 @@ function obstacle(x,z,r){
  obstacles.get(key).push({x,z,r});
 }
 const crown=new T.IcosahedronGeometry(1,1);
+const flora=plants(scene,uniforms.tileA);
+const cover=groundCover(scene,uniforms.tileA,{at,classAt,shadeAt,width:W,height:H});
 function tree({x,z,height,crown:width,conifer}){
  const h=height||8+rand()*11,y=at(x,z),r=height?clamp(h*.009,.08,.32):.13+rand()*.16;
  obstacle(x,z,r);
- add('logs',log,x,y+h*.37-.4,z,r,h*.8,r,rand()<.26?0x998473:0x624437);
- if(width&&!conifer){
-  const radius=width/2;
-  const leaves=[0x658842,0x557c3b,0x74974d,0x87a850][Math.floor(rand()*4)];
-  add('leaf',crown,x,y+h*.74,z,radius,h*.26,radius,leaves,rand()*3);
-  add('leaf',crown,x+radius*.26,y+h*.58,z-radius*.18,radius*.7,h*.17,radius*.74,leaves,rand()*3);
-  return;
- }
- const hue=rand(), leaves=hue<.3?0x244934:hue<.65?0x366540:0x476c37;
- for(let j=0;j<3;j++){
-  const radius=width?width*.5*(1-.2*j):h*(.166-.028*j);
-  add('needles',cone,x,y+h*((width ? .461 : .50)+j*.152),z,radius,h*.47,radius,leaves,j);
- }
+ rand();const shade=rand(),broad=width&&!conifer;
+ if(broad){rand();rand()}
+ flora.tree(x,y,z,h,r,width?width/2:h*.166,!broad,shade);
 }
 world.trees.forEach(tree);
 const wires=detailModels({world,add,box,log,crown,at,tree,obstacle,surface,rand});
@@ -344,6 +347,7 @@ for(const {geo,items} of batches.values()){
  }
 }
 batches.clear();
+flora.finish();
 // Everything except the camera stays where it is.
 scene.updateMatrixWorld();scene.matrixWorldAutoUpdate=false;
 const keys=new Set(),panel=el('panel'),map=el('map'),msg=el('msg'),foot=document.querySelector('footer');
@@ -545,6 +549,7 @@ function frame(t){
   camera.updateMatrixWorld();
   for(const {mesh,x:u,z:v,radius} of cells)mesh.visible=Math.hypot(u-x,v-z)<level.reach+radius;
   stale=terrainNear(x,z);
+  flora.update(x,z,level);cover.update(x,z,level);
   renderer.render(scene,camera);
  }
 }

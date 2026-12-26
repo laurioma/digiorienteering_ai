@@ -67,5 +67,8 @@ power infrastructure and vegetation. [structures.mjs](../web/structures.mjs)
 adds architectural detail, water and cliffs. Repeated meshes are instanced
 and grouped into spatial cells in the runner.
 [textures.mjs](../web/textures.mjs) blends procedural ground textures by the
-mapped cover. Saved courses without that grid use their movement classes. Check that new details remain
+mapped cover. Saved courses without that grid use their movement classes.
+[foliage.mjs](../web/foliage.mjs) varies tree shapes and simplifies distant
+ones. The data only tells conifers from broadleaf trees, so pine or spruce is a
+guess from height and position. Trunk positions and radii come from the data. Check that new details remain
 legible near flags and do not obscure the paper map or compass.
