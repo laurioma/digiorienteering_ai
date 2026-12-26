@@ -10,6 +10,12 @@ Both pages run in the browser. Fieldwork processes the map locally. No image upl
 
 For the two standalone pages, any static HTTPS host supporting directory indexes works. Upload just the contents of the public directory prepared below. Set a root redirect to `/studio/` on that host.
 
+## GitHub Pages
+
+In [Settings → Pages](https://github.com/laurioma/digiorienteering_ai/settings/pages), set **Build and deployment → Source** to **GitHub Actions**. Push the workflow to main, or select **Publish orienteering site → Run workflow** on main in [Actions](https://github.com/laurioma/digiorienteering_ai/actions) after enabling Pages.
+
+The [workflow](../.github/workflows/pages.yml) runs the JavaScript and Python tests, builds the studio and regenerates the Pine Ridge game from the example in tools/build.py. It stages the landing page, a course thumbnail and the two standalone pages only. Private maps must also stay out of the public Git repository. The public homepage will be https://laurioma.github.io/digiorienteering_ai/ with relative links to play/ and studio/. Unity Web needs a separate editor build and is excluded here.
+
 ## Run on a Linux server
 
 From the repository root with both standalone HTML files built, use Docker Compose v2.
