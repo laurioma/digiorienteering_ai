@@ -6,6 +6,7 @@ import {speedKmh,frameSteps} from './movement.mjs';
 import {touchControls} from './touch.mjs';
 import {track,trackPath} from './track.mjs';
 import {chunkGrid,chunkGeometry,jump} from './terrain.mjs';
+import {groundMaterials,grain} from './textures.mjs';
 import * as T from 'three';
 const el=id=>document.getElementById(id);
 const world=JSON.parse(el('data').textContent),{width:W,height:H,controls,features,spawn,elevation:g,land}=world;
@@ -19,7 +20,7 @@ scene.fog=new T.FogExp2(sky,0.011);
 scene.add(new T.HemisphereLight(0xfff9ee,0x879a73,1.8));
 const sun=new T.DirectionalLight(0xffecc4,2.1);
 sun.position.set(45,50,-30);scene.add(sun);
-const level={reach:180};
+const level={reach:180,detail:1,tile:256};
 let stale=true;
 function resize(){
  renderer.setPixelRatio(Math.min(1.65,devicePixelRatio));
@@ -33,34 +34,6 @@ function surface(x,z){
  const col=clamp(Math.floor(x/W*land.cols),0,land.cols-1);
  const row=clamp(Math.floor(z/H*land.rows),0,land.rows-1);
  return land.values[row*land.cols+col];
-}
-function terrainTexture(){
- // Plane UV (0,0) is southwest after the X rotation. DataTexture starts at that same corner.
- const colors=[0x899954,0xc6b663,0x759448,0x486b36,0x4596c8,0xb3996d];
- // Bake canopy shade into the ground once, keeping the per-frame cost fixed.
- const shade=new Float32Array(land.cols*land.rows).fill(1);
- for(const {x,z,crown,height} of world.trees){
-  if(!crown)continue;
-  const u=(x-height*.13)*land.cols/W,v=(z-height*.08)*land.rows/H;
-  const r=Math.max(1,crown*.7*land.cols/W);
-  for(let j=Math.max(0,Math.floor(v-r));j<=Math.min(v+r,land.rows-1);j++)
-   for(let i=Math.max(0,Math.floor(u-r));i<=Math.min(u+r,land.cols-1);i++){
-    const falloff=Math.max(0,1-((u-i)**2+(v-j)**2)/(r*r));
-    const index=j*land.cols+i;
-    shade[index]=Math.max(.58,shade[index]*(1-.29*falloff));
-   }
- }
- const data=new Uint8Array(land.cols*land.rows*4);
- for(let i=0;i<land.values.length;i++){
-  const c=colors[land.values[i]]??colors[0];
-  data[4*i]=(c>>16)*shade[i];data[4*i+1]=(c>>8&255)*shade[i];data[4*i+2]=(c&255)*shade[i];data[4*i+3]=255;
- }
- const tex=new T.DataTexture(data,land.cols,land.rows);
- tex.colorSpace=T.SRGBColorSpace;
- tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;
- tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
- tex.needsUpdate=true;
- return tex;
 }
 function at(x,z){
  if(!g)return 0;
@@ -88,14 +61,7 @@ function local(mesh){
  const {center,radius}=mesh.boundingSphere||mesh.geometry.boundingSphere;
  mesh.matrixAutoUpdate=false;cells.push({mesh,x:center.x,z:-center.z,radius});scene.add(mesh);
 }
-const soil=new T.MeshLambertMaterial({vertexColors:true,map:land?terrainTexture():null});
-const road=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-function chunkMesh(chunk){
- const geo=chunkGeometry(g,W,H,chunk,land?0xffffff:0x899954),{array,count}=geo.attributes.position,uv=[];
- for(let i=0;i<count;i++)uv.push(array[3*i]/W,-array[3*i+2]/H);
- geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
- return new T.Mesh(geo,soil);
-}
+const {soil,road,tint}=groundMaterials(world,renderer,level);
 const terrain=chunkGrid(g,W,H);
 function terrainNear(x,z){
  let ahead=true;
@@ -104,7 +70,7 @@ function terrainNear(x,z){
   // Build what is visible now, and one chunk per frame just beyond the haze.
   if(!chunk.mesh&&(d<level.reach||ahead&&d<level.reach+70)){
    if(d>=level.reach)ahead=false;
-   chunk.mesh=chunkMesh(chunk);
+   chunk.mesh=new T.Mesh(chunkGeometry(g,W,H,chunk,tint),soil);
    chunk.mesh.matrixAutoUpdate=false;scene.add(chunk.mesh);
   }
   if(chunk.mesh)chunk.mesh.visible=d<level.reach;
@@ -278,10 +244,11 @@ for(const f of features){
    const a=p[i-1],b=p[i],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);
    const n=Math.ceil(L/(f.surface==='steps'?.38:1.2));
    const color=new T.Color(f.bridge?0x926947:surfaces[f.surface]??0xb3996d);
+   const kind=grain(f.surface,f.bridge);
    for(let j=0;j<n;j++){
     const key=Math.floor((a.x+dx*j/n)/64)+','+Math.floor((a.z+dz*j/n)/64);
-    if(!roads.has(key))roads.set(key,{ribbon:[],colors:[]});
-    const {ribbon,colors}=roads.get(key);
+    if(!roads.has(key))roads.set(key,{ribbon:[],colors:[],strips:[]});
+    const {ribbon,colors,strips}=roads.get(key);
     const width=f.width?f.width/2:s<=505?1.2:.69;
     function edge(t,side){
      const x=a.x+dx*t+side*width*dz/L,z=a.z+dz*t-side*width*dx/L;
@@ -291,6 +258,7 @@ for(const f of features){
     const left=edge(t0,-1),right=edge(t0,1),endLeft=edge(t1,-1),endRight=edge(t1,1);
     ribbon.push(...left,...right,...endLeft,...right,...endRight,...endLeft);
     for(let k=0;k<6;k++)colors.push(color.r,color.g,color.b);
+    for(const side of [-1,1,-1,1,1,-1])strips.push(side,kind);
     if(f.surface==='steps'||f.bridge){
      const x=a.x+dx*j/n,z=a.z+dz*j/n;
      add('tread',box,x,at(x,z)+(f.bridge?.2:.07),z,.13,.09,width*2,0x64594e,Math.atan2(dz,dx));
@@ -305,7 +273,11 @@ for(const f of features){
   }
  }
 }
-for(const {ribbon,colors} of roads.values())local(mesh(ribbon,colors,road));
+for(const {ribbon,colors,strips} of roads.values()){
+ const part=mesh(ribbon,colors,road);
+ part.geometry.setAttribute('strip',new T.Float32BufferAttribute(strips,2));
+ local(part);
+}
 roads.clear();
 // A surveyed trunk or boulder can occupy the precise control coordinate.
 // Keep the navigation and punch coordinates intact and mount the flag beside it.

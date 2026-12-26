@@ -65,5 +65,7 @@ the elapsed milliseconds to the [map browser](online-services.md).
 [details.mjs](../web/details.mjs) draws map symbols and builds street fixtures,
 power infrastructure and vegetation. [structures.mjs](../web/structures.mjs)
 adds architectural detail, water and cliffs. Repeated meshes are instanced
-and grouped into spatial cells in the runner. Check that new details remain
+and grouped into spatial cells in the runner.
+[textures.mjs](../web/textures.mjs) blends procedural ground textures by the
+mapped cover. Saved courses without that grid use their movement classes. Check that new details remain
 legible near flags and do not obscure the paper map or compass.
