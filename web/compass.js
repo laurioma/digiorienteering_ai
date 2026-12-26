@@ -73,7 +73,8 @@ export function compass(view){
    const r=view.getBoundingClientRect();
    place(r.left+r.width/2,r.top+r.height/2);
   }
-  hint.textContent=on?'1 · Click your position on the map':'Drag to pan · B to set bearing';
+  const touch=document.body.classList.contains('touch');
+  hint.textContent=on?'1 · '+(touch?'Tap':'Click')+' your position on the map':'Drag to pan · '+(touch?'Tap Bearing':'B to set bearing');
   layout();
  }
  function pick(e){
@@ -82,12 +83,12 @@ export function compass(view){
   if(point.x<0||point.x>1||point.y<0||point.y>1)return;
   if(!origin||end){
    origin=point;end=hover=null;
-   hint.textContent='2 · Click your destination';
+   hint.textContent='2 · '+(document.body.classList.contains('touch')?'Tap':'Click')+' your destination';
   }else{
    if(Math.hypot(point.x-origin.x,point.y-origin.y)*r.width<3)return;
    end=point;
    set(degrees(end.x-origin.x,end.y-origin.y));
-   hint.textContent=format(course)+' · Press B to resume or click to start over';
+   hint.textContent=format(course)+' · '+(document.body.classList.contains('touch')?'Tap Bearing to resume or tap to start over':'Press B to resume or click to start over');
   }
   layout();
  }

@@ -1,5 +1,5 @@
-import {canvas} from './images.mjs';
-import {suggestCourse} from './world.mjs';
+import {canvas} from './canvas.mjs';
+import {suggestCourse,landGrid} from './world.mjs';
 import {contours} from './survey.mjs';
 import {symbols} from './details.mjs';
 
@@ -73,12 +73,7 @@ export function compose(area,layers){
     const point=p=>({x:p.x/scale,z:(size-p.y)/scale});
     const features=roads.map(f=>({kind:'line',symbol:f.width<2?506000:505000,width:f.width,surface:f.surface,bridge:f.bridge,points:f.points.map(point)}));
     for(const p of rocks)features.push({kind:'point',symbol:p.kind==='Kivihunnik'?204000:206000,height:p.height,points:[point(p)]});
-    const values=[],deep=[];
-    for(let y=size-1;y>0;y-=2)for(let x=0;x<size;x+=2){
-      const value=labels[y*size+x];
-      if(value===4&&water[4*(y*size+x)+2]>127)deep.push(values.length);
-      values.push(value===6?1:value);
-    }
+    const {values,deep}=landGrid(labels,water,size);
     return {name:'Fieldwork · '+area.lat.toFixed(5)+', '+area.lon.toFixed(5),width:area.metres,height:area.metres,
       sources:layers.map(l=>l.source),credits:layers.map(l=>l.credit).join(' · '),centre:area,
       spawn:point(course[0]),controls:course.slice(1).map(point),features,

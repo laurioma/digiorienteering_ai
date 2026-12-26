@@ -3,7 +3,7 @@
 [Map browser](https://laurioma.github.io/digiorienteering_ai/) · [Fieldwork](https://laurioma.github.io/digiorienteering_ai/studio/) · [Offline studio](Fieldwork.html) · [Hosting guide](deploy/README.md)
 
 Choose a course in the map browser and run in 3D as a guest. To make a course,
-open **Fieldwork**, select an OpenStreetMap area and optionally align a navigation image.
+open **Fieldwork**, select an OpenStreetMap area and place the start, controls and finish.
 The Nõmme sample includes surveyed terrain, vegetation and structures. Uncheck
 **Use Estonian survey data** before loading it to compare with OSM alone.
 
@@ -38,11 +38,8 @@ API. Standalone pages try Overpass directly, subject to browser and service rest
    The hosted studio requests visible preview tiles from tile.openstreetmap.org.
    Opening the HTML directly shows the current generated map instead.
    **Offline option** always loads the fixed Nõmme demo, ignoring the square.
-2. Use the generated navigation map or **Open image** (PNG, JPEG, WebP, TIFF or first
-   PDF page). Drag, scale and rotate the image against matching OSM landmarks.
-   Opacity is for alignment. The game uses the aligned image at full opacity, with
-   the OSM map visible beyond its edges. **Use OSM map** switches back. Select
-   **Align image** to restore or adjust the image.
+2. Check the generated navigation map. It uses the same OSM and survey data as
+   the 3D world.
 3. Choose **New course**, click the start, controls and finish, then choose **Pan**
    to move markers. Review suggested controls for access and reachability.
 4. **Run 3D** opens the browser preview. Press M for the navigation map.
@@ -50,10 +47,12 @@ API. Standalone pages try Overpass directly, subject to browser and service rest
    Flags can stand up to 3.2 m beside an obstacle. The 5 m punch radius
    remains centred on the mapped point.
 5. Export a standalone game, a Unity ZIP (Map.png and World.json) or an editable
-   .fieldwork session. Open sessions with **Open image**. Version 2 sessions include
-   the OSM extract and full resized image, including parts outside the area. Earlier
-   raster sessions are incompatible. Uploads stay in the browser until you share
-   an export or publish a course. Share only permitted maps.
+   .fieldwork session. Reopen a session with **Open session** in the sidebar or
+   drop the file on the page. Sessions open as saved and never request survey data.
+   Load the area again to add it. Version 2 sessions include the OSM extract, any
+   survey data and the course. Older ones with a navigation image open without the
+   image. Earlier raster sessions are incompatible. Sessions stay in the browser
+   until you share an export or publish a course.
 
 ### Regional survey data
 
@@ -102,8 +101,8 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
 ### Data and limits
 
 - The OSM adapter produces map features in a shared 1024 × 1024 north-up coordinate
-  system. The world composer accepts multiple layers. Navigation images never
-  supply objects or change world geometry. Course markers are user or editor placed.
+  system. The world composer accepts multiple layers. Course markers are user or
+  editor placed.
 - Roads, paths, waterways, common land cover, buildings and individual tree and rock
   nodes are supported. Woods guide ground cover and decorative growth. Sparse mapping means sparse
   scenery. Unclassified ground is open. Without a survey the terrain is flat.
@@ -117,6 +116,15 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
   the [sample tag preservation issue](TODO.md). The refresh script overwrites the file.
 
 ### Controls
+
+On a phone or tablet, use the left thumb pad to move and drag the scenery
+with the right thumb to look. Map toggles the navigation sheet; drag it to
+pan and use +, - or Fit to zoom. Bearing opens the north-up map: tap your
+estimated position, then your destination, and tap Bearing again to resume.
+Movement stops when opening the map; the timer continues. Walk toggles walking
+speed and Restart resets the course. Landscape provides more room. Touch
+controls do not require mouse capture. The editor remains desktop-first;
+real-device performance and offline installation are not yet verified.
 
 Left-click or M toggles the map. The compass stays visible during the run.
 Double-click or press B to set a bearing. The compass follows the mouse.
@@ -186,11 +194,14 @@ Set `CHROMIUM` to an existing browser executable to skip the browser download.
 python -m pip install playwright
 python -m playwright install chromium
 python web/test-studio.py
+python web/test-mobile.py
+python web/test-online.py
 python web/test-home.py
 ~~~
 
-The studio check reads the generated HTML. The homepage check uses port 5181
-and an isolated browser profile. These checks are separate from Pages CI.
+The studio and mobile checks read generated files. The online check builds its
+own homepage with a simulated backend. Only the homepage check needs the local
+server, on port 5181. All use isolated browser profiles. These checks are separate from Pages CI.
 
 ## Use in Unity
 1. Create a fresh Unity 6 Universal 3D (URP) project. Use the Input System package with Active Input Handling set to Input System Package (New) or Both.

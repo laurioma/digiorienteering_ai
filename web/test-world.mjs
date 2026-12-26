@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {suggestCourse} from './world.mjs';
+import {suggestCourse,landGrid} from './world.mjs';
 function fixture(){
   const width=100,labels=new Uint8Array(100*100);
   const box={x:20,y:10,w:60,h:80};
@@ -28,4 +28,22 @@ test('avoid sparse isolated north lines in the border of an otherwise detailed m
   }
   const course=suggestCourse({box:{x:0,y:0,w:width,h:width},paths:[[{x:290,y:290}],[{x:430,y:290}]],rocks:[],width,labels});
   assert.equal(course[2].x,430);
+});
+
+test('one-pixel paths stay continuous in the movement grid and bridge deep water',()=>{
+  const size=16,cells=size/2;
+  for(const offset of [6,7]){
+    const vertical=new Uint8Array(size*size).fill(4),water=new Uint8Array(size*size*4).fill(255);
+    for(let y=0;y<size;y++)vertical[y*size+offset]=5;
+    const grid=landGrid(vertical,water,size);
+    for(let row=0;row<cells;row++){
+      assert.equal(grid.values[row*cells+3],5);
+      assert.ok(!grid.deep.includes(row*cells+3));
+      assert.ok(grid.deep.includes(row*cells+2));
+    }
+    const horizontal=new Uint8Array(size*size).fill(3);
+    horizontal.fill(5,offset*size,(offset+1)*size);
+    const {values}=landGrid(horizontal,water,size);
+    for(let col=0;col<cells;col++)assert.equal(values[(cells-1-3)*cells+col],5);
+  }
 });

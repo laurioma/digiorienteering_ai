@@ -1,11 +1,11 @@
-"""Optional end-to-end checks. Run after building Fieldwork with Playwright and Pillow installed."""
+"""Optional end-to-end checks. Run after building Fieldwork with Playwright installed."""
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 from zipfile import ZipFile
 
-from PIL import Image
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
@@ -18,6 +18,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.set_content((root/'Fieldwork.html').read_text(encoding='utf8'))
     page.wait_for_selector('#objects:not(:empty)')
+    assert page.locator('header input, header label').count() == 0
+    assert 'image' not in page.inner_text('header').lower()
     page.click('#openWorld')
     page.wait_for_selector('#areaMap .leaflet-overlay-pane path')
     before = page.input_value('#lon')
@@ -36,19 +38,9 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
         download.value.save_as(tmp/name)
 
     save('unity', 'original.zip')
-    for ext in ['jpg','tiff','pdf','webp','png']:
-        path = tmp/('course.'+ext)
-        Image.new('RGB',(680,680),'lightblue').save(path)
-        page.set_input_files('#file', path)
-        page.wait_for_selector('#align[open]')
-        page.fill('#angle','15')
-        page.click('#applyImage')
-        assert page.inner_text('#filename') == path.name
-
-    save('unity','aligned.zip')
-    with ZipFile(tmp/'original.zip') as a, ZipFile(tmp/'aligned.zip') as b:
-        assert a.read('World.json') == b.read('World.json')
-        assert a.read('Map.png') != b.read('Map.png')
+    page.set_input_files('#file', {'name':'course.png','mimeType':'image/png','buffer':b'image'})
+    page.wait_for_selector('#status.error:has-text(".fieldwork")')
+    with ZipFile(tmp/'original.zip') as a:
         world = json.loads(a.read('World.json'))
         assert world['sources'] == ['OpenStreetMap','Geo3D · DTM · ETAK']
         assert len(world['trees']) > 3000
@@ -101,18 +93,119 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     for x,y in [(800,600),(900,400),(700,300)]:
         page.mouse.click(x,y)
     page.click('#pan')
-    save('unity','a.zip')
     save('browser','run.html')
     save('session','edit.fieldwork')
-    page.click('#baseMap')
+    saved = json.loads((tmp/'edit.fieldwork').read_text(encoding='utf8'))
+    assert saved['version'] == 2 and not {'image','active'} & saved.keys()
+
+    def exported(name):
+        save('unity',name)
+        with ZipFile(tmp/name) as archive:
+            return json.loads(archive.read('World.json')), archive.read('Map.png')
+
+    # Change the course first so each check proves that the file was loaded.
+    # Opening clears the undo history, which also marks the end of loading.
+    def change():
+        page.click('#suggest')
+        assert page.is_enabled('#undo')
+    opened = '#undo:disabled'
+    original = exported('a-map.zip')
+    world = original[0]
+    assert len(world['controls']) == 2
+    change()
+    assert exported('changed.zip')[0] != world
+    page.focus('#openSession')
+    with page.expect_file_chooser() as chooser:
+        page.keyboard.press('Enter')
+    chooser.value.set_files(tmp/'edit.fieldwork')
+    page.wait_for_selector(opened)
+    assert exported('b.zip') == original
+
+    change()
+    page.evaluate('''text => {
+        const files = new DataTransfer();
+        files.items.add(new File([text], 'edit.fieldwork'));
+        document.dispatchEvent(new DragEvent('drop', {dataTransfer: files, cancelable: true}));
+    }''', json.dumps(saved))
+    page.wait_for_selector(opened)
+    assert exported('dropped.zip') == original
+
+    page.mouse.click(900,400)
+    assert page.is_disabled('#undo')
+    page.mouse.move(900,400)
+    page.mouse.down()
+    page.mouse.move(940,430,steps=4)
+    page.mouse.up()
+    assert page.is_enabled('#undo')
+    assert exported('dragged.zip')[0] != world
+    page.click('#undo')
+    assert page.is_disabled('#undo')
+    assert exported('undone.zip') == original
+
+    change()
+    old = {k:v for k,v in saved.items() if k != 'useSurvey'}
+    old.update(active=True, image={'name':'old.png','url':'data:image/png;base64,AAAA',
+                                   'transform':{'x':0,'y':0,'angle':15,'scale':100}})
+    (tmp/'old.fieldwork').write_text(json.dumps(old),encoding='utf8')
+    page.set_input_files('#file', tmp/'old.fieldwork')
+    page.wait_for_selector('#status:has-text("no longer supported")')
+    assert exported('old.zip') == original
+
+    page.click('#changeArea')
+    page.click('summary')
+    page.uncheck('#regional')
+    page.click('#sample')
+    assert 'survey' not in page.inner_text('#source').lower()
+    save('session','flat.fieldwork')
+    flat = json.loads((tmp/'flat.fieldwork').read_text(encoding='utf8'))
+    assert flat['survey'] is None and flat['useSurvey'] is False
+    flat_export = exported('flat.zip')
+    assert flat_export[0]['flatByChoice'] and flat_export[0]['sources'] == ['OpenStreetMap']
     page.set_input_files('#file', tmp/'edit.fieldwork')
-    page.wait_for_function("document.querySelector('#filename').textContent==='course.png'")
-    save('unity','b.zip')
-    with ZipFile(tmp/'a.zip') as a, ZipFile(tmp/'b.zip') as b:
-        world = json.loads(a.read('World.json'))
-        assert world == json.loads(b.read('World.json'))
-        assert a.read('Map.png') == b.read('Map.png')
-        assert len(world['controls']) == 2
+    page.wait_for_selector('#source:has-text("survey")')
+    page.set_input_files('#file', tmp/'flat.fieldwork')
+    page.wait_for_selector('#source:not(:has-text("survey"))')
+    assert exported('flat-again.zip') == flat_export
+
+    # A routed HTTP origin exercises hosted requests without contacting any service.
+    hosted = browser.new_page(viewport={'width': 1380, 'height': 910})
+    hosted.on('pageerror', lambda e: errors.append(str(e)))
+    requests = []
+    def respond(route):
+        url = route.request.url
+        if url == 'http://fieldwork.test/studio/':
+            route.fulfill(path=root/'Fieldwork.html',content_type='text/html')
+        elif url.startswith('https://overpass-api.de/'):
+            requests.append('osm')
+            route.fulfill(path=root/'web'/'nomme.json',content_type='application/json',
+                          headers={'Access-Control-Allow-Origin':'*'})
+        else:
+            if url.endswith('nomme-keskus.gz'):
+                requests.append('survey')
+            route.abort()
+    hosted.route(re.compile('^https?:'),respond)
+    hosted.goto('http://fieldwork.test/studio/')
+    hosted.wait_for_selector('#objects:not(:empty)')
+    hosted.click('#openWorld')
+    hosted.fill('#lat','59.3925')
+    hosted.fill('#lon','24.6905')
+    hosted.click('#useArea')
+    hosted.wait_for_selector('#picker',state='hidden')
+    assert requests == ['osm','survey']
+    assert 'Survey data could not be loaded' in hosted.inner_text('#status.error')
+    assert hosted.inner_text('#source') == 'OpenStreetMap'
+    assert not hosted.inner_text('#objects').startswith('0 paths')
+    hosted.click('#export')
+    with hosted.expect_download() as download:
+        hosted.click('#session')
+    download.value.save_as(tmp/'failed.fieldwork')
+    hosted.click('#course')
+    hosted.set_input_files('#file', tmp/'failed.fieldwork')
+    hosted.wait_for_selector(opened)
+    assert requests == ['osm','survey']
+    assert hosted.inner_text('#source') == 'OpenStreetMap'
+    hosted.click('#openWorld')
+    assert hosted.is_checked('#regional')
     game = browser.new_page()
     game.on('pageerror',lambda e: errors.append(str(e)))
     game.set_content((tmp/'run.html').read_text(encoding='utf8'))
@@ -121,4 +214,4 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     assert game.inner_text('#place') == world['name']
     assert not errors, errors
     browser.close()
-    print('Studio import, embedded preview, alignment, course editing, round trip and export parity passed.')
+    print('Studio sessions, embedded preview, course editing, survey fallback and export parity passed.')

@@ -7,13 +7,15 @@ for the release checklist.
 
 ## Next release
 
+- [ ] **Apply the owner functions.** Run [courses-owner.sql](deploy/courses-owner.sql)
+  on the existing Supabase database before enabling sign-in. It adds unpublishing,
+  nickname changes and publishing limits.
 - [ ] **Enable Google sign-in.** The Supabase database and public Nõmme
   leaderboard reads were verified. Configure the Google web client and
   Supabase provider using the [online services checklist](docs/online-services.md).
   Verify a real guest finish survives sign-in, a nickname appears, a slower
   time cannot replace a faster one and two courses have independent boards.
-- [ ] **Test publishing end to end.** Use a disposable course with authorized
-  artwork. Confirm the public link works in a clean browser, rejection leaves
+- [ ] **Test publishing end to end.** Use a disposable course. Confirm the public link works in a clean browser, rejection leaves
   the private copy intact and the owner can recover the original session.
   Keep the user's private Nõmme keskus course private unless they choose to publish.
 - [ ] **Retain pending results.** Today an ordinary reload loses an unsent
@@ -46,9 +48,6 @@ for the release checklist.
   Validate separately from decorative bushes and tree crowns.
 - [ ] Explore small trails and marshes using terrain, aerial imagery and
   national datasets. Check licensing and avoid duplicating OSM features.
-- [ ] Prototype optional image alignment and symbol recognition on authorized
-  maps. Keep the existing manual alignment flow. Require review of proposed
-  features before letting them change a playable world.
 
 ## Phase 4 · Visual quality and performance
 
@@ -64,7 +63,8 @@ for the release checklist.
 ## Delivered in the browser
 
 - [x] Map browser homepage, Fieldwork under `/studio/`, local snapshots,
-  editable sessions, aligned images, standalone HTML and Unity exports.
+  editable sessions, standalone HTML and Unity exports. Navigation image import was
+  removed. Courses use OSM and external survey data.
 - [x] OSM base, optional Estonian surveys, offline Nõmme demo and hosted
   Nõmme keskus terrain. Retired Pine Ridge and Harku demo entry points.
 - [x] Guest runs, visible START flag, ordered automatic punches, always-visible

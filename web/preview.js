@@ -2,7 +2,8 @@ import {compass} from './compass.js';
 import {detailModels,surfaces} from './details.mjs';
 import {barriers} from './barriers.mjs';
 import {architecture,waterways} from './structures.mjs';
-import {speedKmh} from './movement.mjs';
+import {speedKmh,frameSteps} from './movement.mjs';
+import {touchControls} from './touch.mjs';
 import * as T from 'three';
 const el=id=>document.getElementById(id);
 const world=JSON.parse(el('data').textContent),{width:W,height:H,controls,features,spawn,elevation:g,land}=world;
@@ -363,11 +364,13 @@ const field=renderer.domElement;
 let clickTimer;
 function look(){
  field.focus({preventScroll:true});
+ if(touch.enabled)return;
  // Fall back to ordinary mouse movement if the browser denies pointer lock.
  if(!document.pointerLockElement)field.requestPointerLock?.()?.catch(()=>{});
 }
 function showMap(open,setting=false){
  clearTimeout(clickTimer);clickTimer=null;pointer=null;
+ touch.reset();document.body.classList.toggle('map-open',open);
  map.hidden=!open;
  navigation.mode(setting);
  if(open){
@@ -400,7 +403,7 @@ view.onpointermove=e=>{
 view.onpointerup=e=>{
  if(pointer?.id!==e.pointerId||pointer.moved)return;
  if(navigation.setting)navigation.pick(e);
- else handleClick();
+ else if(e.pointerType!=='touch')handleClick();
 };
 view.onlostpointercapture=()=>pointer=null;
 el('plus').onclick=()=>zoomMap(1.5);
@@ -416,11 +419,19 @@ el('contours').textContent=world.interval?world.interval+' m contours':g?'Height
 el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.';
 function reset(){
  x=spawn.x;z=spawn.z; yaw=0;pitch=-.056;index=0;start=performance.now();last=start;until=0;
- clearTimeout(clickTimer);clickTimer=null;navigation.reset();keys.clear();msg.hidden=true;fitMap();
+ clearTimeout(clickTimer);clickTimer=null;navigation.reset();keys.clear();touch.reset();msg.hidden=true;fitMap();
 }
+const touch=touchControls({field,pad:el('move'),knob:el('knob'),
+ buttons:[[el('touch-map'),toggleMap],[el('touch-bearing'),toggleBearing],
+ [el('restart'),()=>{if(active){reset();showMap(false)}}]],
+ look:(dx,dy)=>{
+  if(!active||!map.hidden)return;
+  yaw+=dx*.004;pitch=clamp(pitch-dy*.004,-1.3,1.3);
+ }});
 reset();
 el('start').onclick=()=>{
  reset();active=true;panel.hidden=true;foot.hidden=false;map.hidden=true;
+ document.body.classList.remove('map-open');
  document.body.classList.add('running');look();
 };
 function distance(p){return Math.hypot(p.x-x,p.z-z)}
@@ -431,7 +442,7 @@ function clock(ms){
 function punch(){
  if(++index===controls.length){
   clearTimeout(clickTimer);navigation.mode(false);document.exitPointerLock?.();
-  active=false;panel.hidden=false;foot.hidden=true;map.hidden=false;msg.hidden=true;fitMap();
+  active=false;touch.reset();panel.hidden=false;foot.hidden=true;map.hidden=false;msg.hidden=true;fitMap();
   document.body.classList.remove('running');el('tag').textContent='COURSE COMPLETE';
   const elapsed=Math.max(1,Math.round(performance.now()-start));
   el('heading').textContent=el('time').textContent=clock(elapsed);
@@ -451,30 +462,27 @@ window.onkeydown=e=>{
 window.onkeyup=e=>keys.delete(e.code);
 window.onblur=()=>{keys.clear();pointer=null;clearTimeout(clickTimer);clickTimer=null};
 window.oncontextmenu=e=>{if(active)e.preventDefault()};
-field.onclick=handleClick;
+field.onclick=e=>{if(e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)handleClick()};
 function handleClick(){
  if(!active)return;
  if(clickTimer){toggleBearing();return}
  clickTimer=setTimeout(()=>{clickTimer=null;toggleMap()},300);
 }
 field.onmousemove=e=>{
- if(!active||!map.hidden||clickTimer)return;
+ if(e.sourceCapabilities?.firesTouchEvents||!active||!map.hidden||clickTimer)return;
  yaw+=e.movementX*.004;pitch=clamp(pitch-e.movementY*.004,-1.3,1.3);
 };
-function frame(t){
- requestAnimationFrame(frame);
- const dt=clamp((t-last)/1000,0,.05);last=t;
- if(active)el('time').textContent=clock(Math.max(0,t-start));
- if(active&&!navigation.setting){
-  const walking=keys.has('ShiftLeft')||keys.has('ShiftRight');
+function advance(dt){
+  const walking=touch.walking||keys.has('ShiftLeft')||keys.has('ShiftRight');
   const step=dt*speedKmh(surface(x,z),walking)/3.6;
   const forward=keys.has('KeyW')||keys.has('ArrowUp');
   const backward=keys.has('KeyS')||keys.has('ArrowDown');
-  const a=forward-backward,b=keys.has('KeyD')-keys.has('KeyA');
+  const a=forward-backward+(map.hidden?touch.forward:0);
+  const b=keys.has('KeyD')-keys.has('KeyA')+(map.hidden?touch.side:0);
   yaw+=dt*1.7*(keys.has('ArrowRight')-keys.has('ArrowLeft'));
   if(a||b){
    const fromX=x,fromZ=z;
-   const v=step/Math.hypot(a,b);
+   const v=step/Math.max(1,Math.hypot(a,b));
    x+=(a*Math.sin(yaw)+b*Math.cos(yaw))*v;z+=(a*Math.cos(yaw)-b*Math.sin(yaw))*v;
    const i=Math.floor(x/12),j=Math.floor(z/12);
    for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
@@ -486,8 +494,18 @@ function frame(t){
    }
    ({x,z}=limits.slide(fromX,fromZ,clamp(x,0,W),clamp(z,0,H)));
   }
-  el('next').textContent=index===controls.length-1?'Finish':'Control '+(index+1);
   if(inRange())punch();
+}
+function frame(t){
+ requestAnimationFrame(frame);
+ const steps=frameSteps((t-last)/1000);last=t;
+ if(active)el('time').textContent=clock(Math.max(0,t-start));
+ if(active&&!navigation.setting){
+  for(const dt of steps){
+   advance(dt);
+   if(!active)break;
+  }
+  if(active)el('next').textContent=index===controls.length-1?'Finish':'Control '+(index+1);
   msg.hidden=!active||t>until;
  }
  const heading=((Math.round(yaw*180/Math.PI)%360)+360)%360;

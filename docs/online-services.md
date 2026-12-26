@@ -6,9 +6,10 @@
 
 At the last verified deployment the Pages build could read Supabase courses
 and scores. A guest score write was rejected. The database migration and
-site URL were configured. Google sign-in was disabled at the last provider
-check. The sign-in return was tested with a mock. A live authenticated
-publish and score submission still need verification.
+site URL were configured. Google sign-in was still disabled in production on
+26 December 2026. [courses-owner.sql](../deploy/courses-owner.sql) must be run
+on the existing database. Sign-in return, publishing, unpublishing and nickname
+changes were tested with a mock. They still need live verification.
 
 ## User flow
 
@@ -27,12 +28,29 @@ publish and score submission still need verification.
 5. The board shows the fastest 50 personal bests for that course. The public
    response exposes nicknames and times. Google names and emails are not
    required as leaderboard labels.
+6. **Change nickname** updates the player's name on every board. The browser
+   remembers the new name for that account.
+7. **Unpublish** appears on the owner's public courses. After confirmation,
+   the browser saves a private copy, then deletes the public course and its
+   leaderboard permanently. If deletion fails, the course stays public.
+   Publishing the private copy again starts an empty board.
+
+## Slow or unavailable backend
+
+Nõmme and courses saved on the device appear immediately and can be run while
+online courses load. After 8 seconds without an answer, a notice appears.
+Late results do not move a course the player has selected or is running. A
+shared `?map=` link opens when the list arrives. Until then its address is
+kept unless the player chooses another course. A finish or publish request
+waiting for sign-in is kept until the course list has loaded. A waiting finish
+still expires after one hour.
 
 ## Database contract
 
 [home.mjs](../web/home.mjs) uses the Supabase client with PKCE. The
 [SQL migration](../deploy/courses.sql) places tables in the `orienteering`
-schema with row-level security enabled. The site calls these functions.
+schema with row-level security enabled. [courses-owner.sql](../deploy/courses-owner.sql)
+adds the owner functions and publishing limits. The site calls these functions.
 
 | Function | Caller | Result |
 |---|---|---|
@@ -41,6 +59,13 @@ schema with row-level security enabled. The site calls these functions.
 | `course_scores` | Anyone | Ranked nickname and elapsed time pairs |
 | `publish_course` | Google-authenticated player | Insert a new snapshot owned by the account |
 | `save_time` | Google-authenticated player | Keep the lower elapsed time for the course and account |
+| `my_courses` | Signed-in player | IDs of the account's published courses |
+| `unpublish_course` | Course owner | Delete the course and all its times |
+| `rename_runner` | Signed-in player | Change the nickname on all the account's times |
+
+An account can publish 10 courses and 40 MB of encoded data in total. If
+`my_courses` is missing (`PGRST202`), the site hides **Unpublish** and
+**Change nickname**. Everything else keeps working, without account limits.
 
 The built-in course `nomme-v1` is seeded in SQL. Its playable content is
 bundled with the site. Keep the ID consistent across the two. A materially
@@ -63,6 +88,9 @@ player completed a run legitimately.
 - In a clean browser, test guest play, sign-in after finishing, nickname
   selection, a slower second run, sign-out and a different map. Check that
   guest writes remain blocked and published data loads in a second profile.
+  Then change the nickname and unpublish a disposable course.
+- After `npm run studio`, run `python web/test-online.py` for the mocked backend
+  test. It needs Playwright. `CHROMIUM` can point to an installed browser.
 
 ## Diagnosing messages
 
@@ -71,4 +99,7 @@ player completed a run legitimately.
 | Private course | Confirm the selected card is a local snapshot. Publish only with permission. |
 | Online scores are currently unavailable | Check that both public build variables were supplied. Rebuild and reload. |
 | Google sign-in is not enabled yet | Check the provider settings and the Auth settings request. |
+| Online courses are not responding | Check the Supabase project status and the `course_list` request. Local courses still run. |
+| Publishing limit reached | The account has 10 courses or would exceed 40 MB. Unpublish one first. |
+| No **Unpublish** or **Change nickname** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |
 | No times yet | A successful leaderboard query returned no scores for that course. |

@@ -1,3 +1,16 @@
+// Each movement cell covers 2 x 2 pixels, south row first. A thin path may
+// touch any of them, so sampling one pixel would leave gaps along the path.
+export function landGrid(labels,water,size){
+  const values=[],deep=[];
+  for(let y=size-1;y>0;y-=2)for(let x=0;x<size;x+=2){
+    const i=y*size+x,j=i-size;
+    const path=labels[i]===5||labels[i+1]===5||labels[j]===5||labels[j+1]===5;
+    const value=path?5:labels[i];
+    if(value===4&&water[4*i+2]>127)deep.push(values.length);
+    values.push(value===6?1:value);
+  }
+  return {values,deep};
+}
 // Choose controls near mapped paths and landmarks, avoiding water and buildings.
 export function suggestCourse({box,paths,rocks,width,labels}) {
   const {x,y,w,h}=box;

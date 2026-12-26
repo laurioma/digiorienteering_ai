@@ -16,11 +16,7 @@
 4. [layers.mjs](../web/layers.mjs) draws the paper map and a separate terrain
    mask. The same geometry produces the 3D world. Roads take precedence over
    water in the movement grid. Buildings also have vector boundaries.
-5. The user can align an authorized orienteering image with shared landmarks.
-   The transform affects the paper sheet only. An image from Okaart follows
-   this same upload path. There is no service-specific importer or automatic
-   extraction of heights or control points from raster pixels.
-6. [world.mjs](../web/world.mjs) suggests a route near paths and rocks.
+5. [world.mjs](../web/world.mjs) suggests a route near paths and rocks.
    A suggestion can still cross an impassable obstacle. Review every leg in 3D.
 
 ## Coordinates to preserve
@@ -42,7 +38,8 @@ centres. Survey packs hold centimetres. The world uses metres. Contours at
 ## Diagnosing flat terrain
 
 Check the source label and elevation range in Fieldwork before investigating
-the renderer. An uploaded map may show contours even if no height grid loaded.
+the renderer. If a survey request fails, Fieldwork loads OSM alone and says so.
+Load the area again to retry. Sessions open as saved, without a survey request.
 
 | Selection | Expected behaviour with survey enabled |
 |---|---|
@@ -59,6 +56,8 @@ sheets and a wider regional cache. The entire requested square must fit.
 For an older flat snapshot inside hosted coverage the homepage can supply
 elevation and survey trees at play time. It preserves the saved artwork,
 course and original snapshot. A world marked `flatByChoice` skips this repair.
+Fieldwork marks every new course saved without survey data, so only older
+snapshots are repaired.
 Recreate the area to fetch newly mapped objects or regenerate contours.
 
 ## Adding a source
@@ -66,6 +65,6 @@ Recreate the area to fetch newly mapped objects or regenerate contours.
 Start with a known location and a small fixture. Keep source IDs and credits,
 project geometry into editor coordinates, clip it and decide how to resolve
 duplicates. Specify its paper symbol, world representation and effect on
-movement separately. Test the generated sheet, aligned image, save/reload and
+movement separately. Test the generated sheet, save/reload and
 standalone export. Decorative variation should never create a false control
 or a spurious mapped landmark.

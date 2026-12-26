@@ -15,7 +15,15 @@ and course exports outside the public directory.
 
 ## Shared courses and best times
 
-Run [courses.sql](courses.sql) once in a new Supabase database. Enable only
+Run [courses.sql](courses.sql) once in a new Supabase database, then
+[courses-owner.sql](courses-owner.sql). An existing database needs only
+courses-owner.sql, which is safe to run again. It adds unpublishing and nickname
+changes, and limits each account to 10 courses and 40 MB of encoded data.
+To change the limits, edit the `published>=10` and `40000000` check in
+`publish_course` and run the file again. Apply it before enabling sign-in.
+Until then the site works without the owner controls and account limits.
+
+Enable only
 [Google login](https://supabase.com/docs/guides/auth/social-login/auth-google).
 Configure the Google web client with the callback URL shown by Supabase.
 Keep the Google client secret in Supabase. Set the Supabase site URL and
@@ -29,7 +37,7 @@ same names. Use only a public publishable key. Rebuild after setting them.
 Without them, local builds support device-local saves and guest runs.
 See [online services](../docs/online-services.md) for status and verification.
 
-Publishing stores a compressed snapshot in Postgres (12 MB encoded limit).
+Publishing stores a compressed snapshot in Postgres (12 MB encoded limit per course).
 The leaderboard trusts browser-reported times. It checks identity and keeps
 each person's fastest time, but cannot verify gameplay. Change the built-in
 course ID in both the database and home.mjs if its route changes.

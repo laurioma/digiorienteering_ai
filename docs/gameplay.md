@@ -32,6 +32,10 @@ at 090°, and check that turning from 359° toward 001° gives a 2° correction.
 
 ## Movement and punching
 
+Slow frames are split into steps of at most 50 ms, up to half a second per
+frame, so a low frame rate does not shorten the distance run. Each movement
+cell covers 2 × 2 map pixels. A path touching any of them sets the cell.
+
 [movement.mjs](../web/movement.mjs) uses a base run of 35 km/h and a base
 walk of 15 km/h. Direction is normalized so diagonal movement is no faster.
 

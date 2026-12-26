@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fieldwork · Orienteering</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#173531;color:#fffdf0;font-family:system-ui,sans-serif;overflow:hidden;font-variant-numeric:tabular-nums}
@@ -45,6 +45,28 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .running #compass{top:auto;bottom:15vh}
 .setting #compass{bottom:auto;top:15vh}
 @media(max-width:720px){.running #compass{width:98px}}
+#touch-controls,.touch-help{display:none}
+.touch .desktop-help,.touch.running footer{display:none}
+.touch .touch-help{display:block}
+.touch.running #touch-controls{display:block}
+#touch-controls{position:fixed;inset:0;pointer-events:none;z-index:4}
+#move{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:124px;height:124px;border:2px solid #ffffff80;border-radius:50%;background:#102e2770;touch-action:none;pointer-events:auto}
+#knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:#d8f78ecc;pointer-events:none}
+#touch-actions{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,auto);gap:8px;pointer-events:auto}
+#touch-actions button{margin:0;min-height:44px;padding:10px 14px;font-size:14px;touch-action:manipulation}
+#walk[aria-pressed=true]{background:#ffbd73}
+.touch.map-open #move,.touch.map-open #walk{visibility:hidden}
+.touch.running #compass{left:max(16px,env(safe-area-inset-left));bottom:158px;width:90px}
+.touch.setting #compass{bottom:auto}
+.touch #hud{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));font-size:12px;padding:8px;gap:5px}
+.touch #map-tools{flex-wrap:wrap}
+.touch #map-tools span{flex-basis:100%}
+.touch #map-tools button{min-width:44px;min-height:44px}
+.touch.running #map{left:50%;right:auto;top:max(52px,env(safe-area-inset-top));transform:translateX(-50%);width:min(94vw,86vh);max-height:calc(100dvh - 150px);overflow:auto}
+.touch.running #map img{max-height:calc(100dvh - 280px)}
+.touch aside{top:60px;bottom:auto;max-width:min(410px,92vw);max-height:calc(100dvh - 76px);overflow:auto}
+.touch #msg{bottom:152px;max-width:94vw;white-space:normal}
+@media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch #azimuth{font-size:11px;padding:4px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;width:min(65vw,110vh);max-height:calc(100dvh - 20px)}.touch.running #map img{max-height:calc(100dvh - 156px)}}
 </style>
 <body>
 <header><i></i><span id="place"></span></header>
@@ -64,10 +86,13 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 <button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit whole map">Fit</button><button id="plus" aria-label="Zoom in">+</button>
 <button id="close" aria-label="Close map">×</button></div></div>
 <aside id="panel"><small id="tag">ORIENTEERING &nbsp; / &nbsp; FIELD TEST</small><h1 id="heading">Find your line</h1>
-<p id="intro"></p><p>Move with WASD or ↑ ↓. Move the mouse to look. Esc releases it. Run 50% faster on roads and paths, 15% faster on open ground. Hold Shift to walk. Left-click or M for the map. The compass stays visible. Double-click or B to set a bearing. Pass within 5 metres of each flag to punch automatically.</p>
+<p id="intro"></p><p class="desktop-help">Move with WASD or ↑ ↓. Move the mouse to look. Esc releases it. Run 50% faster on roads and paths, 15% faster on open ground. Hold Shift to walk. Left-click or M for the map. The compass stays visible. Double-click or B to set a bearing. Pass within 5 metres of each flag to punch automatically.</p>
+<p class="touch-help">Use the left thumb pad to move. Drag the scenery with your right thumb to look. Tap Map to read, or Bearing then your estimated position and destination to set a direction. Tap Bearing again to resume. Walk toggles walking speed. Flags punch automatically within 5 metres. Landscape gives more room.</p>
 <button id="start">Start course &nbsp; →</button></aside>
 <footer hidden>WASD / ↑↓ move · Shift walk · Left / M map · Double-click / B bearing · R restart</footer>
 <div id="msg" hidden></div>
+<div id="touch-controls"><div id="move" role="group" aria-label="Movement thumb pad"><div id="knob"></div></div>
+<div id="touch-actions"><button id="touch-map">Map</button><button id="touch-bearing">Bearing</button><button id="walk" aria-pressed="false">Walk</button><button id="restart">Restart</button></div></div>
 <script id="data" type="application/json">__WORLD__</script>
 <!--
 The MIT License

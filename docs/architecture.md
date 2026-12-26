@@ -4,13 +4,12 @@
 
 The homepage is the place to find and run courses. Fieldwork is the editor.
 Keeping the two separate lets a guest start running without downloading a
-fresh OSM extract, aligning an image or signing in.
+fresh OSM extract or signing in.
 
 ~~~mermaid
 flowchart LR
   Sources[OSM and optional survey] --> Studio[Fieldwork]
-  Image[Optional aligned image] --> Paper[Navigation sheet]
-  Studio --> Paper
+  Studio --> Paper[Navigation sheet]
   Studio --> World[World JSON]
   Studio --> Session[Editable .fieldwork session]
   Paper --> Snapshot[Playable snapshot]
@@ -29,7 +28,7 @@ flowchart LR
 | Responsibility | Entry points |
 |---|---|
 | Browse, play, publish and submit a time | [home.mjs](../web/home.mjs), [library.mjs](../web/library.mjs) |
-| Area picker, editing, import, alignment and export | [studio.mjs](../web/studio.mjs), [area-map.mjs](../web/area-map.mjs), [images.mjs](../web/images.mjs) |
+| Area picker, editing, sessions and export | [studio.mjs](../web/studio.mjs), [area-map.mjs](../web/area-map.mjs) |
 | Merge sources, draw features and place the route | [layers.mjs](../web/layers.mjs), [world.mjs](../web/world.mjs), [course.mjs](../web/course.mjs) |
 | Render the world and process player input | [preview.js](../web/preview.js), [gameplay design](gameplay.md) |
 | Local HTTP routes and optional Python queries | [serve.mjs](../web/serve.mjs), [estonia.py](../tools/estonia.py) |
@@ -40,14 +39,15 @@ flowchart LR
 | Action | Result | Best use |
 |---|---|---|
 | Save map | Compressed world and navigation image plus thumbnail and course metadata in this browser | Play again locally |
-| Export session | Version 2 JSON with area, extract, survey, alignment, image and course | Resume editing or transfer between devices |
+| Export session | Version 2 JSON with area, extract, survey, survey choice and course | Resume editing or transfer between devices |
 | Export browser game | Standalone HTML with a bundled runner, world and navigation sheet | Play a fixed course offline |
 | Export Unity ZIP | Map.png and World.json | Load into the separate Unity client |
 | Publish map | Public playable snapshot with a stable course ID | Share a course and its leaderboard |
 
 Keep an editable session before changing areas or publishing. Publishing removes
-the local snapshot after the server accepts it. The exported session can include
-image content outside the course boundary. Share it only when appropriate.
+the local snapshot after the server accepts it. **Open session** restores a
+session as saved and never fetches survey data. Image layers in older version 2
+sessions are ignored.
 
 ## Build and release
 

@@ -8,11 +8,9 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0",
-    "fflate": "0.8.2",
+    "fflate": "0.8.4",
     "leaflet": "1.9.4",
-    "pdfjs-dist": "5.4.624",
-    "three": "0.180.0",
-    "utif": "3.1.0"
+    "three": "0.180.0"
   },
   "devDependencies": {
     "esbuild": "0.25.12"

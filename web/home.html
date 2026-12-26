@@ -7,7 +7,7 @@ nav,main{max-width:1220px;margin:auto;padding:0 4vw}nav,.row{display:flex;align-
 nav{min-height:74px;padding-block:12px}b{font-size:21px;letter-spacing:-.8px;margin-right:auto}b:before{content:"◩";color:#ff7845;margin-right:10px}
 button,input,a,select{font:inherit;border:1px solid #ced8d1;background:white;color:inherit;padding:11px 15px;border-radius:10px;max-width:100%}
 button,a{cursor:pointer;text-decoration:none;font-weight:650}button:hover,a:hover{filter:brightness(.93)}button:disabled{opacity:.6;cursor:wait}
-nav a,#run{background:#c9f480;color:#123831;border:none}#login{background:transparent;border-color:#ffffff55}
+nav a,#run{background:#c9f480;color:#123831;border:none}#login,#rename{background:transparent;border-color:#ffffff55}
 main{padding-block:40px}h1{font-size:clamp(34px,5vw,54px);letter-spacing:-2px;margin:0 auto 0 0}
 h2{font-size:29px;letter-spacing:-1px;margin:7px 0;overflow-wrap:anywhere}h3{margin:0 auto 0 0;font-size:19px}
 small{font-size:11px;letter-spacing:1.6px;font-weight:800;text-transform:uppercase;color:#547065}
@@ -24,13 +24,13 @@ section{padding:22px}section+section{border-top:1px solid #dae1d9}section .row>d
 iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
 @media(max-width:780px){.grid{grid-template-columns:1fr}#list{display:flex;overflow:auto;padding:3px}.card{min-width:255px}main{padding-block:20px}input{width:55%}nav{gap:7px}nav button,nav a{font-size:13px;padding:9px}h1{width:100%}}
 </style></head><body>
-<header><nav><b>Orienteering</b><button id="login" hidden>Sign in with Google</button><a href="studio/">＋ Fieldwork</a></nav></header>
+<header><nav><b>Orienteering</b><button id="rename" hidden>Change nickname</button><button id="login" hidden>Sign in with Google</button><a href="studio/">＋ Fieldwork</a></nav></header>
 <main><div class="row"><h1>Map browser</h1><input type="search" id="search" placeholder="Search maps" aria-label="Search maps"><select id="filter" aria-label="Show maps"><option>All maps</option><option>My maps</option><option>Public maps</option></select></div>
 <p id="notice" role="status"></p>
 <div class="grid"><div id="list"></div>
 <article hidden id="details"><img id="cover" alt="Course preview">
 <section><div class="row"><div><small id="source"></small><h2 id="name"></h2><p id="stats"></p></div><button id="run">Run in 3D →</button></div>
-<div class="row" id="actions" hidden><button id="publish">Publish map</button><button id="remove">Remove from device</button></div></section>
+<div class="row" id="actions" hidden><button id="publish">Publish map</button><button id="remove">Remove from device</button><button id="unpublish">Unpublish</button></div></section>
 <section><div class="row"><h3>Leaderboard</h3><small>Personal bests</small></div>
 <div id="result" hidden><strong id="finish"></strong><p id="hint"></p><button id="submit">Save my time with Google</button></div>
 <p id="message"></p><div id="board"></div></section></article></div></main>
