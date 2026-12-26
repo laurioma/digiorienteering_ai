@@ -1,3 +1,4 @@
+import {compass} from './compass.js';
 import * as T from 'three';
 const el=id=>document.getElementById(id);
 const world=JSON.parse(el('data').textContent),{width:W,height:H,controls,features,spawn,elevation:g,land}=world;
@@ -292,6 +293,7 @@ batches.clear();
 const keys=new Set(),panel=el('panel'),map=el('map'),msg=el('msg'),foot=document.querySelector('footer');
 let x,z,yaw,pitch,index,start,last,active=false,drag=false,until=0;
 const view=el('map-view'),sheet=el('sheet');
+const navigation=compass(view);
 // The sheet is independent of the runner's coordinates and heading.
 let zoom=1,panX=0,panY=0,pointer=null;
 function positionMap(){
@@ -312,7 +314,7 @@ function zoomMap(factor,cx=0,cy=0){
  zoom=next;positionMap();
 }
 function toggleMap(){
- pointer=null;drag=false;map.hidden=!map.hidden;
+ navigation.cancel();pointer=null;drag=false;map.hidden=!map.hidden;
  positionMap();renderer.domElement.focus({preventScroll:true});
 }
 view.addEventListener('wheel',e=>{
@@ -344,7 +346,7 @@ el('contours').textContent=world.interval?world.interval+' m contours':g?'Height
 el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.';
 function reset(){
  x=spawn.x;z=spawn.z; yaw=0;pitch=-.056;index=0;start=performance.now();last=start;until=0;
- keys.clear();msg.hidden=true;fitMap();
+ navigation.reset();keys.clear();msg.hidden=true;fitMap();
 }
 reset();
 el('start').onclick=()=>{
@@ -428,6 +430,7 @@ function frame(t){
   }else msg.hidden=false;
  }
  const heading=((Math.round(yaw*180/Math.PI)%360)+360)%360;
+ navigation.update(heading);
  el('bearing').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8]+' '+String(heading).padStart(3,'0')+'°';
  camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
  locateFlag();

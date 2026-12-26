@@ -30,18 +30,32 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 [hidden]{display:none!important}
 @media(max-width:850px){#map{width:min(68vw,61vh)}aside{left:4vw;bottom:4vh;padding:18px;max-width:42vw}header,#hud,footer{font-size:12px;gap:6px;padding:10px}aside p{font-size:13px}body:not(.running) #map{width:44vw}footer{max-width:96vw;white-space:normal}}
 @media(max-width:580px){header{display:none}aside{max-width:92vw}body:not(.running) #map{display:none}#map{width:92vw}}
+#compass{position:fixed;left:2vw;top:15vh;width:clamp(115px,19vh,166px);z-index:2;display:none;filter:drop-shadow(0 3px 6px #0005)}
+.running #compass{display:block}
+#dial{display:block;width:100%;touch-action:none;cursor:crosshair;font:bold 12px system-ui}
+#azimuth{font-size:13px;padding:7px 2px;margin-top:3px}
+#measure{position:fixed;height:3px;background:#bc006c;box-shadow:0 0 0 1px white;transform-origin:left center;pointer-events:none;z-index:3}
+@media(max-width:720px){body.running:has(#map:not([hidden])) #dial{display:none}#compass{top:11vh}}
 </style>
 <body>
 <header><i></i><span id="place"></span></header>
 <div id="hud"><span id="bearing">N 000°</span> · <span id="next">Control 1</span> · <span id="time">00:00</span></div>
+<div id="compass">
+<svg id="dial" viewBox="-80 -80 160 160" text-anchor="middle" aria-label="Set azimuth by dragging the compass">
+<circle r="71" fill="#102e27ed" stroke="#e9ecd6" stroke-width="3"/>
+<g id="rose"><path d="M0 -40L7 0H-7Z" fill="#ff4939"/><path d="M0 40L7 0H-7Z" fill="white"/></g>
+<circle r="5" fill="#172f29" stroke="#eee"/>
+<path d="M-6 -80H6L0 -69Z" fill="white"/>
+<g id="target" stroke="#caff58" stroke-width="3"><path d="M0 -70V-12" stroke-dasharray="4 4"/><path d="M-6 -63L0 -72L6 -63" fill="none"/></g></svg>
+<button id="azimuth" title="Lock current heading or clear target"></button></div><div id="measure" hidden></div>
 <div id="map"><b><span id="title"></span><span>↑ N</span></b>
 <div id="map-view"><img id="sheet" draggable="false" alt="Orienteering course map" src="data:image/png;base64,__PNG__"></div>
 <b><span id="scale"></span><span id="contours"></span></b>
-<div id="map-tools"><span>Scroll to zoom · Drag to pan</span>
+<div id="map-tools"><span>Drag to pan · Right-drag for azimuth</span>
 <button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit whole map">Fit</button><button id="plus" aria-label="Zoom in">+</button>
 <button id="close" aria-label="Close map">×</button></div></div>
 <aside id="panel"><small id="tag">ORIENTEERING &nbsp; / &nbsp; FIELD TEST</small><h1 id="heading">Find your line</h1>
-<p id="intro"></p><p>Move with WASD or ↑ ↓. Turn with ← → or drag to look. Hold Shift to run. Press M for your map and F to punch within 5 metres.</p>
+<p id="intro"></p><p>Move with WASD or ↑ ↓. Turn with ← → or drag to look. Hold Shift to run. Drag the compass to set an azimuth or lock your heading. Press M for your map and F to punch within 5 metres.</p>
 <button id="start">Start course &nbsp; →</button></aside>
 <footer hidden>WASD / ↑↓ move · ←→ turn · Shift run · M map · F punch · Hold V to locate flag · R restart</footer>
 <div id="locator" hidden></div>
