@@ -71,7 +71,16 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     preview.locator('.setting #map').wait_for()
     bounds = preview.locator('#map-view').bounding_box()
     x, y = bounds['x'] + bounds['width']/3, bounds['y'] + bounds['height']/2
+    page.mouse.move(x,y)
+    dial = preview.locator('#dial')
+    def centre():
+        rect = dial.bounding_box()
+        return (rect['x']+rect['width']/2,rect['y']+rect['height']/2)
+    assert all(abs(a-b)<2 for a,b in zip(centre(),(x,y)))
     page.mouse.click(x,y)
+    fixed = centre()
+    page.mouse.move(x+80,y)
+    assert centre() == fixed
     page.mouse.click(x+80,y)
     azimuth = preview.locator('#azimuth')
     assert '090°' in azimuth.inner_text()

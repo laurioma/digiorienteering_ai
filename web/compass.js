@@ -3,7 +3,7 @@ const format=n=>String(n).padStart(3,'0')+'°';
 export function compass(view){
  const el=id=>document.getElementById(id);
  const dial=el('dial'),rose=el('rose'),target=el('target'),readout=el('azimuth');
- let course=null,heading=0,origin,end,setting=false;
+ let course=null,heading=0,origin,end,hover,setting=false;
  for(let n=0;n<360;n+=5){
   const group=document.createElementNS(rose.namespaceURI,'g');
   group.setAttribute('transform','rotate('+n+')');
@@ -21,11 +21,12 @@ export function compass(view){
  function update(angle){
   heading=angle;
   rose.setAttribute('transform','rotate('+(-angle)+')');
-  target.style.display=course===null?'none':'';
-  if(course!==null){
-   const delta=(course-angle+540)%360-180;
+  const bearing=setting&&!end?hover:course;
+  target.style.display=bearing==null?'none':'';
+  if(bearing!=null){
+   const delta=(bearing-angle+540)%360-180;
    target.setAttribute('transform','rotate('+delta+')');
-   readout.textContent=setting?format(course):format(course)+' '+(Math.abs(delta)<=1?'✓':(delta<0?'← ':'→ ')+Math.abs(delta)+'°')+' ×';
+   readout.textContent=setting?format(bearing):format(course)+' '+(Math.abs(delta)<=1?'✓':(delta<0?'← ':'→ ')+Math.abs(delta)+'°')+' ×';
   }else readout.textContent=setting?'North up':'Lock '+format(angle);
  }
  function set(value){course=value;update(heading)}
@@ -52,14 +53,26 @@ export function compass(view){
   line.style.left=x-box.left+'px';line.style.top=y-box.top+'px';
   line.style.width=Math.hypot(dx,dy)+'px';
   line.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
-  const w=instrument.offsetWidth;
-  instrument.style.left=Math.max(0,Math.min(innerWidth-w,x-w/2))+'px';
-  instrument.style.top=Math.max(0,Math.min(innerHeight-instrument.offsetHeight,y+(dy>0?-instrument.offsetHeight-12:12)))+'px';
+  place(x,y);
  }
+ function place(x,y){
+  instrument.style.left=x+'px';
+  instrument.style.top=y+'px';
+ }
+ window.addEventListener('pointermove',e=>{
+  if(!setting||end)return;
+  if(!origin)return place(e.clientX,e.clientY);
+  const r=bounds();
+  hover=degrees(e.clientX-r.left-origin.x*r.width,e.clientY-r.top-origin.y*r.height);
+ });
  function mode(on){
-  setting=on;origin=end=null;
+  setting=on;origin=end=hover=null;
   document.body.classList.toggle('setting',on);
   instrument.style.left=instrument.style.top='';
+  if(on){
+   const r=view.getBoundingClientRect();
+   place(r.left+r.width/2,r.top+r.height/2);
+  }
   hint.textContent=on?'1 · Click your position on the map':'Drag to pan · B to set bearing';
   layout();
  }
@@ -68,7 +81,7 @@ export function compass(view){
   const point={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
   if(point.x<0||point.x>1||point.y<0||point.y>1)return;
   if(!origin||end){
-   origin=point;end=null;
+   origin=point;end=hover=null;
    hint.textContent='2 · Click your destination';
   }else{
    if(Math.hypot(point.x-origin.x,point.y-origin.y)*r.width<3)return;
