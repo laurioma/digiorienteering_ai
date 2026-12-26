@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fieldwork · Orienteering map studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ed;color:#173c34;font:14px/1.45 system-ui,sans-serif;--pine:#103e34;--lime:#d4f48a;--line:#d6ded5}
+header,.row,.toolbar,footer,.tabbar,.group{display:flex;align-items:center;gap:8px}header{background:#123a32;padding:0 22px;color:white;height:68px;gap:14px}header b{font-size:21px;letter-spacing:-.8px}header small{border-left:1px solid #ffffff44;padding-left:14px;color:#cfddd6}
+svg{display:block}button,.button,input,select{font:inherit;color:inherit}button,.button,select{background:white;border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-weight:600;cursor:pointer;white-space:nowrap}button:hover,.button:hover{background:#e8f2de;color:#123a32}
+header button,header .button{color:white;border-color:#ffffff50;background:transparent}button.primary,.button.primary{background:var(--lime);border-color:transparent;color:var(--pine)}
+button.active{background:var(--pine);color:#fff;border-color:var(--pine)}
+button:disabled{opacity:.5;cursor:default}
+input[type=number]{background:white;padding:7px;border:1px solid var(--line);border-radius:7px;width:92px}input[type=range],input[type=checkbox]{accent-color:#1b6654;cursor:pointer}
+input[type=range]{width:100%;min-width:40px}
+[hidden]{display:none!important}.push{margin-left:auto}main{display:grid;grid-template-columns:310px minmax(0,1fr);height:calc(100dvh - 68px)}
+aside{background:#fcfcf8;overflow:auto;border-right:1px solid var(--line)}
+section{padding:18px 19px;border-bottom:1px solid var(--line)}
+h2{font-size:15px;display:flex;gap:10px;align-items:center;margin:0 0 12px;letter-spacing:-.3px}h2 span{color:#5d786d;font-size:11px;letter-spacing:.07em}
+p,small,footer{font-size:12px;color:#597169}p{margin:8px 0 0}#filename{font-weight:650;word-break:break-word}
+#drop{border:1.5px dashed #9eb4a8;display:block;text-align:center;padding:12px;background:#eff4e9;border-radius:8px;cursor:pointer}#drop small{display:block;margin-top:3px}
+.row{margin-top:9px;justify-content:space-between}.row button{flex:1;font-size:13px}.row label{display:flex;gap:6px;align-items:center}
+#classes{display:grid;grid-template-columns:1fr 1fr;gap:6px}#classes button{display:flex;align-items:center;text-align:left;font-size:12px;padding:8px;gap:7px}i{display:inline-block;width:14px;height:14px;border:1px solid #173c3433;border-radius:4px}
+article{min-width:0;min-height:0;display:grid;grid-template-rows:auto 1fr auto}
+.toolbar,footer{padding:12px 16px;flex-wrap:wrap;background:#fcfcf8}.toolbar{border-bottom:1px solid var(--line)}.toolbar button{font-size:13px}
+#stage{position:relative;min-height:0;display:flex;overflow:hidden;background:radial-gradient(#bac9c0 1px,transparent 1.2px) 0 0/19px 19px,#e3e9e3}
+#board{position:relative;flex:1;min-width:0}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#tip{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#123a32f5;color:white;padding:9px 16px;border-radius:10px;pointer-events:none;max-width:95%;width:max-content;font-size:12px;text-align:center}
+iframe{width:53%;border:0;border-left:3px solid #38594d;background:#123a32}footer{min-height:44px;border-top:1px solid var(--line);font-size:12px}
+#status{font-weight:550}#status.error{color:#ae3d1a}
+#zoom{font-size:12px;min-width:43px;text-align:center}
+#exportMenu{position:fixed;right:14px;top:61px;z-index:4;border:1px solid var(--line);border-radius:12px;background:#fff;padding:14px;width:265px;box-shadow:0 10px 38px #123a3226}
+#exportMenu button{width:100%;margin:4px 0;text-align:left}#exportMenu p{margin:4px 0 10px}
+#board.drag{outline:4px solid #69ac55;outline-offset:-5px}
+@media(max-width:980px){header small,#detail{display:none}main{grid-template-columns:270px minmax(0,1fr)}section{padding:13px}.toolbar{gap:4px;padding:7px}.toolbar button{padding:6px 9px}iframe{width:100%}#stage:has(iframe:not([hidden])) #board{display:none}}
+@media(max-width:690px){main{display:flex;flex-direction:column-reverse;height:auto}article{height:65dvh}header{padding:0 10px;gap:6px}header b{font-size:16px}header svg{display:none}header button,header .button{font-size:12px;padding:7px}section{padding:15px 20px}#tip{bottom:4px}footer{padding:7px}aside{overflow:visible}}
+</style></head>
+<body>
+<header>
+<svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#d4f48a" d="M1 7 12 3v26L1 33zM14 3l10 4v26l-10-4zM26 7l9-4v26l-9 4z"/><circle cx="18" cy="18" r="7" stroke="#103e34" stroke-width="2.5" fill="none"/></svg>
+<b>Fieldwork</b><small>Orienteering map studio</small>
+<label class="button push" for="file">Open map</label><input id="file" type="file" hidden accept="image/*,.pdf,.tif,.tiff,.fieldwork">
+<button id="play">▶ &nbsp;Run 3D</button><button class="primary" id="export">Export &nbsp;↓</button>
+</header>
+<div id="exportMenu" hidden><button id="unity">Unity assets &nbsp;·&nbsp; ZIP</button><p>World.json and Map.png for Assets/Resources.</p>
+<button id="browser">Three.js game &nbsp;·&nbsp; HTML</button><p>Self-contained browser game for desktop.</p>
+<button id="session">Save editable map</button><p>Reopen this .fieldwork file with Open map.</p></div>
+<main><aside>
+<section><h2><span>01</span> Source map</h2>
+<label id="drop" for="file"><div id="filename">Loading…</div><small>Drop a map here or click to browse</small></label>
+<p>PNG, JPEG, WebP, TIFF, PDF &amp; more. Files stay on this device.</p>
+<div class="row"><button id="crop">Crop area</button><button id="demo">Load demo</button></div>
+</section>
+<section><h2><span>02</span> Ground scale</h2>
+<div class="row"><label for="width">Map width, m</label><input id="width" type="number" min="20" max="20000" step="any" value="320"></div>
+<div class="row"><button id="measure">Measure two points</button></div>
+<div id="ruler" hidden><div class="row"><label for="known">Distance, m</label><input id="known" type="number" value="100" step="any" min="1"></div><div class="row"><button id="apply">Set scale</button></div></div>
+<p id="dimensions"></p>
+</section>
+<section><h2><span>03</span> Land cover &amp; trails</h2>
+<div id="classes"></div>
+<div class="row"><label for="size">Brush</label><input id="size" type="range" min="2" max="65" value="14"><small id="diameter">14px</small></div>
+<div class="row"><label><input id="auto" type="checkbox" checked> Detect trails</label><button id="rock">Boulder</button></div>
+<p>Paint a class to replace a detection. Use the trail brush to draw missing paths.</p>
+</section>
+<section><h2><span>04</span> Course</h2>
+<div id="summary"></div>
+<div class="row"><button id="course">New course</button><button id="suggest">Suggest</button></div>
+<p>Click start, controls, then finish. In Pan mode, drag a marker to move it. Check suggested routes for margins and restricted areas.</p>
+</section>
+</aside>
+<article><div class="toolbar">
+<button id="pan" class="active">Pan</button><button id="undo">↶ Undo</button>
+<button id="original">Original</button><button id="detected" class="active">Detected</button>
+<input aria-label="Detection opacity" title="Detection opacity" style="width:72px" id="opacity" type="range" min="0" max="100" value="54">
+<div class="group push"><button id="minus" aria-label="Zoom out">−</button><span id="zoom">100%</span><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
+</div>
+<div id="stage"><div id="board"><canvas id="canvas"></canvas><div id="tip"></div></div><iframe hidden title="Three.js course preview" id="game"></iframe></div>
+<footer><span id="status" role="status">Preparing map…</span><span class="push" id="detail">North up &nbsp; · &nbsp; Flat terrain</span></footer>
+</article></main>
+<script type="module">__STUDIO__</script>
+</body></html>

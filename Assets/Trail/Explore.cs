@@ -13,6 +13,8 @@ namespace Trail
         Vector3 position;
         float yaw, pitch, seconds;
         bool showMap;
+        float mapZoom = 1;
+        Vector2 mapOffset;
         int next;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -72,7 +74,47 @@ namespace Trail
             next = 0;
             seconds = 0;
             showMap = false;
+            ResetMap();
             Pose();
+        }
+
+        void ResetMap()
+        {
+            mapZoom = 1;
+            mapOffset = Vector2.zero;
+        }
+
+        void NavigateMap(Keyboard key, Mouse mouse)
+        {
+            if (key.digit0Key.wasPressedThisFrame) ResetMap();
+            float zoom = System.Math.Sign(mouse.scroll.ReadValue().y);
+            if (key.equalsKey.wasPressedThisFrame || key.numpadPlusKey.wasPressedThisFrame) zoom++;
+            if (key.minusKey.wasPressedThisFrame || key.numpadMinusKey.wasPressedThisFrame) zoom--;
+            float previous = mapZoom;
+            mapZoom = Mathf.Clamp(mapZoom * Mathf.Pow(1.3f, zoom), 1f, 16f);
+            mapOffset *= mapZoom / previous;
+
+            var pan = new Vector2((key.aKey.isPressed ? 1 : 0) - (key.dKey.isPressed ? 1 : 0),
+                                  (key.wKey.isPressed ? 1 : 0) - (key.sKey.isPressed ? 1 : 0));
+            mapOffset += pan.normalized * (Screen.height * .8f * Time.deltaTime);
+            if (mouse.leftButton.isPressed)
+            {
+                var drag = mouse.delta.ReadValue();
+                mapOffset += new Vector2(drag.x, -drag.y);
+            }
+        }
+
+        void DrawMap()
+        {
+            var viewport = new Rect(15, 54, Mathf.Max(1, Screen.width-30), Mathf.Max(1, Screen.height-112));
+            float fit = Mathf.Min(viewport.width / map.width, viewport.height / map.height);
+            var size = new Vector2(map.width, map.height) * (fit * mapZoom);
+            var limit = Vector2.Max(Vector2.zero, (size - viewport.size) * .5f);
+            mapOffset.x = Mathf.Clamp(mapOffset.x, -limit.x, limit.x);
+            mapOffset.y = Mathf.Clamp(mapOffset.y, -limit.y, limit.y);
+            GUI.BeginGroup(viewport);
+            GUI.DrawTexture(new Rect((viewport.size - size) * .5f + mapOffset, size), map);
+            GUI.EndGroup();
         }
 
         void Pose()
@@ -95,7 +137,11 @@ namespace Trail
             if (key.rKey.wasPressedThisFrame) Restart();
             if (Cursor.lockState != CursorLockMode.Locked) return;
             if (!Finished) seconds += Time.deltaTime;
-            if (showMap) return;
+            if (showMap)
+            {
+                NavigateMap(key, mouse);
+                return;
+            }
 
             var delta = mouse.delta.ReadValue() * .11f;
             yaw = Mathf.Repeat(yaw + delta.x, 360);
@@ -103,7 +149,7 @@ namespace Trail
             var input = new Vector3((key.dKey.isPressed ? 1 : 0) - (key.aKey.isPressed ? 1 : 0), 0,
                 (key.wKey.isPressed ? 1 : 0) - (key.sKey.isPressed ? 1 : 0));
             float step = (key.leftShiftKey.isPressed ? 6 : 3.2f) * Mathf.Min(.1f, Time.deltaTime);
-            position += Quaternion.Euler(0, yaw, 0) * input.normalized * step;
+            position += Quaternion.Euler(0, yaw, 0) * input.normalized * (step * world.SpeedAt(position));
             foreach (var obstacle in forest.Obstacles)
             {
                 var offset = position - new Vector3(obstacle.x, 0, obstacle.z);
@@ -121,8 +167,7 @@ namespace Trail
         {
             if (!map || world == null) return;
             float w = Screen.width, h = Screen.height;
-            if (showMap)
-                GUI.DrawTexture(new Rect(15, 54, w-30, h-112), map, ScaleMode.ScaleToFit);
+            if (showMap) DrawMap();
 
             int heading = Mathf.RoundToInt(yaw) % 360;
             string compass = heading < 45 || heading >= 315 ? "N" :
@@ -131,7 +176,7 @@ namespace Trail
             GUI.Box(new Rect(w/2-145,12,290,32),
                 $"{compass}   {heading:000}°       {target}       {(int)seconds/60:00}:{(int)seconds%60:00}");
             string hint = Cursor.lockState != CursorLockMode.Locked ? "Click to explore" :
-                showMap ? "M   Close map" : CanPunch ? "F   Punch control" :
+                showMap ? "Wheel / +/-   Zoom     WASD / drag   Pan     0   Fit     M   Close" : CanPunch ? "F   Punch control" :
                 "WASD   Move     Shift   Run     M   Map     R   Restart     Esc   Release";
             GUI.Box(new Rect(w/2-215,h-46,430,33), hint);
         }

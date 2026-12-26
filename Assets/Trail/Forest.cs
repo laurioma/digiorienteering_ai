@@ -23,6 +23,30 @@ namespace Trail
         public float[] values;
     }
 
+    [Serializable] public class Land
+    {
+        public int cols, rows;
+        public int[] values;
+
+        // Category order: forest, open, light green, dense, water, path.
+        static readonly float[] Speeds = { 1f, 1f, .78f, .48f, .35f, 1f };
+        public bool Valid => cols > 0 && rows > 0 && values?.LongLength == (long)cols * rows;
+
+        public int Category(int index)
+        {
+            int id = values[index];
+            return id >= 0 && id < Speeds.Length ? id : 0;
+        }
+
+        // Unlike the height grid these samples cover whole cells. South is row zero.
+        public float Speed(float u, float v)
+        {
+            int col = Mathf.Min((int)(Mathf.Clamp01(u) * cols), cols - 1);
+            int row = Mathf.Min((int)(Mathf.Clamp01(v) * rows), rows - 1);
+            return Speeds[Category(row * cols + col)];
+        }
+    }
+
     [Serializable] public class World
     {
         public string name;
@@ -31,6 +55,9 @@ namespace Trail
         public Point[] controls, trees;
         public Feature[] features;
         public Elevation elevation;
+        public Land land;
+        public float SpeedAt(Vector3 p) => land != null && land.Valid
+            ? land.Speed(p.x / width, p.z / height) : 1f;
         public bool HasGrid => elevation != null && elevation.cols > 1 && elevation.rows > 1
             && elevation.values?.Length == elevation.cols * elevation.rows;
 
@@ -57,6 +84,9 @@ namespace Trail
     {
         readonly Transform root;
         readonly Material template;
+        readonly Texture2D groundTexture;
+        readonly Vector2 groundSize;
+        const string Ground = "92A763";
         readonly System.Random random = new System.Random(73);
         readonly Dictionary<string, List<Vector3>> batches = new Dictionary<string, List<Vector3>>();
         readonly List<UnityEngine.Object> generated = new List<UnityEngine.Object>();
@@ -74,13 +104,19 @@ namespace Trail
                 generated.Add(template);
             }
 
+            if (world.land != null && world.land.Valid)
+            {
+                groundSize = new Vector2(world.width, world.height);
+                groundTexture = PaintLand(world.land);
+                generated.Add(groundTexture);
+            }
             int cols = world.HasGrid ? world.elevation.cols : 2;
             int rows = world.HasGrid ? world.elevation.rows : 2;
             Vector3 Grid(int i, int j) => new Vector3(world.width*i/(cols-1),
                 world.HasGrid ? world.elevation.values[j*cols+i] : 0, world.height*j/(rows-1));
             for (int j = 1; j < rows; j++)
                 for (int i = 1; i < cols; i++)
-                    Quad("92A763", Grid(i-1,j-1), Grid(i-1,j), Grid(i,j), Grid(i,j-1));
+                    Quad(Ground, Grid(i-1,j-1), Grid(i-1,j), Grid(i,j), Grid(i,j-1));
             foreach (var feature in world.features)
             {
                 int id = feature.symbol / 1000;
@@ -95,7 +131,7 @@ namespace Trail
                         var across = Vector3.Cross(Vector3.up, along) * (id == 504 ? 2f : 1f);
                         a -= along * .45f;
                         b += along * .45f;
-                        int steps = Mathf.CeilToInt((b-a).magnitude);
+                        int steps = world.HasGrid ? Mathf.CeilToInt((b-a).magnitude) : 1;
                         Vector3 Raised(Vector3 p) => world.Surface(p) + Vector3.up*.08f;
                         for (int j = 0; j < steps; j++)
                         {
@@ -146,6 +182,26 @@ namespace Trail
             foreach (var entry in batches) Flush(entry.Key, entry.Value);
         }
 
+        static Texture2D PaintLand(Land land)
+        {
+            // Each texel maps to exactly one gameplay cell, independent of elevation resolution.
+            Color32[] palette = {
+                new Color32(146,167,99,255), new Color32(221,198,112,255),
+                new Color32(111,157,80,255), new Color32(64,112,65,255),
+                new Color32(64,156,204,255), new Color32(221,184,132,255)
+            };
+            var pixels = new Color32[land.values.Length];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = palette[land.Category(i)];
+            var texture = new Texture2D(land.cols, land.rows, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
         static Vector3 Ring(int index, int sides)
         {
             float angle = 2 * Mathf.PI * index / sides;
@@ -188,11 +244,20 @@ namespace Trail
             for (int i = 0; i < indices.Length; i++) indices[i] = i;
             mesh.SetVertices(vertices);
             mesh.SetTriangles(indices, 0);
+            var material = new Material(template);
+            ColorUtility.TryParseHtmlString("#" + colour, out var tint);
+            if (colour == Ground && groundTexture)
+            {
+                var uv = new Vector2[vertices.Count];
+                for (int i = 0; i < uv.Length; i++)
+                    uv[i] = new Vector2(vertices[i].x / groundSize.x, vertices[i].z / groundSize.y);
+                mesh.uv = uv;
+                material.SetTexture("_BaseMap", groundTexture);
+                tint = Color.white;
+            }
             mesh.RecalculateNormals();
             mesh.UploadMeshData(true);
             vertices.Clear();
-            ColorUtility.TryParseHtmlString("#" + colour, out var tint);
-            var material = new Material(template);
             material.SetColor("_BaseColor", tint);
             material.SetFloat("_Smoothness", .03f);
             generated.Add(mesh);

@@ -15,6 +15,16 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 #map{right:4vw;top:50%;transform:translateY(-47%) rotate(2deg);width:min(47vw,72vh);background:#fffdf1;color:#122821;border-radius:4px;padding:12px;box-shadow:0 15px 30px #17281b4d}
 #map img{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain}
 #map b{display:flex;justify-content:space-between;align-items:center;padding:5px;font-size:13px}
+#map-view{overflow:hidden;background:white;touch-action:none;user-select:none}
+#map-tools{display:none}
+.running #map{pointer-events:auto;transform:translateY(-50%);width:min(92vw,86vh);padding:8px;z-index:1}
+.running #map img{max-height:min(65vh,calc(100vh - 138px))}
+.running #map-view{cursor:grab}
+.running #map-view:active{cursor:grabbing}
+.running #map-tools{display:flex;align-items:center;gap:6px;padding:4px;font-size:12px}
+#map-tools span{flex:1}
+#map-tools button{margin:0;padding:5px 9px;width:auto;min-width:32px;background:#e4eed0;font-size:14px}
+#map-tools button:hover{background:#d8f78e}
 [hidden]{display:none!important}
 @media(max-width:850px){#map{width:min(68vw,61vh)}aside{left:4vw;bottom:4vh;padding:18px;max-width:42vw}header,#hud,footer{font-size:12px;gap:6px;padding:10px}aside p{font-size:13px}body:not(.running) #map{width:44vw}footer{max-width:96vw;white-space:normal}}
 @media(max-width:580px){header{display:none}aside{max-width:92vw}body:not(.running) #map{display:none}#map{width:92vw}}
@@ -22,7 +32,12 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 <body>
 <header><i></i><span id="place"></span></header>
 <div id="hud"><span id="bearing">N 000°</span> · <span id="next">Control 1</span> · <span id="time">00:00</span></div>
-<div id="map"><b><span id="title"></span><span>↑ N</span></b><img alt="Orienteering course map" src="data:image/png;base64,__PNG__"><b><span id="scale"></span><span id="contours"></span></b></div>
+<div id="map"><b><span id="title"></span><span>↑ N</span></b>
+<div id="map-view"><img id="sheet" draggable="false" alt="Orienteering course map" src="data:image/png;base64,__PNG__"></div>
+<b><span id="scale"></span><span id="contours"></span></b>
+<div id="map-tools"><span>Scroll to zoom · Drag to pan</span>
+<button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit whole map">Fit</button><button id="plus" aria-label="Zoom in">+</button>
+<button id="close" aria-label="Close map">×</button></div></div>
 <aside id="panel"><small id="tag">ORIENTEERING &nbsp; / &nbsp; FIELD TEST</small><h1 id="heading">Find your line</h1>
 <p id="intro"></p><p>Use WASD to move, Shift to run and drag to look. Press M for your map and F to punch within 5 metres.</p>
 <button id="start">Start course &nbsp; →</button></aside>

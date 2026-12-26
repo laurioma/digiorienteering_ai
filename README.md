@@ -1,4 +1,48 @@
-# Pine Ridge
+# Fieldwork • Orienteering simulator
+
+Two game frontends share the same world data and navigation map. The image editor and the Three.js game run in a current desktop browser. The Unity frontend is a set of scripts and resources for a Unity 6 URP project.
+
+| Open | Purpose |
+| --- | --- |
+| [Fieldwork.html](Fieldwork.html) | Convert a raster map, correct the result, set a course and explore it |
+| [PineRidge.html](PineRidge.html) | Play the original generated course with actual hills |
+| [Hosting guide](deploy/README.md) | Serve both pages and an optional Unity Web build using HTTPS |
+
+## Try an image
+
+1. Download and open Fieldwork.html in desktop Chrome or Edge. It contains all runtime code. Use **Open map** or drop an image. Supported inputs include PNG, JPEG, WebP, browser-decodable images, single TIFF pages and the first page of a PDF. Use an unmarked, north-up map. The default Pine Ridge example has known scale and boulders.
+2. **Crop area** by dragging a rectangle inside the map border to avoid titles, legends and margins. Cropping keeps the current metres per pixel and regenerates suggested controls. Undo restores the previous crop.
+3. Enter the width of the cropped area **in metres**, or click **Measure two points**, click both ends of a known distance, enter its metres and click **Set scale**. A scale ratio by itself cannot determine ground distances without the image's print dimensions. Until calibrated a new upload uses one metre per working pixel.
+4. Compare **Original** with **Detected**. Choose a terrain brush and drag to correct areas. Paint forest or another class over a false trail to remove it. Switch off automatic trails to trace paths yourself. Use **Boulder** to place rocks. Zoom with the wheel and hold Shift while dragging to pan. Undo reverses edits. A source colour estimate is available on hover over each brush.
+5. Check every suggested marker. Drag a marker in **Pan** mode, or select **New course** and click start, then each control and finally the finish. Upload a clean map to avoid duplicate printed controls. The generator cannot identify forbidden areas reliably.
+6. Select **Run 3D** to open Three.js next to the map. Click Start course inside the game. Use M to open the map, the wheel to zoom and drag to pan. Close 3D to return to the full editor. Editing invalidates the run.
+7. **Export** downloads either a standalone Three.js HTML game, a Unity ZIP containing World.json and Map.png, or an editable .fieldwork session. Open the latter through Open map. Save before closing or switching maps. Sessions contain the entire resized sheet, including pixels outside the crop. HTML and Unity exports contain the cropped map. Only share maps you have rights to publish.
+
+For Unity, extract both ZIP files into the project's Assets/Resources folder alongside TrailLit.mat. Keep the texture's original aspect ratio (Non Power of 2 set to None, max size at least 2048). The Unity map supports wheel or +/- zoom, dragging or WASD to pan and 0 to reset. See setup below.
+
+### Accuracy and limits
+
+- The conversion uses colour thresholds adjusted for paper and green ink, followed by dark-line thinning, dashed-line linking and manual corrections. Black fences, north lines or text can become trails. Symbols, building footprints, olive restricted areas and contour heights are not automatically reconstructed. Blue ink can represent marshes or lines. Check the classifications.
+- The source is flattened on white and resized to at most 1600 px along the longer edge. Inputs are limited to 48 MB, with a 48 megapixel check on decoded bitmaps. Some TIFF encodings, encrypted PDFs and PDFs requiring external fonts may fail. Work on small map sections for best results.
+- **Image-based worlds are flat.** Brown lines remain visible on the paper map. The separately generated Pine Ridge game uses its original elevation grid. Map-up is game north. There is no geographic registration or automatic LiDAR download.
+- Both exports use the same metre coordinates, paths, trees, control points, boulders and land cells. Land row 0 is south. The six codes are forest, open, light green, dense, water and trail (0–5). Movement multipliers are 1, 1, 0.78, 0.48, 0.35 and 1. Water can be crossed. Trees are seeded with a capped sample budget and thin out on very large maps. Land cells are limited to 512 per side. Different renderers use their own meshes and lighting.
+- Editor sessions store editable state and recompute detections on load. The ZIP and standalone HTML freeze the result for a particular version. No map data is sent to a server by the editor.
+
+### Rebuild both web frontends
+
+Use Node 22.13+ and Python with requirements.txt. Run these commands from the repository root.
+
+```sh
+npm --prefix web ci
+npm --prefix web test
+npm --prefix web run studio
+python -m unittest discover -s tools
+python tools/build.py --out generated-demo --html PineRidge.html
+```
+
+The studio command rebuilds the preview bundle and embeds the game in Fieldwork.html. The last command builds the separate Pine Ridge demo without changing your imported Unity resources. For optional browser checks install the Python playwright package and Chromium, then run `python web/test-studio.py`. Set CHROMIUM to a specific browser executable if desired.
+
+## Pine Ridge
 A first-person orienteering prototype for a desktop browser and Unity 6. The supplied 320 × 320 m forest is original. Its four numbered controls are on boulders and the double circle is a trail junction. Terrain and contours come from one grid with 2.5 m contour spacing. The map stays north up and hides the player.
 
 ## Play the standalone preview

@@ -1,0 +1,4 @@
+# Packed single-file browser releases contain generated JavaScript and shaders.
+/Fieldwork.html -diff -text
+/PineRidge.html -diff -text
+/web/preview.bundle.js -diff -text
