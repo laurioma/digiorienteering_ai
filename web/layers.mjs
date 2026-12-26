@@ -37,11 +37,14 @@ export function compose(area,layers){
   m.fillStyle=codes[1];m.fillRect(0,0,size,size);
   for(const f of collect('areas').sort((a,b)=>a.type-b.type))paint(f.points,f.type,0,f.rings);
   if(elevation)contours(c,elevation);
-  for(const f of lines)if(f.kind==='water')paint(f.points,4,f.width);
+  for(const f of lines)if(f.kind==='water'&&f.deep)paint(f.points,4,f.width);
+  // Capture deep water separately so small ditches only slow the runner down.
+  const water=m.getImageData(0,0,size,size).data;
+  for(const f of lines)if(f.kind==='water'&&!f.deep)paint(f.points,4,f.width);
   for(const f of roads)paint(f.points,5,f.width);
   for(const f of buildings)paint(f.points,6);
   for(const f of fences){
-    c.beginPath();c.strokeStyle='#393436';c.lineWidth=2;
+    c.beginPath();c.strokeStyle='#393436';c.lineWidth=f.kind==='Piirdeaed'?2:4;
     for(const p of f.points)c.lineTo(p.x,p.y);
     c.stroke();
     c.setLineDash([1.5,13]);c.lineWidth=7;c.stroke();c.setLineDash([]);
@@ -70,9 +73,10 @@ export function compose(area,layers){
     const point=p=>({x:p.x/scale,z:(size-p.y)/scale});
     const features=roads.map(f=>({kind:'line',symbol:f.width<2?506000:505000,width:f.width,surface:f.surface,bridge:f.bridge,points:f.points.map(point)}));
     for(const p of rocks)features.push({kind:'point',symbol:p.kind==='Kivihunnik'?204000:206000,height:p.height,points:[point(p)]});
-    const values=[];
+    const values=[],deep=[];
     for(let y=size-1;y>0;y-=2)for(let x=0;x<size;x+=2){
       const value=labels[y*size+x];
+      if(value===4&&water[4*(y*size+x)+2]>127)deep.push(values.length);
       values.push(value===6?1:value);
     }
     return {name:'Fieldwork · '+area.lat.toFixed(5)+', '+area.lon.toFixed(5),width:area.metres,height:area.metres,
@@ -82,10 +86,10 @@ export function compose(area,layers){
       details:lines.filter(l=>l.kind!=='road').map(l=>({...l,points:l.points.map(point)})),
       elevation,interval:elevation?2.5:undefined,
       trees:visibleTrees.map(p=>({...point(p),height:p.height,crown:p.crown,conifer:p.conifer,year:p.year})),
-      buildings:buildings.map(f=>({height:f.height,points:f.points.map(point),faces:f.faces,kind:f.kind})),
-      fences:fences.map(f=>({kind:f.kind,points:f.points.map(point)})),
+      buildings:buildings.map(f=>({height:f.height,points:f.points.map(point),faces:f.faces,kind:f.kind,roof:f.roof})),
+      fences:fences.map(f=>({kind:f.kind,points:f.points.map(point),height:f.height,style:f.style})),
       landmarks:landmarks.map(p=>({...point(p),kind:p.kind,height:p.height})),
-      land:{cols:512,rows:512,values}};
+      land:{cols:512,rows:512,values,deep}};
   }
   let low=Infinity,high=-Infinity;
   if(elevation)for(const h of elevation.values){low=Math.min(low,h);high=Math.max(high,h)}

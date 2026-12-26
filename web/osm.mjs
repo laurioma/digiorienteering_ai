@@ -117,10 +117,14 @@ export function osmLayer(area,data){
     if(['line','minor_line'].includes(t.power)||t.natural==='tree_row'||t.barrier==='hedge'){
       const kind=t.power||t.natural||'hedge';
       for(const path of clipWay(points,1024))layer.lines.push({kind,points:path});
+    }else if(t.natural==='cliff'){
+      const height=Math.min(40,Math.max(.5,parseFloat(t.height)||2.5));
+      for(const path of clipWay(points,1024))layer.lines.push({kind:'cliff',points:path,height});
     }else if(t.building&&t.building!=='no'&&closed){
-      if(points.some(inside))layer.buildings.push({id,points,height:Math.min(120,Math.max(2,parseFloat(t.height)||Number(t['building:levels'])*3||6))});
+      if(points.some(inside))layer.buildings.push({id,points,kind:t.building,roof:t['roof:shape'],height:Math.min(120,Math.max(2,parseFloat(t.height)||Number(t['building:levels'])*3||6))});
     }else if(['fence','wall','retaining_wall'].includes(t.barrier)){
-      for(const path of clipWay(points,1024))layer.fences.push({kind:t.barrier==='fence'?'Piirdeaed':'Müür',points:path});
+      for(const path of clipWay(points,1024))layer.fences.push({kind:t.barrier==='fence'?'Piirdeaed':'Müür',points:path,
+        style:t.fence_type,height:Math.min(8,Math.max(.3,parseFloat(t.height)||1.5))});
     }else if(t.highway&&t.area!=='yes'&&!['construction','proposed'].includes(t.highway)){
       const width=['footway','path','steps','bridleway'].includes(t.highway)?1.4:
         ['track','cycleway','service'].includes(t.highway)?2.5:5;
@@ -130,8 +134,11 @@ export function osmLayer(area,data){
         ['dirt','earth','ground','unpaved','sand','grass'].includes(t.surface)||width<2?'trail':
         t.highway==='track'?'gravel':'paved';
       for(const path of clipWay(points,1024))layer.lines.push({id,points:path,width,kind:'road',surface,bridge:!!t.bridge&&t.bridge!=='no'});
-    }else if(t.waterway&&t.waterway!=='riverbank'){
-      for(const path of clipWay(points,1024))layer.lines.push({id,points:path,width:t.waterway==='river'?6:2,kind:'water'});
+    }else if(t.waterway&&t.waterway!=='riverbank'&&t.natural!=='water'){
+      if(t.tunnel==='culvert'||t.tunnel==='yes')continue;
+      const deep=['river','canal'].includes(t.waterway);
+      const width=Math.min(80,Math.max(.5,parseFloat(t.width)||(deep?6:t.waterway==='ditch'?1:2)));
+      for(const path of clipWay(points,1024))layer.lines.push({id,points:path,width,kind:'water',deep,channel:t.waterway});
     }else if(closed){
       const type=t.natural==='water'||t.waterway==='riverbank'||t.landuse==='reservoir'?4:
         t.natural==='wood'||t.landuse==='forest'?0:t.natural==='scrub'?3:

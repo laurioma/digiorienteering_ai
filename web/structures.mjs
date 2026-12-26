@@ -1,0 +1,103 @@
+import * as T from 'three';
+
+// Architectural detail is illustrative. Surveyed building surfaces remain intact.
+export function architecture({add,box,at,scene}){
+ const roofs=[];
+ function windows(a,b,base,top,door){
+  const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
+  if(length<3||length>180||top-base<2.1)return;
+  const angle=Math.atan2(dz,dx),cols=Math.min(32,Math.floor(length/2.7));
+  const rows=Math.min(10,Math.max(1,Math.floor((top-base)/3)));
+  for(let col=0;col<cols;col++){
+   const t=(col+.5)/cols,x=a.x+dx*t,z=a.z+dz*t;
+   const floor=Math.max(base,at(x,z));
+   for(let row=0;row<rows;row++){
+    const entry=door&&row===0&&col===Math.floor(cols/2);
+    const y=entry?floor+1.02:base+1.48+row*3;
+    if(y<floor+.9||y+(entry?1.02:.68)>top)continue;
+    add('frames',box,x,y,z,1.29,entry?2.08:1.28,.14,0xe6d7bd,angle);
+    add('glass',box,x,y,z,1.1,entry?2:1.09,.18,entry?0x604332:0x435769,angle);
+   }
+  }
+ }
+ function building(f,modelled){
+  const p=f.points;
+  if(modelled){
+   for(const [ring] of f.faces){
+    const heights=ring.map(q=>q[2]),top=Math.max(...heights),base=Math.min(...heights);
+    if(top-base<2.3)continue;
+    const floor=ring.filter(q=>q[2]<base+.2);
+    if(floor.length<2||!ring.every(q=>q[2]<base+.2||q[2]>top-.2))continue;
+    const [a,b]=floor;
+    if(Math.hypot(a[0]-b[0],a[1]-b[1])<3)continue;
+    windows({x:a[0],z:a[1]},{x:b[0],z:b[1]},base,top,false);
+   }
+   return;
+  }
+  const base=Math.max(...p.map(q=>at(q.x,q.z))),top=base+f.height;
+  if(!['garage','shed','roof','carport'].includes(f.kind)){
+   for(let i=1;i<p.length;i++)windows(p[i-1],p[i],base,top,i===1);
+  }
+  if(p.length!==5||f.height>13||f.roof==='flat')return;
+  const [a,b,c,d]=p;
+  const len=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  const mid=(a,b)=>({x:(a.x+b.x)/2,z:(a.z+b.z)/2});
+  const span=Math.min(len(a,b),len(b,c));
+  if(span<2||span>22||len(mid(a,c),mid(b,d))>.5)return;
+  const rise=Math.min(3,span*.3);
+  const peak=(p,q)=>({...mid(p,q),h:rise});
+  const [u,v,w,t]=len(a,b)<len(b,c)?[a,b,c,d]:[b,c,d,a];
+  const l=peak(u,v),r=peak(w,t);
+  for(const q of [u,v,l,w,t,r,v,w,r,r,l,v,t,u,l,l,r,t])
+   roofs.push(q.x,top+(q.h||0),-q.z);
+ }
+ function flush(){
+  if(!roofs.length)return;
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(roofs,3));
+  geo.computeVertexNormals();
+  scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({color:0x914e39,side:T.DoubleSide})));
+ }
+ return {building,flush};
+}
+
+export function waterways({world,scene,at,add,rock}){
+ const vertices=[];
+ function strip(a,b,c,d){vertices.push(...a,...b,...c,...b,...d,...c)}
+ const {land,width,height}=world;
+ if(land?.deep?.length){
+  const dx=width/land.cols,dz=height/land.rows;
+  const pt=(x,z)=>[x,at(x,z)+.065,-z];
+  for(const k of land.deep){
+   const x=(k%land.cols)*dx,z=Math.floor(k/land.cols)*dz;
+   strip(pt(x,z),pt(x+dx,z),pt(x,z+dz),pt(x+dx,z+dz));
+  }
+ }
+ for(const f of world.details||[]){
+  if(f.kind!=='water'&&f.kind!=='cliff')continue;
+  for(let i=1;i<f.points.length;i++){
+   const a=f.points[i-1],b=f.points[i],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);
+   const count=Math.ceil(L/.9);
+   for(let j=0;j<count;j++){
+    const x=a.x+dx*j/count,z=a.z+dz*j/count;
+    if(f.kind==='cliff'){
+     const variation=Math.sin(x*13+z*7);
+     const h=f.height*(1+.12*variation);
+     add('cliffs',rock,x,at(x,z)+h*.38,z,1.05,h*.66,.58+variation*.14,variation>0?0x787970:0x696b64,Math.atan2(dz,dx),variation*.1);
+    }else if(!f.deep){
+     const bank=(step,side)=>{
+      const u=x+step*dx/count+side*f.width*.5*dz/L;
+      const v=z+step*dz/count-side*f.width*.5*dx/L;
+      return [u,at(u,v)+.025,-v];
+     };
+     strip(bank(0,-1),bank(0,1),bank(1,-1),bank(1,1));
+    }
+   }
+  }
+ }
+ if(!vertices.length)return;
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ geo.computeVertexNormals();
+ scene.add(new T.Mesh(geo,new T.MeshPhongMaterial({color:0x398798,specular:0xa8e5ee,shininess:25,side:T.DoubleSide})));
+}

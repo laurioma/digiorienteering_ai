@@ -1,5 +1,7 @@
 import {compass} from './compass.js';
 import {detailModels,surfaces} from './details.mjs';
+import {barriers} from './barriers.mjs';
+import {architecture,waterways} from './structures.mjs';
 import {speedKmh} from './movement.mjs';
 import * as T from 'three';
 const el=id=>document.getElementById(id);
@@ -67,9 +69,9 @@ let seed=9;
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 const mat=new T.MeshLambertMaterial({flatShading:true});
 const batches=new Map(), dummy=new T.Object3D();
-function add(key,geo,x,y,z,w,h,d,c,rot=0){
+function add(key,geo,x,y,z,w,h,d,c,rot=0,tilt=0){
  if(!batches.has(key)) batches.set(key,{geo,items:[]});
- dummy.position.set(x,y,-z);dummy.scale.set(w,h,d);dummy.rotation.set(0,rot,0);dummy.updateMatrix();
+ dummy.position.set(x,y,-z);dummy.scale.set(w,h,d);dummy.rotation.set(0,rot,tilt,'YXZ');dummy.updateMatrix();
  batches.get(key).items.push([dummy.matrix.clone(),new T.Color(c)]);
 }
 const cone=new T.ConeGeometry(1,1,8),log=new T.CylinderGeometry(.7,1,1,7),rock=new T.DodecahedronGeometry(1),box=new T.BoxGeometry();
@@ -164,9 +166,14 @@ function buildingModel(faces){
  return true;
 }
 const facade=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+const limits=barriers(world);
+const housing=architecture({add,box,at,scene});
+waterways({world,scene,at,add,rock});
 for(const building of world.buildings||[]){
  const p=building.points;
- if(!building.faces?.length||!buildingModel(building.faces)){
+ const modelled=building.faces?.length&&buildingModel(building.faces);
+ housing.building(building,modelled);
+ if(!modelled){
   const shape=new T.Shape(p.slice(0,-1).map(q=>new T.Vector2(q.x,q.z)));
   const levels=p.map(q=>at(q.x,q.z)),bottom=Math.min(...levels)-.2;
   const geometry=new T.ExtrudeGeometry(shape,{depth:building.height+Math.max(...levels)-bottom,bevelEnabled:false});
@@ -178,19 +185,27 @@ for(const building of world.buildings||[]){
   for(let j=0;j<n;j++)obstacle(a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n,.48);
  }
 }
-for(const {points,kind} of world.fences||[]){
+housing.flush();
+for(const {points,kind,style,height=1.5} of world.fences||[]){
  const wall=kind!=='Piirdeaed';
  for(let i=1;i<points.length;i++){
   const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z;
-  const len=Math.hypot(dx,dz),n=Math.ceil(len/(wall ? .65 : 2.4));
+  const len=Math.hypot(dx,dz),n=Math.ceil(len/(wall ? .65 : 1.6));
   const angle=Math.atan2(dz,dx);
   for(let j=0;j<n;j++){
    const x=a.x+dx*j/n,z=a.z+dz*j/n,y=at(x,z);
    const u=x+dx/(2*n),v=z+dz/(2*n),h=at(u,v);
-   if(wall)add('wall',box,u,h+.55,v,len/n+.05,1.4,.4,0x817f75,angle);
+   if(limits.opening(u,v))continue;
+   if(wall){
+    add('wall',box,u,h+height/2-.12,v,len/n+.05,height+.24,.4,0x817f75,angle);
+    add('coping',box,u,h+height,v,len/n+.05,.12,.48,0xb1aaa0,angle);
+   }
    else{
-    add('post',box,x,y+.68,z,.14,1.55,.14,0x514638,angle);
-    for(const level of [.48,1.14])add('rail',box,u,h+level,v,len/n+.06,.105,.08,0x78624e,angle);
+    const wire=style==='chain_link'||style==='wire'||style==='metal';
+    add('post',box,x,y+height/2,z,.12,height+.1,.12,wire?0x474b4d:0x514638,angle);
+    for(const level of wire?[.12,.32,.52,.72,.92]:[.32,.76])
+     add('rail',box,u,h+height*level,v,len/n+.06,wire?.025:.105,.06,wire?0x777e81:0x78624e,angle);
+    if(style==='wood'||style==='privacy')add('panel',box,u,h+height/2,v,len/n,height*.92,.05,0x926746,angle);
    }
   }
  }
@@ -229,7 +244,7 @@ for(const f of features){
     const width=f.width?f.width/2:s<=505?1.2:.69;
     function edge(t,side){
      const x=a.x+dx*t+side*width*dz/L,z=a.z+dz*t-side*width*dx/L;
-     return [x,at(x,z)+.045,-z];
+     return [x,at(x,z)+(f.bridge?.19:.045),-z];
     }
     const t0=(j===0?-.3/L:j/n),t1=j+1===n?1+.3/L:(j+1)/n;
     const left=edge(t0,-1),right=edge(t0,1),endLeft=edge(t1,-1),endRight=edge(t1,1);
@@ -237,7 +252,13 @@ for(const f of features){
     for(let k=0;k<6;k++)roadColors.push(color.r,color.g,color.b);
     if(f.surface==='steps'||f.bridge){
      const x=a.x+dx*j/n,z=a.z+dz*j/n;
-     add('tread',box,x,at(x,z)+.07,z,.13,.09,width*2,0x64594e,Math.atan2(dz,dx));
+     add('tread',box,x,at(x,z)+(f.bridge?.2:.07),z,.13,.09,width*2,0x64594e,Math.atan2(dz,dx));
+     if(f.bridge)for(const side of [-1,1]){
+      const u=x+side*width*dz/L,v=z-side*width*dx/L;
+      add('bridgePost',box,u,at(u,v)+.69,v,.12,1.1,.12,0x594637);
+      const mx=u+dx/(2*n),mz=v+dz/(2*n);
+      add('bridgeRail',box,mx,at(mx,mz)+1.2,mz,L/n+.03,.12,.15,0x725440,Math.atan2(dz,dx));
+     }
     }
    }
   }
@@ -452,6 +473,7 @@ function frame(t){
   const a=forward-backward,b=keys.has('KeyD')-keys.has('KeyA');
   yaw+=dt*1.7*(keys.has('ArrowRight')-keys.has('ArrowLeft'));
   if(a||b){
+   const fromX=x,fromZ=z;
    const v=step/Math.hypot(a,b);
    x+=(a*Math.sin(yaw)+b*Math.cos(yaw))*v;z+=(a*Math.cos(yaw)-b*Math.sin(yaw))*v;
    const i=Math.floor(x/12),j=Math.floor(z/12);
@@ -462,7 +484,7 @@ function frame(t){
      if(d<r&&d>.001){x=p.x+(x-p.x)*r/d;z=p.z+(z-p.z)*r/d}
     }
    }
-   x=clamp(x,0,W);z=clamp(z,0,H);
+   ({x,z}=limits.slide(fromX,fromZ,clamp(x,0,W),clamp(z,0,H)));
   }
   el('next').textContent=index===controls.length-1?'Finish':'Control '+(index+1);
   if(inRange())punch();

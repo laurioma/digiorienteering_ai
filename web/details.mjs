@@ -61,11 +61,16 @@ export function detailModels({world,add,box,log,crown,at,tree,obstacle,surface,r
     case 'pylon':case 'pole':{
       const large=kind==='pylon',h=large?18:8;
       post(h,large?.32:.14);
-      for(const side of [-1,1]){
-        if(large)part(side*1.15,h/2,0,.19,h,.19);
-        part(0,h-.3,side*.03,large?7:2.5,.23,.22);
+      part(0,h-.3,0,large?7:2.5,.23,.22);
+      if(large){
+        for(const side of [-1,1])for(const depth of [-1,1])
+          part(side*1.15,h/2,depth*.75,.16,h,.16);
+        for(let y=0;y<18;y+=3){
+          part(0,y,0,2.5,.14,1.6);
+          for(const side of [-1,1])for(const depth of [-1,1])
+            add('brace',box,x,ground+y+1.5,z+depth*.75,.1,3.78,.1,iron,0,side*.654);
+        }
       }
-      if(large)for(let y=2;y<18;y+=3)part(0,y,0,2.5,.14,.16);
       obstacle(x,z,.28);break;
     }
     case 'stop':case 'sign':case 'bus_stop':case 'guidepost':

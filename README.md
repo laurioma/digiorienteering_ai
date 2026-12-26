@@ -102,13 +102,30 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
 ### Controls
 
 Left-click or M toggles the map. The compass stays visible during the run.
-Double-click or press B to set a bearing. Click your estimated position on the
-north-up map, then the destination. Press B again to run with the compass open.
+Double-click or press B to set a bearing. The compass follows the mouse.
+Click your estimated position on the north-up map to pin its centre. Aim at
+the destination and click again to set the bearing. Press B to resume.
 Drag the map to pan or scroll to zoom. Esc releases the mouse.
 
 Use WASD or ↑/↓ to run at 35 km/h in forest, 40.25 km/h on open ground and 52.5 km/h on roads and paths. Hold Shift to walk at 15 km/h before terrain penalties. Turn with ←/→ or the mouse. Press M
 to read the map and R to restart. Controls and finish register automatically within 5 metres. The timer
 includes map reading. The north-up map hides your location.
+
+### Browser map detail
+
+New areas include mapped street furniture, gates, power infrastructure,
+hedges, water channels and cliffs. Roads use surface tags with road-class
+fallbacks. Surveyed building shapes take precedence. Window placements,
+fallback roofs, cliff geometry and undergrowth are illustrative.
+Older saved courses retain the OSM data captured when they were created.
+Load the area again to fetch newly supported features.
+
+The browser blocks buildings, fences and cliffs at least 1.2 m high, and
+water polygons and large river channels. Mapped gates leave gaps. Road
+crossings take priority over water on the terrain grid. Narrow channels
+slow movement. Check control access before publishing a course, particularly
+where fences may lack mapped gates. The Unity client has separate rendering
+and movement code.
 
 ### Build and test
 
