@@ -12,7 +12,6 @@ create table orienteering.courses (
   payload text check (length(payload) <= 12000000),
   created timestamptz not null default now()
 );
-insert into orienteering.courses(id,name) values ('nomme-v1','Nõmme');
 create table orienteering.times (
   map_id text references orienteering.courses on delete cascade,
   player uuid references auth.users on delete cascade,

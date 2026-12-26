@@ -10,8 +10,7 @@ Fieldwork's Nõmme sample includes surveyed terrain, vegetation and structures. 
 Open **Fieldwork** from the map browser. **Save map** adds a playable snapshot to
 **My maps** in this browser. Export a session separately for editing or backup.
 **Publish map** shares a course and its map image. Publishing and submitting
-times require Google sign-in. A built-in test course is hidden from the list.
-Open it by adding `?map=nomme-v1` to the homepage address. At the last production check, public leaderboard
+times require Google sign-in. At the last production check, public leaderboard
 reads worked and Google sign-in was still disabled. See the [remaining work](TODO.md).
 
 ## Run locally

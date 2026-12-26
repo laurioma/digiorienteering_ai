@@ -1,12 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
-import {gunzipSync,strFromU8} from 'fflate';
-import {demo,osmLayer} from './osm.mjs';
-import {surveyLayer} from './survey.mjs';
 import {hostedSurvey} from './keskus.mjs';
-import {compose,size} from './layers.mjs';
-import {drawCourse} from './course.mjs';
-import sample from './nomme.json';
-import {record,listMaps,saveMap,removeMap,unpack} from './library.mjs';
+import {listMaps,saveMap,removeMap,unpack} from './library.mjs';
 import {trackPath} from './track.mjs';
 
 const $=id=>document.getElementById(id);
@@ -32,22 +26,8 @@ async function coursePayload(m){
   if(!content)throw Error('This course is no longer available.');
   return atob(content);
 }
-// A test course, listed only when opened with ?map=nomme-v1. It has a leaderboard,
-// so map changes must not move its route.
-const demoId='nomme-v1',route=[[480.21774208635804,894.6700697593228],[268.1309508754675,661.6938741758245],[340.76118745845247,361.8273607674404],
-  [653.9058082506422,201.46386534366349],[809.7642366668965,434.32606924744965],[614.543632727037,643.6375920634065]].map(([x,y])=>({x,y}));
-async function starter(){
-  const osm=osmLayer(demo,sample);
-  const survey=JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(NOMME_SURVEY),c=>c.charCodeAt(0)))));
-  const scene=compose(demo,[osm,surveyLayer(demo,survey,osm)]);
-  const world=scene.world(route),c=scene.map.getContext('2d');
-  drawCourse(c,{course:route,box:{x:0,y:0,w:size,h:size},metres:demo.metres,ink:scene.ink});
-  c.fillStyle='#fffe';c.fillRect(0,size-24,size,24);
-  c.fillStyle='#123a32';c.font='15px sans-serif';c.fillText(scene.legend+' · '+world.credits,8,size-7,size-16);
-  return record(demoId,'Nõmme',scene.map.toDataURL().split(',')[1],world);
-}
 function stats(m){return m.distance+' m · '+m.controls+' controls + finish'}
-function label(m){return m.created?'On this device':m.id===demoId?'Test course':'Community'}
+function label(m){return m.created?'On this device':'Community'}
 function element(tag,value){
   const e=document.createElement(tag);e.textContent=value;return e;
 }
@@ -277,7 +257,6 @@ async function init(){
   if(attempt&&Date.now()-attempt.when>3600000){sessionStorage.removeItem(pendingKey);attempt=null}
   const publishKey='publish:'+base,publish=sessionStorage.getItem(publishKey);
   const returned=attempt,wanted=requested||publish||attempt?.id;
-  if([requested,attempt?.id].includes(demoId))maps.push(await starter());
   render(wanted);
   if(!db)return;
   // Local courses stay usable while the online list loads, however long it takes.

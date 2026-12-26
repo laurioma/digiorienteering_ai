@@ -39,8 +39,7 @@ See [online services](../docs/online-services.md) for status and verification.
 
 Publishing stores a compressed snapshot in Postgres (12 MB encoded limit per course).
 The leaderboard trusts browser-reported times. It checks identity and keeps
-each person's fastest time, but cannot verify gameplay. Change the built-in
-course ID in both the database and home.mjs if its route changes.
+each person's fastest time, but cannot verify gameplay.
 
 ## Run on a Linux server
 

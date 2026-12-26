@@ -1,5 +1,6 @@
 """Homepage test against a mocked Supabase backend. Run `npm run studio` first."""
 import base64
+import gzip
 import json
 import os
 import subprocess
@@ -15,6 +16,13 @@ payload = base64.b64encode(bytes(range(256))).decode()
 user = dict(id='22222222-2222-4222-8222-222222222222', aud='authenticated', app_metadata=dict(provider='google'))
 session = dict(access_token='test', refresh_token='test', token_type='bearer',
                expires_in=10**9, expires_at=10**10, user=user)
+
+
+world = dict(name='Mine', width=100, height=100, spawn=dict(x=50, z=50), controls=[dict(x=50, z=90)], flatByChoice=True,
+             features=[], trees=[], buildings=[], fences=[], landmarks=[], fixtures=[], details=[])
+png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII='
+local = dict(id='mine', name='Mine', distance=40, controls=0, thumb='', created=1,
+             payload=gzip.compress(json.dumps(dict(image=png, world=world)).encode()).decode('latin1'))
 
 
 class Site:
@@ -70,6 +78,11 @@ class Site:
             self.public, self.owned = [], []
         route.fulfill(status=status, json=body, headers={'Access-Control-Allow-Origin': '*'})
 
+    def save_local(self):
+        self.page.evaluate('''map=>new Promise(done=>{const open=indexedDB.open('orienteering:/',1);open.onsuccess=()=>{
+            const put=open.result.transaction('maps','readwrite');put.oncomplete=()=>{open.result.close();done()};
+            put.objectStore('maps').put(map)}})''', local)
+
     def release(self):
         self.hang.clear()
         while self.waiting:
@@ -93,8 +106,9 @@ def hung_backend(browser, html):
     page = s.page
     page.goto(site)
     expect(page.locator('#list')).to_have_text('Loading courses…')
-    page.goto(site + '?map=nomme-v1')
-    expect(page.locator('.card strong')).to_have_text('Nõmme')
+    s.save_local()
+    page.reload()
+    expect(page.locator('.card strong')).to_have_text('Mine')
     expect(page.locator('#run')).to_be_enabled()
     expect(page.locator('#notice')).to_contain_text('not responding', timeout=12000)
     page.click('#run')
@@ -103,14 +117,14 @@ def hung_backend(browser, html):
     expect(page.locator('.card')).to_have_count(2)
     page.frames[1].evaluate("parent.postMessage({type:'course-finished',elapsed:61234,night:true},'*')")
     expect(page.locator('#finish')).to_have_text('Your time · 1:01.234 · ☾ Night')
-    s.name('Nõmme')
+    s.name('Mine')
     expect(page.locator('#notice')).to_have_text('')
     # A course that never downloads must not block running another one.
     s.hang.add('course_data')
     page.click('.card:has-text("Forest")')
     page.click('#run')
     expect(page.locator('#run')).to_be_disabled()
-    page.click('.card:has-text("Nõmme")')
+    page.click('.card:has-text("Mine")')
     expect(page.locator('#run')).to_be_enabled()
     page.click('#run')
     page.wait_for_selector('iframe')
@@ -131,9 +145,7 @@ def shared_link(browser, html):
     s = Site(browser, html, hang=['course_list'])
     s.page.goto(site)
     expect(s.page.locator('#list')).to_have_text('Loading courses…')
-    s.page.evaluate('''()=>new Promise(done=>{const open=indexedDB.open('orienteering:/',1);open.onsuccess=()=>{
-        const put=open.result.transaction('maps','readwrite');put.oncomplete=()=>{open.result.close();done()};
-        put.objectStore('maps').put({id:'mine',name:'Mine',distance:500,controls:3,thumb:'',payload:'',created:1})}})''')
+    s.save_local()
     s.page.goto(link)
     s.page.click('.card')
     s.release()
@@ -221,14 +233,14 @@ def pending_finish(browser, html):
     s.page.goto(site)
     expect(s.page.locator('#notice')).to_have_text('Offline')
     expect(s.page.locator('#list')).to_have_text('No courses yet. Make one in Fieldwork.')
-    s.page.evaluate("id=>sessionStorage.setItem('finish:/',JSON.stringify({id,elapsed:5000,night:true,when:Date.now()}))", 'nomme-v1')
+    s.page.evaluate("id=>sessionStorage.setItem('finish:/',JSON.stringify({id,elapsed:5000,night:true,when:Date.now()}))", forest)
     s.page.reload()
     expect(s.page.locator('#notice')).to_have_text('Offline')
     assert not s.named('save_time')
     s.fail.clear()
     s.page.reload()
     expect(s.page.locator('#hint')).to_have_text('Personal best · 0:05.000')
-    assert s.named('save_time') == [dict(course='nomme-v1', milliseconds=5000, nickname='Mari', night=True)]
+    assert s.named('save_time') == [dict(course=forest, milliseconds=5000, nickname='Mari', night=True)]
     assert s.page.evaluate("sessionStorage.getItem('finish:/')") is None
     s.close()
 

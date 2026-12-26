@@ -67,10 +67,10 @@ An account can publish 10 courses and 40 MB of encoded data in total. If
 `my_courses` is missing (`PGRST202`), the site hides **Unpublish** and
 **Change nickname**. Everything else keeps working, without account limits.
 
-The test course `nomme-v1` is hidden from the map browser. Open it with
-`?map=nomme-v1`. It is seeded in SQL. Its playable content is
-bundled with the site. Keep the ID consistent across the two. A materially
-different route should receive a new ID so the old board remains meaningful.
+The map browser lists only published courses and courses saved on the device.
+Databases created before 27 December 2026 also contain an unused `nomme-v1` row.
+A changed route should be published as a new course so the old board remains
+meaningful.
 Times are client-reported. Identity and database checks cannot prove a
 player completed a run legitimately.
 
