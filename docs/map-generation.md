@@ -35,6 +35,16 @@ and `zWorld = (1024 - y) * m / 1024`. Keep grid nodes distinct from cell
 centres. Survey packs hold centimetres. The world uses metres. Contours at
 2.5 m intervals and the 3D surface share the same elevation grid.
 
+## Small landforms
+
+[landforms.py](../tools/landforms.py) finds knolls, depressions, steep earth
+banks, gullies and walls in the 1 m ground model when `estonia.py prepare` runs.
+It smooths the ground, masks buildings, roads and rail, and prefers missing a
+doubtful feature over inventing one. The thresholds are named constants with
+reasons. They were tuned by eye on hillshades, not in the field. Dumped or
+quarried ground is the least certain. Check a sample outdoors before relying
+on them for a competition.
+
 ## Diagnosing flat terrain
 
 Check the source label and elevation range in Fieldwork before investigating

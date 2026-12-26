@@ -1,6 +1,6 @@
 import {canvas} from './canvas.mjs';
 import {suggestCourse,landGrid} from './world.mjs';
-import {contours} from './relief.mjs';
+import {contours,drawLandforms,drawEarthworks} from './relief.mjs';
 import {symbols} from './details.mjs';
 
 export const size=1024;
@@ -9,14 +9,14 @@ const codes=['#000000','#ff0000','#00ff00','#ffff00','#0000ff','#ff00ff','#00fff
 export function compose(area,layers){
   const map=canvas(size,size),mask=canvas(size,size);
   const c=map.getContext('2d'),m=mask.getContext('2d');
-  const scale=size/area.metres;
+  const scale=size/area.metres,s=area.metres>1000?.65:area.metres>500?.85:1;
   const collect=key=>layers.flatMap(l=>l[key]||[]);
   const buildings=collect('buildings'),trees=collect('trees'),rocks=collect('rocks');
   const fences=collect('fences'),landmarks=collect('landmarks');
   const elevation=layers.find(l=>l.elevation)?.elevation;
   const visibleTrees=trees.filter(t=>!t.mapOnly);
   const lines=collect('lines'),roads=lines.filter(l=>l.kind==='road');
-  const fixtures=collect('fixtures');
+  const fixtures=collect('fixtures'),landforms=collect('landforms');
   const paths=roads.map(l=>l.points);
   function paint(points,type,width=0,rings=[points]){
     for(const ctx of [c,m]){
@@ -36,7 +36,9 @@ export function compose(area,layers){
   c.fillStyle='#f0eee3';c.fillRect(0,0,size,size);
   m.fillStyle=codes[1];m.fillRect(0,0,size,size);
   for(const f of collect('areas').sort((a,b)=>a.type-b.type))paint(f.points,f.type,0,f.rings);
-  if(elevation)contours(c,elevation);
+  if(elevation)contours(c,elevation,landforms);
+  drawEarthworks(c,lines,s);
+  drawLandforms(c,landforms,rocks,elevation,s);
   for(const f of lines)if(f.kind==='water'&&f.deep)paint(f.points,4,f.width);
   // Capture deep water separately so small ditches only slow the runner down.
   const water=m.getImageData(0,0,size,size).data;
@@ -80,7 +82,7 @@ export function compose(area,layers){
       sources:layers.map(l=>l.source),credits:layers.map(l=>l.credit).join(' · '),centre:area,
       spawn:point(course[0]),controls:course.slice(1).map(point),features,
       fixtures:fixtures.map(p=>({...place(p),kind:p.kind})),
-      details:lines.filter(l=>l.kind!=='road').map(l=>({...l,points:l.points.map(place)})),
+      details:lines.filter(l=>l.kind!=='road'&&l.kind!=='gully').map(({type,...l})=>({...l,points:l.points.map(place)})),
       elevation,interval:elevation?2.5:undefined,
       trees:visibleTrees.map(p=>({...place(p),height:p.height,crown:p.crown,conifer:p.conifer,year:p.year})),
       buildings:buildings.map(f=>({height:f.height,points:f.points.map(place),faces:f.faces,kind:f.kind,roof:f.roof})),

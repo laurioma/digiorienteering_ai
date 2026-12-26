@@ -1,4 +1,4 @@
-// Contours for the paper map.
+// Contours and small landforms for the paper map.
 const brown='#ac643c';
 
 // Join marching-squares segments into lines. The grid is {cols, rows, values},
@@ -71,18 +71,36 @@ export function draw(c,points,closed=false){
   for(let i=1;i<points.length;i++)c.lineTo(points[i].x,points[i].y);
   if(closed)c.closePath();
 }
+// Call back at even distances with the position and the unit direction of travel.
+export function along(points,spacing,visit,start=spacing/2){
+  let left=start;
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],d=Math.hypot(b.x-a.x,b.y-a.y);
+    if(!d)continue;
+    const dx=(b.x-a.x)/d,dy=(b.y-a.y)/d;
+    for(;left<d;left+=spacing)visit(a.x+dx*left,a.y+dy*left,dx,dy);
+    left-=d;
+  }
+}
+
 // Trace 2.5 m contours on the same height field as the preview, lightly
-// generalised. Specks that rise or fall less than 25 cm are left out.
-export function contours(c,g){
+// generalised. Every fifth line is thicker. Loops already shown by a landform
+// symbol and specks that rise or fall less than 25 cm are left out.
+export function contours(c,g,landforms=[]){
+  const forms=landforms.map(f=>extent(f.points));
   const soft=smooth(g);
   const lines=toPaper(g,trace(soft,2.5)).filter(l=>{
     if(!l.closed)return true;
     const b=extent(l.points);
     if(Math.max(b.w,b.h)<5||Math.max(b.w,b.h)<60&&relief(l.points,b,soft,l.level)<.25)return false;
-    return true;
+    return !(Math.max(b.w,b.h)<16&&forms.some(f=>Math.abs(f.x+f.w/2-b.x-b.w/2)<8&&Math.abs(f.y+f.h/2-b.y-b.h/2)<8));
   });
   c.save();c.strokeStyle=brown;c.lineJoin='round';
-  c.lineWidth=1.07;c.beginPath();for(const l of lines)draw(c,l.points,l.closed);c.stroke();
+  for(const index of [false,true]){
+    c.lineWidth=index?1.6:1.05;c.beginPath();
+    for(const l of lines)if((Math.round(l.level/2.5)%5===0)===index)draw(c,l.points,l.closed);
+    c.stroke();
+  }
   c.restore();
 }
 function relief(ring,b,g,level){
@@ -93,4 +111,68 @@ function relief(ring,b,g,level){
     if(d>most&&contains(ring,i/k,1024-j/k))most=d;
   }
   return most;
+}
+// Knolls and depressions: point symbols when small, outlines when large.
+// Sizes are in sheet pixels, reduced slightly for wide areas.
+export function drawLandforms(c,landforms,rocks,elevation,s){
+  c.save();c.strokeStyle=c.fillStyle=brown;c.lineCap='round';
+  for(const f of landforms){
+    const b=extent(f.points),width=Math.min(b.w,b.h),knoll=f.kind==='knoll';
+    const x=b.x+b.w/2,y=b.y+b.h/2;
+    if(knoll&&rocks.some(p=>Math.hypot(p.x-x,p.y-y)<8*s))continue;
+    if(width<15*s){
+      const angle=longAxis(f.points);
+      c.save();c.translate(x,y);
+      if(knoll){
+        const long=Math.max(b.w,b.h)>1.8*width&&Math.max(b.w,b.h)>9*s;
+        c.rotate(angle);c.beginPath();c.ellipse(0,0,(long?4.6:2.7)*s,(long?2:2.7)*s,0,0,Math.PI*2);c.fill();
+      }else{c.lineWidth=1.5*s;c.beginPath();c.arc(0,-1.5*s,3.4*s,0,Math.PI);c.stroke()}
+      c.restore();continue;
+    }
+    if(knoll&&crossed(f,elevation))continue;
+    c.lineWidth=1;c.setLineDash([9,3]);c.beginPath();draw(c,f.points,true);c.stroke();c.setLineDash([]);
+    if(knoll)continue;
+    // Ticks point into the hollow whichever way the ring was digitised.
+    c.lineWidth=1.1;c.beginPath();
+    along(f.points,Math.max(12,Math.min(26,(b.w+b.h)/3)),(u,v,dx,dy)=>{
+      const side=contains(f.points,u-dy*2,v+dx*2)?1:-1;
+      c.moveTo(u,v);c.lineTo(u-dy*side*4*s,v+dx*side*4*s);
+    });
+    c.stroke();
+  }
+  c.restore();
+}
+function longAxis(points){
+  let x=0,y=0,xx=0,yy=0,xy=0;
+  for(const p of points){x+=p.x/points.length;y+=p.y/points.length}
+  for(const p of points){xx+=(p.x-x)**2;yy+=(p.y-y)**2;xy+=(p.x-x)*(p.y-y)}
+  return Math.atan2(2*xy,xx-yy)/2;
+}
+// A knoll that already has a contour of its own needs no extra outline.
+function crossed({points},g){
+  if(!g)return false;
+  const height=(x,y)=>g.values[Math.round((1024-y)/1024*(g.rows-1))*g.cols+Math.round(x/1024*(g.cols-1))];
+  let edge=-Infinity,top=-Infinity;
+  for(const p of points)edge=Math.max(edge,height(p.x,p.y));
+  const b=extent(points);
+  for(let y=b.y;y<=b.y+b.h;y+=2)for(let x=b.x;x<=b.x+b.w;x+=2)if(contains(points,x,y))top=Math.max(top,height(x,y));
+  return Math.floor(top/2.5)>Math.floor(edge/2.5);
+}
+// Steep banks and gullies in brown, below paths and buildings.
+export function drawEarthworks(c,lines,s){
+  c.save();c.strokeStyle=c.fillStyle=brown;c.lineCap='butt';c.lineJoin='round';
+  for(const {kind,points,height} of lines){
+    if(kind==='steep'){
+      // The downhill side is on the right when walking along the line.
+      c.lineWidth=(height>=3?1.8:1.3)*s;c.beginPath();draw(c,points);c.stroke();
+      c.lineWidth=1.1*s;c.beginPath();
+      along(points,6*s,(x,y,dx,dy)=>{c.moveTo(x,y);c.lineTo(x-dy*4*s,y+dx*4*s)});
+      c.stroke();
+    }else if(kind==='gully'){
+      const deep=height>=1.5;
+      c.lineWidth=(deep?2.2:1.7)*s;c.setLineDash(deep?[]:[2*s,2.6*s]);
+      c.beginPath();draw(c,points);c.stroke();c.setLineDash([]);
+    }
+  }
+  c.restore();
 }

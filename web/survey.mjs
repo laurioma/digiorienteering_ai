@@ -27,6 +27,7 @@ export function surveyLayer(area,data,osm){
     if(kind==='Üksik kivi'||kind==='Kivihunnik')rocks.push(mark);
     else if(['Torn','Korsten','Sidemast'].includes(kind))landmarks.push(mark);
   }
+  const {landforms,lines}=terrainDetail(data,{check,validPoint,paper});
   // Prefer one national footprint per matched building, retaining unmatched OSM features.
   function bounds({points}){
     let x=Infinity,y=Infinity,u=-Infinity,v=-Infinity;
@@ -65,5 +66,23 @@ export function surveyLayer(area,data,osm){
       if(cells.get(i+','+j)?.some(q=>near(p,q,Math.min(6,q.crown/2))))p.mapOnly=true;
   }
   return {source:'Geo3D · DTM · ETAK',credit:'Maa- ja Ruumiamet · Geo3D, DTM, ETAK',
-    elevation,trees,rocks,landmarks,fences,buildings};
+    elevation,trees,rocks,landmarks,fences,buildings,landforms,lines};
+}
+
+// Optional keys. Packs and sessions saved before they existed simply lack them.
+function terrainDetail(data,{check,validPoint,paper}){
+  const list=key=>{const v=data[key]??[];check(Array.isArray(v)&&v.every(Array.isArray));return v};
+  const validRing=r=>Array.isArray(r)&&r.length>=4&&r.every(validPoint);
+  const landforms=[];
+  for(const [kind,ring,size] of list('landforms')){
+    check(validRing(ring)&&size>0&&size<100);
+    if(kind==='knoll'||kind==='depression')landforms.push({kind,points:ring.map(paper),size});
+  }
+  const lines=[];
+  for(const [type,raw,value=null] of list('lines')){
+    check(Array.isArray(raw)&&raw.length>=2&&raw.every(validPoint)&&(value===null||value>=0&&value<1000));
+    const height=Math.min(40,Math.max(.3,value||1));
+    if(type==='steep'||type==='gully')lines.push({type,kind:type,height,points:raw.map(paper)});
+  }
+  return {landforms,lines};
 }

@@ -1,5 +1,6 @@
 import {gunzipSync,strFromU8} from 'fflate';
 import {projection} from './osm.mjs';
+import {clipLine,clipRing,ringArea} from './geometry.mjs';
 
 const centre={lat:59.39038,lon:24.67894,metres:2000};
 const grid=projection(centre);
@@ -50,7 +51,23 @@ export function cropSurvey(area,data){
     const ring=outline.map(point);
     if(overlaps(ring))buildings.push([id,kind,height,ring,faces.map(face=>face.map(r=>r.map(point)))]);
   }
-  return {area:[area.lat,area.lon,m],cm,buildings,trees:data.trees.map(point).filter(inside),
+  // Optional keys stay absent when the regional pack was made without them.
+  const extra={};
+  const cm2=v=>Math.round(v*100)/100,tidy=points=>points.map(p=>p.map(cm2));
+  if(data.landforms)extra.landforms=data.landforms.flatMap(([kind,ring,size])=>{
+    const local=tidy(ring.map(point)),part=tidy(clipRing(local,m));
+    return part.length&&ringArea(part)>=.5*ringArea(local)?[[kind,part,size]]:[];
+  });
+  if(data.lines)extra.lines=data.lines.flatMap(([kind,raw,value])=>{
+    const line=tidy(raw.map(point));
+    return overlaps(line)?clipLine(line,m).map(tidy).filter(p=>lineSpan(p)>.5).map(p=>[kind,p,value??null]):[];
+  });
+  return {...extra,area:[area.lat,area.lon,m],cm,buildings,trees:data.trees.map(point).filter(inside),
     marks:data.marks.map(([kind,h,p])=>[kind,h,point(p)]).filter(a=>inside(a[2])),
     fences:data.fences.map(([kind,line])=>[kind,line.map(point)]).filter(a=>overlaps(a[1]))};
+}
+function lineSpan(points){
+  let sum=0;
+  for(let i=1;i<points.length;i++)sum+=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);
+  return sum;
 }

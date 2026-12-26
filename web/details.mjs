@@ -2,7 +2,7 @@ export const surfaces={trail:0xa78054,gravel:0xbdb29d,paved:0x626568,steps:0x948
 export function symbols(c,lines,fixtures){
   c.save();
   for(const {points,kind,surface,bridge} of lines){
-    if(kind==='water')continue;
+    if(kind==='water'||kind==='steep'||kind==='gully')continue;
     c.strokeStyle=kind==='hedge'||kind==='tree_row'?'#34894a':'#262825';
     c.lineWidth=kind==='hedge'?5:1.6;
     c.setLineDash(kind==='tree_row'?[2,7]:kind==='cliff'?[5,2]:[]);

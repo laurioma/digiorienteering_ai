@@ -9,6 +9,13 @@ import zipfile
 BASE = Path(__file__).resolve().parents[1] / 'Builds'
 PORTAL = 'https://geoportaal.maaruum.ee/index.php?'
 WFS = 'https://gsavalik.envir.ee/geoserver/etak/wfs?'
+EDGES = [24.56,24.61,24.65,24.68,24.706]
+# Layers that explain or hide landforms. Busy ones are split so no request nears 5000 features.
+DETAIL = ['102_nolv_j','103_pinnavorm_j','202_seisuveekogu_a','203_vooluveekogu_a','203_vooluveekogu_j',
+          '301_muu_kolvik_ka','302_ou_a','304_lage_a','501_tee_a','502_roobastee_j']
+TILED = ['501_tee_j']
+DETAIL_FILES = [f'estonia/etak-{code}' for code in DETAIL]+[
+    f'estonia/etak-{code}-{i}' for code in TILED for i in range(len(EDGES)-1)]
 
 
 def fetch(url, name):
@@ -24,8 +31,9 @@ def fetch(url, name):
     if path.suffix == '.zip' and not zipfile.is_zipfile(temp):
         raise ValueError('Expected a ZIP archive for ' + name)
     if path.suffix == '.json':
-        features = json.loads(temp.read_bytes())['features']
-        if len(features) >= 5000:
+        data = json.loads(temp.read_bytes())
+        count = len(data['features'])
+        if count >= 5000 or data.get('numberMatched', count) != count:
             raise ValueError('WFS result may be truncated for ' + name)
     if path.suffix == '.tif':
         with temp.open('rb') as src:
@@ -63,8 +71,13 @@ if __name__ == '__main__':
         params=dict(lang_id=1,plugin_act='otsing',kaardiruut=sheet,andmetyyp='dem_1m_geotiff',
                     dl=1,f=f'{sheet}_dtm_1m.tif',page_id=614)
         fetch(PORTAL+urllib.parse.urlencode(params),name)
-    edges = [24.56,24.61,24.65,24.68,24.706]
-    for i,(a,b) in enumerate(zip(edges,edges[1:])):
+    tiles = list(enumerate(zip(EDGES,EDGES[1:])))
+    for i,(a,b) in tiles:
         layer(f'region401part{i}','401_hoone_ka',a,b)
     for code in ['101_kivi_p','405_piire_j','402_korgrajatis_p']:
         layer('region-'+code,code)
+    for code in DETAIL:
+        layer('estonia/etak-'+code,code)
+    for code in TILED:
+        for i,(a,b) in tiles:
+            layer(f'estonia/etak-{code}-{i}',code,a,b)

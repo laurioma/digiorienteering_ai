@@ -10,20 +10,65 @@ import zipfile
 
 import numpy as np
 from PIL import Image
-from pyproj import Transformer
-from shapely.geometry import LineString, box
+from shapely import STRtree, transform
+from shapely.geometry import LineString, Polygon, box
+from shapely.ops import unary_union
+
+from etak import TO_GPS, TO_GRID, built, features, parts, to_grid
+from landforms import along, detect
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'Builds'
 CACHE = BASE / 'fieldwork'
-TO_GRID = Transformer.from_crs(4326, 3301, always_xy=True)
-TO_GPS = Transformer.from_crs(3301, 4326, always_xy=True)
 FILES = ['region401part'+str(i)+'.json' for i in range(4)] + [
     'region-101_kivi_p.json', 'region-405_piire_j.json', 'region-402_korgrajatis_p.json']
+BOUNDS = 24.56, 59.366, 24.706, 59.400
+NEAR = 8               # m; a bank this close to a house, ditch or mapped slope belongs to it
+YARD = 12              # m; a knoll or hollow this close to a house is landscaping
+SLIVER = 2             # m2 or half as many metres; smaller clipped pieces are dropped
 
 
 def pack(obj):
     return json.dumps(obj, separators=(',', ':'), allow_nan=False).encode()
+
+
+def terrain():
+    """Heights of the study area with a margin, and the grid position of its north-west corner."""
+    sheets = [np.load(CACHE/f'dtm{i}.npy', mmap_mode='r') for i in range(2)]
+    corners = to_grid(box(*BOUNDS)).bounds
+    west,east = max(530000,int(corners[0])-60), min(540000,int(corners[2])+60)
+    north,south = min(6585000,int(corners[3])+60), max(6580000,int(corners[1])-60)
+    rows = slice(6585000-north, 6585000-south)
+    return np.hstack([sheets[0][rows,west-530000:], sheets[1][rows,:east-535000]]), west, north
+
+
+def survey(db):
+    """Store the landforms found in the height model, in GPS degrees."""
+    db.executescript('''CREATE TABLE shapes(id INTEGER PRIMARY KEY, west REAL, south REAL, east REAL,
+        north REAL, part TEXT, kind TEXT, value REAL, rings TEXT);''')
+    def add(part, kind, geometry, value=None):
+        for item in parts(geometry, 'LineString' if part=='lines' else 'Polygon'):
+            curves = [item] if part=='lines' else [item.exterior, *item.interiors]
+            rings = [np.column_stack(TO_GPS.transform(*np.array(c.coords)[:,:2].T)).round(8).tolist() for c in curves]
+            xs,ys = zip(*rings[0])
+            db.execute('INSERT INTO shapes VALUES(null,?,?,?,?,?,?,?,?)',
+                       (min(xs),min(ys),max(xs),max(ys),part,kind,value,pack(rings)))
+    z,west,north = terrain()
+    houses = [to_grid(Polygon(json.loads(row[0]))) for row in db.execute('SELECT points FROM objects WHERE code=401')]
+    blocked,tracks = built(z.shape,west,north,houses)
+    ditches = [g for p,g in features('203_vooluveekogu_j') if p['tyyp_tekst']=='Kraav']
+    walls = [transform(g, lambda p: p-[west,north]) for _,g in features('103_pinnavorm_j')]
+    slopes = [g for _,g in features('102_nolv_j')]
+    slopes,ditches,homes = unary_union(slopes+ditches),unary_union(ditches),STRtree(houses)
+    for kind,geometry,value in detect(z,blocked,tracks,walls):
+        g = transform(geometry, lambda p: p+[west,north])
+        close = [houses[i] for i in homes.query(g,'dwithin',YARD)]
+        if (kind in ('knoll','depression') and close
+                or kind=='steep' and along(g,unary_union([slopes,*close]),NEAR)>.4
+                or kind=='bank' and along(g,ditches,NEAR)>.4):
+            continue
+        add('lines' if g.geom_type=='LineString' else 'landforms',kind,g,round(value,1))
+    print('Shapes:', db.execute('SELECT part,kind,count(*) FROM shapes GROUP BY 1,2').fetchall())
 
 
 def prepare():
@@ -35,7 +80,7 @@ def prepare():
                 raise ValueError('Unexpected DTM grid')
             np.save(CACHE / f'dtm{i}', np.asarray(im))
     db = sqlite3.connect(CACHE / 'prepare.db')
-    db.executescript('''DROP TABLE IF EXISTS objects;
+    db.executescript('''DROP TABLE IF EXISTS objects; DROP TABLE IF EXISTS shapes;
         CREATE TABLE objects(id INTEGER PRIMARY KEY, west REAL, south REAL, east REAL, north REAL,
         code INTEGER, kind TEXT, height REAL, points TEXT, surfaces TEXT);''')
     for name in FILES:
@@ -77,9 +122,22 @@ def prepare():
                             db.execute('UPDATE objects SET surfaces=? WHERE id=?',(pack(faces),int(key)))
                     obj.clear()
     print('Buildings, detailed models:', db.execute('SELECT count(*),count(surfaces) FROM objects WHERE code=401').fetchone())
+    survey(db)
     db.commit()
     db.close()
     (CACHE/'prepare.db').replace(CACHE/'region.db')
+
+
+def clip(closed, rings, metres):
+    """Parts of a polygon or line inside the square, as lists of rings."""
+    item = Polygon(rings[0],rings[1:]) if closed else LineString(rings[0])
+    if not item.is_valid and closed:
+        item = item.buffer(0)
+    for piece in parts(item.intersection(box(0,0,metres,metres)),'Polygon' if closed else 'LineString'):
+        if (piece.area if closed else 2*piece.length)<SLIVER:
+            continue
+        curves = [piece.exterior,*(h for h in piece.interiors if Polygon(h).area>=SLIVER)] if closed else [piece]
+        yield [np.round(c.coords,2).tolist() for c in curves]
 
 
 def readonly(path):
@@ -92,7 +150,7 @@ def extract(lat, lon, metres, *, regional=False):
     dx,dy=111320*np.cos(np.deg2rad(lat)),111320
     r=metres/2
     west,south,east,north=lon-r/dx,lat-r/dy,lon+r/dx,lat+r/dy
-    if not (24.56<=west<east<=24.706 and 59.366<=south<north<=59.400):
+    if not (BOUNDS[0]<=west<east<=BOUNDS[2] and BOUNDS[1]<=south<north<=BOUNDS[3]):
         return None
     # Match the studio's north-up projection exactly, including grid convergence.
     n=1051 if regional else 1001 if metres==2000 else 501
@@ -146,6 +204,14 @@ def extract(lat, lon, metres, *, regional=False):
                     result['fences'].append([kind,list(part.coords)])
         else:
             result['marks'].append([kind,height,points[0]])
+    result.update(landforms=[],lines=[],areas=[])
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='shapes'").fetchone():
+        rows=db.execute('''SELECT part,kind,value,rings FROM shapes
+           WHERE east>=? AND west<=? AND north>=? AND south<=? ORDER BY id''',(west,east,south,north))
+        for part,kind,value,rings in rows:
+            rings=[((np.array(r)-[west,south])*[dx,dy]) for r in json.loads(rings)]
+            for piece in clip(part!='lines',rings,metres):
+                result[part].append([kind,piece] if part=='areas' else [kind,piece[0],value])
     db.close()
     return result
 
