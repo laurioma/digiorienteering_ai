@@ -11,6 +11,7 @@ import {groundMaterials,fromLand,grain} from './textures.mjs';
 import {plants,groundCover} from './foliage.mjs';
 import {outdoors} from './sky.mjs';
 import {sunShadows} from './shadows.mjs';
+import {nightRun,reflective,readNight,saveNight} from './night.mjs';
 import * as T from 'three';
 const el=id=>document.getElementById(id);
 const world=JSON.parse(el('data').textContent),{width:W,height:H,controls,features,spawn,elevation:g,land}=world;
@@ -308,6 +309,8 @@ function flagSite(p,start=false){
  return p;
 }
 const sky=outdoors(scene,camera),shadows=sunShadows({sun:sky.sun,renderer,at,level});
+const night=nightRun({scene,camera,renderer,world,at,level,sky,shadows,on:readNight(()=>localStorage)});
+const cloth=reflective(new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),night.mood);
 const flags=[flagSite(spawn,true),...controls.map(p=>flagSite(p))];
 for(const [number,{x,z}] of flags.entries()){
  const y=at(x,z);
@@ -319,13 +322,13 @@ for(const [number,{x,z}] of flags.entries()){
  ink.fillStyle='#fff';ink.fillRect(6,6,244,100);
  ink.fillStyle='#192e29';ink.font='bold 80px sans-serif';ink.textAlign='center';ink.textBaseline='middle';
  ink.fillText(number===0?'START':number===flags.length-1?'FIN':String(number),128,60,225);
- const label=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(plaque)}));
+ const label=new T.Sprite(reflective(new T.SpriteMaterial({map:new T.CanvasTexture(plaque)}),night.mood));
  label.scale.set(.62,.27,1);label.position.set(x,y+2.31,-z);scene.add(label);
  for(let i=0;i<4;i++){
   const flag=new T.BufferGeometry();
   flag.setAttribute('position',new T.Float32BufferAttribute([-.33,0,.33,.33,.65,.33,-.33,.65,.33,-.33,0,.33,.33,0,.33,.33,.65,.33],3));
   flag.setAttribute('color',new T.Float32BufferAttribute([1,1,1,1,1,1,1,1,1,1,.095,.005,1,.095,.005,1,.095,.005],3));
-  const mesh=new T.Mesh(flag,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}));
+  const mesh=new T.Mesh(flag,cloth);
   mesh.position.set(x,y+1.43,-z);mesh.rotation.y=i*Math.PI/2;scene.add(mesh);
  }
 }
@@ -349,7 +352,7 @@ for(const [key,{geo,items}] of batches){
 }
 batches.clear();
 flora.finish();
-// Everything except the camera and the sun stays where it is.
+// Everything except the camera, its lamp and the sun stays where it is.
 scene.updateMatrixWorld();scene.matrixWorldAutoUpdate=false;
 const keys=new Set(),panel=el('panel'),map=el('map'),msg=el('msg'),foot=document.querySelector('footer');
 let x,z,yaw,pitch,index,start,last,active=false,until=0;
@@ -534,6 +537,13 @@ function setLevel(name){
  if(name===level.name)return;
  level=levels[name];uniforms.detail.value=level.detail;resize();
 }
+function setNight(on){
+ night.set(on);saveNight(()=>localStorage,on);frame.compiled=false;stale=true;
+}
+for(const input of document.querySelectorAll('[name=daylight]')){
+ input.checked=(input.value==='night')===night.on;
+ input.onchange=()=>setNight(input.value==='night');
+}
 function frame(t){
  requestAnimationFrame(frame);
  const elapsed=t-last,steps=frameSteps(elapsed/1000),followed=frame.drawn;last=t;frame.drawn=false;
@@ -559,7 +569,8 @@ function frame(t){
   for(const {mesh,x:u,z:v,radius} of cells)mesh.visible=Math.hypot(u-x,v-z)<level.reach+radius;
   const building=terrainNear(x,z);
   flora.update(x,z,level);cover.update(x,z,level);
-  sky.update();stale=shadows.update(x,z,level,Math.min(.1,elapsed/1000))||building;
+  sky.update();night.update(x,z,level);
+  stale=shadows.update(x,z,level,Math.min(.1,elapsed/1000))||building;
   // Start every shader at once, so the driver can build them side by side.
   if(!frame.compiled){frame.compiled=true;renderer.compile(scene,camera)}
   renderer.render(scene,camera);

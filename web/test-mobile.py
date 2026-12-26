@@ -1,4 +1,5 @@
 """Touch runner checks with Chromium mobile emulation and an isolated profile."""
+import base64
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,26 @@ def point(box, dx=0, dy=0, identity=1):
                 y=box["y"] + box["height"] / 2 + dy, id=identity)
 
 
+def brightness(page):
+    """Mean brightness of the scenery, read back from a screenshot."""
+    size = page.viewport_size
+    clip = dict(x=size["width"] * .35, y=size["height"] * .1,
+                width=size["width"] * .3, height=size["height"] * .2)
+    shot = base64.b64encode(page.screenshot(clip=clip)).decode()
+    return page.evaluate("""async data => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + data;
+        await image.decode();
+        const c = document.createElement('canvas');
+        c.width = image.width; c.height = image.height;
+        const x = c.getContext('2d'); x.drawImage(image, 0, 0);
+        const d = x.getImageData(0, 0, c.width, c.height).data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+        return sum / d.length * 4 / 3;
+    }""", shot)
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"),
                                 args=["--enable-unsafe-swiftshader"])
@@ -32,6 +53,8 @@ with sync_playwright() as pw:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.set_content(html)
         expect(page.locator(".touch-help")).to_be_visible()
+        box = page.locator("#start").bounding_box()
+        assert box["y"] + box["height"] <= page.locator("#panel").bounding_box()["y"] + page.locator("#panel").bounding_box()["height"]
         page.locator("#start").tap()
         expect(page.locator("#touch-controls")).to_be_visible()
         expect(page.locator("#track")).to_be_hidden()
@@ -89,10 +112,32 @@ with sync_playwright() as pw:
         page.locator("#plus").tap()
         expect(page.locator("#sheet")).to_have_attribute(
             "style", "transform: translate(0px, 0px) scale(1.5);")
+        # Night is chosen on the same panel. Blocked storage must not matter.
+        expect(page.locator("[name=daylight][value=day]")).to_be_checked()
+        night = page.locator("#daylight label", has_text="Night")
+        night.scroll_into_view_if_needed()
+        assert night.bounding_box()["height"] >= 44
+        night.tap()
+        expect(page.locator("[name=daylight][value=night]")).to_be_checked()
         page.locator("#start").tap()
         expect(page.locator("#track")).to_be_hidden()
+        expect(page.locator("#touch-controls")).to_be_visible()
+        dark = brightness(page)
+        assert dark < 60, dark
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchStart", touchPoints=[stick]))
+        look = dict(x=width * .7, y=height * .4, id=2)
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchStart", touchPoints=[stick, look]))
+        look["x"] += 3
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchMove", touchPoints=[stick, look]))
+        page.locator('#tag:has-text("COURSE COMPLETE")').wait_for()
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchEnd", touchPoints=[]))
+        page.locator("#daylight label", has_text="Day").tap()
+        page.locator("#start").tap()
+        expect(page.locator("#touch-controls")).to_be_visible()
+        light = brightness(page)
+        assert light > 120, light
         assert not errors, errors
-        print(f"{width}x{height}: touch look, map, zoom, bearing, walk, restart and movement-to-finish passed")
+        print(f"{width}x{height}: touch look, map, zoom, bearing, walk, restart, movement-to-finish and night start passed")
         context.close()
 
     context = browser.new_context(viewport=dict(width=1280, height=800))
@@ -111,6 +156,12 @@ with sync_playwright() as pw:
     page.keyboard.up("w")
     expect(page.locator("#track")).to_be_visible()
     assert page.locator("#track path").first.get_attribute("d").startswith("M50 50 L")
-    print("Desktop map, bearing and keyboard movement-to-finish passed")
+    page.locator("[name=daylight][value=day]").focus()
+    page.keyboard.press("ArrowRight")
+    expect(page.locator("[name=daylight][value=night]")).to_be_checked()
+    page.locator("#start").click()
+    expect(page.locator("#panel")).to_be_hidden()
+    assert brightness(page) < 60
+    print("Desktop map, bearing, keyboard movement-to-finish and night start passed")
     context.close()
     browser.close()
