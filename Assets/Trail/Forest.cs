@@ -165,9 +165,13 @@ namespace Trail
                 Frustum(random.Next(2) == 1 ? "477A4E" : "53885A", p+Vector3.up*4.9f*s, 1.5f*s, 0, 4.5f*s, 7);
             }
 
-            foreach (var control in world.controls)
+            // Display the start beside the runner without adding a punch.
+            var start = world.spawn.Position;
+            start.x += start.x + 1.15f <= world.width ? 1.15f : -1.15f;
+            start.z += start.z + 2.77f <= world.height ? 2.77f : -2.77f;
+            for (int index = -1; index < world.controls.Length; index++)
             {
-                var p = world.Surface(control.Position);
+                var p = world.Surface(index < 0 ? start : world.controls[index].Position);
                 Frustum("373F44", p, .04f, .04f, 1.6f, 5);
                 // Square flag with a diagonal orange/white split on each side.
                 for (int i = 0; i < 4; i++)

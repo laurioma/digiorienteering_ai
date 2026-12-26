@@ -235,12 +235,21 @@ trail.computeVertexNormals();
 scene.add(new T.Mesh(trail,new T.MeshLambertMaterial({color:0xb3996d,side:T.DoubleSide})));
 // A surveyed trunk or boulder can occupy the precise control coordinate.
 // Keep the navigation and punch coordinates intact and mount the flag beside it.
-function flagSite(p){
+function flagSite(p,start=false){
  const nearby=[];
  for(let i=Math.floor(p.x/12)-1;i<=Math.floor(p.x/12)+1;i++)
   for(let j=Math.floor(p.z/12)-1;j<=Math.floor(p.z/12)+1;j++)
    for(const q of obstacles.get(i+','+j)||[])if(Math.hypot(p.x-q.x,p.z-q.z)<q.r+4)nearby.push(q);
- for(const r of [0,1,1.8,2.6,3.2]){
+ // The camera starts facing north at spawn. Keep the start post outside the camera.
+ if(start){
+  for(const angle of [1,-1,0,2,-2,3,-3,4,-4,5,-5,6,-6,7,-7,8]){
+   const x=p.x+3*Math.sin(angle*Math.PI/8),z=p.z+3*Math.cos(angle*Math.PI/8);
+   if(x<0||x>W||z<0||z>H)continue;
+   if(nearby.every(q=>Math.hypot(q.x-x,q.z-z)>q.r+.65)&&
+      controls.every(q=>Math.hypot(q.x-x,q.z-z)>1))return {x,z};
+  }
+ }
+ for(const r of start?[2.6,1.8,1]:[0,1,1.8,2.6,3.2]){
   for(let i=0;i<(r?16:1);i++){
    const x=p.x+r*Math.sin(i*Math.PI/8),z=p.z-r*Math.cos(i*Math.PI/8);
    if(x<0||x>W||z<0||z>H)continue;
@@ -249,7 +258,7 @@ function flagSite(p){
  }
  return p;
 }
-const flags=controls.map(flagSite);
+const flags=[flagSite(spawn,true),...controls.map(p=>flagSite(p))];
 for(const [number,{x,z}] of flags.entries()){
  const y=at(x,z);
  add('posts',log,x,y+1.04,z,.047,2.08,.047,0x302728);
@@ -259,7 +268,7 @@ for(const [number,{x,z}] of flags.entries()){
  ink.fillStyle='#192e29';ink.fillRect(0,0,256,112);
  ink.fillStyle='#fff';ink.fillRect(6,6,244,100);
  ink.fillStyle='#192e29';ink.font='bold 80px sans-serif';ink.textAlign='center';ink.textBaseline='middle';
- ink.fillText(number===flags.length-1?'FIN':String(number+1),128,60,225);
+ ink.fillText(number===0?'START':number===flags.length-1?'FIN':String(number),128,60,225);
  const label=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(plaque)}));
  label.scale.set(.62,.27,1);label.position.set(x,y+2.31,-z);scene.add(label);
  for(let i=0;i<4;i++){

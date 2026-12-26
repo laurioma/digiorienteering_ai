@@ -29,6 +29,7 @@ API. Standalone pages try Overpass directly, subject to browser and service rest
 3. Choose **New course**, click the start, controls and finish, then choose **Pan**
    to move markers. Review suggested controls for access and reachability.
 4. **Run 3D** opens the browser preview. Press M for the navigation map.
+   The START flag marks the departure area and requires no punch.
    Flags can stand up to 3.2 m beside an obstacle. The 5 m punch radius
    remains centred on the mapped point.
 5. Export a standalone game, a Unity ZIP (Map.png and World.json) or an editable
