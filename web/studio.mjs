@@ -234,6 +234,7 @@ if(location.protocol.startsWith('http')){
 $('play').onclick=()=>frame.hidden?generate('play'):hideGame();
 $('export').onclick=()=>$('exportMenu').hidden=!$('exportMenu').hidden;
 for(const id of ['browser','unity','session'])$(id).onclick=()=>generate(id);
+addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.data?.type==='course-exit')hideGame()});
 document.addEventListener('click',e=>{if(!e.target.closest('#export,#exportMenu'))$('exportMenu').hidden=true});
 
 new ResizeObserver(fit).observe($('board'));

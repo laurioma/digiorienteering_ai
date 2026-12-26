@@ -45,7 +45,9 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .running #compass{top:auto;bottom:15vh}
 .setting #compass{bottom:auto;top:15vh}
 @media(max-width:720px){.running #compass{width:98px}}
-#touch-controls,.touch-help{display:none}
+#touch-controls,.touch-help,#exit{display:none}
+.touch.embedded #exit{display:block;position:fixed;z-index:5;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));width:auto;min-height:40px;margin:0;padding:8px 14px;font-size:14px}
+.touch.embedded header{display:none}
 .touch .desktop-help,.touch.running footer{display:none}
 .touch .touch-help{display:block}
 .touch.running #touch-controls{display:block}
@@ -66,7 +68,7 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .touch aside{top:60px;bottom:auto;max-width:min(410px,92vw);max-height:calc(100dvh - 76px);overflow:auto}
 .touch #msg{bottom:152px;max-width:94vw;white-space:normal}
 @media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;width:min(65vw,110vh);max-height:calc(100dvh - 20px)}.touch.running #map img{max-height:calc(100dvh - 156px)}}
-@media(max-height:500px){.touch:not(.finished) aside{padding:12px 18px}.touch:not(.finished) h1{font-size:26px;margin:2px 0 4px}.touch:not(.finished) aside p{font-size:12.5px;line-height:1.35;margin:6px 0}.touch:not(.finished) #daylight legend{display:none}.touch:not(.finished) #start{padding:12px;margin-top:4px}}
+@media(max-height:500px){.touch.embedded:not(.finished) aside{left:calc(84px + env(safe-area-inset-left))}.touch:not(.finished) aside{padding:12px 18px}.touch:not(.finished) h1{font-size:26px;margin:2px 0 4px}.touch:not(.finished) aside p{font-size:12.5px;line-height:1.35;margin:6px 0}.touch:not(.finished) #daylight legend{display:none}.touch:not(.finished) #start{padding:12px;margin-top:4px}}
 #track{position:absolute;pointer-events:none}
 .track-outline{fill:none;stroke:white;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
 .track-line{fill:none;stroke:#e4002b;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
@@ -103,6 +105,7 @@ body.finished{overflow:auto}
 <button id="start">Start course &nbsp; →</button></aside>
 <footer hidden>WASD / ↑↓ move · Left / M map · Double-click / B bearing · R restart</footer>
 <div id="msg" hidden></div>
+<button id="exit">Exit</button>
 <div id="touch-controls"><div id="move" role="group" aria-label="Movement thumb pad"><div id="knob"></div></div>
 <div id="touch-actions"><button id="touch-map">Map</button><button id="touch-bearing">Bearing</button></div></div>
 <script id="data" type="application/json">__WORLD__</script>

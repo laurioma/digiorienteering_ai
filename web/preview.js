@@ -575,3 +575,8 @@ function frame(t){
  }
 }
 requestAnimationFrame(frame);
+if(parent!==window){
+ document.body.classList.add('embedded');
+ el('exit').onclick=()=>parent.postMessage({type:'course-exit'},'*');
+ parent.postMessage({type:'course-ready'},'*');
+}

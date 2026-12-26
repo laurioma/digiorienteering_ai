@@ -129,7 +129,8 @@ On a phone or tablet, use the left thumb pad to move and drag the scenery
 with the right thumb to look. Map toggles the navigation sheet; drag it to
 pan and use +, - or Fit to zoom. Bearing opens the north-up map: tap your
 estimated position, then your destination, and tap Bearing again to resume.
-Movement stops when opening the map; the timer continues. Landscape provides more room. Touch
+Movement stops when opening the map; the timer continues. Exit returns to the
+maps without saving the run. Landscape provides more room. Touch
 controls do not require mouse capture. The editor remains desktop-first;
 real-device performance and offline installation are not yet verified.
 

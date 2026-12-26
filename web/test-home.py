@@ -89,11 +89,16 @@ with sync_playwright() as pw:
             phone.evaluate('document.exitFullscreen()')
             phone.locator('#full').tap()
             phone.wait_for_function('!!document.fullscreenElement')
-        phone.locator('#back').tap()
+        phone.wait_for_selector('#bar', state='hidden')
+        phone.frame_locator('iframe').locator('#exit').tap()
+        phone.wait_for_selector('iframe', state='detached')
         phone.wait_for_function('!document.fullscreenElement')
+        assert phone.is_visible('#run') and phone.is_visible('#back') == False
     page.fill('#search','')
     page.click('#run')
     page.wait_for_selector('iframe')
+    page.wait_for_timeout(500)
+    assert page.is_visible('#back') and page.frame_locator('iframe').locator('#exit').is_hidden()
     assert page.evaluate('!document.fullscreenElement') and page.is_hidden('#full') and page.is_hidden('#homescreen')
     assert not errors, errors
     print('Save, reload, guest finish, map search and phone full screen passed.')

@@ -203,13 +203,18 @@ function enterFull(){
 function leaveFull(){
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
 }
-document.onfullscreenchange=()=>{$('full').hidden=!phone||!document.fullscreenEnabled||!!document.fullscreenElement};
-document.onfullscreenchange();
+// Phones have an Exit button inside the game, so the bar only appears when it is needed.
+function updateBar(){
+  $('full').hidden=!phone||!document.fullscreenEnabled||!!document.fullscreenElement;
+  $('bar').hidden=$('back').hidden&&$('full').hidden;
+}
+document.onfullscreenchange=updateBar;
+updateBar();
 $('full').onclick=enterFull;
 // iPhones have no full screen for web pages, only for sites on the home screen.
 $('homescreen').hidden=!phone||document.fullscreenEnabled||matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
 function closeGame(){
-  frame?.remove();frame=null;$('game').hidden=true;leaveFull();
+  frame?.remove();frame=null;$('game').hidden=true;$('back').hidden=false;updateBar();leaveFull();
 }
 $('back').onclick=closeGame;
 $('run').onclick=async()=>{
@@ -247,7 +252,10 @@ $('run').onclick=async()=>{
   }
 };
 window.addEventListener('message',e=>{
-  if(!frame||e.source!==frame.contentWindow||e.data?.type!=='course-finished')return;
+  if(!frame||e.source!==frame.contentWindow)return;
+  if(e.data?.type==='course-exit')return closeGame();
+  if(e.data?.type==='course-ready'){$('back').hidden=phone;return updateBar()}
+  if(e.data?.type!=='course-finished')return;
   const {elapsed,night}=e.data;
   if(!Number.isSafeInteger(elapsed)||elapsed<1)return;
   const track=e.data.track;
