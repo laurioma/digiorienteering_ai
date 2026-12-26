@@ -161,7 +161,7 @@ namespace Trail
             position.x = Mathf.Clamp(position.x, 0, world.width);
             position.z = Mathf.Clamp(position.z, 0, world.height);
             Pose();
-            if (key.fKey.wasPressedThisFrame && CanPunch) next++;
+            if (CanPunch) next++;
         }
 
         void OnGUI()
@@ -177,7 +177,7 @@ namespace Trail
             GUI.Box(new Rect(w/2-145,12,290,32),
                 $"{compass}   {heading:000}°       {target}       {(int)seconds/60:00}:{(int)seconds%60:00}");
             string hint = Cursor.lockState != CursorLockMode.Locked ? "Click to explore" :
-                showMap ? "Wheel / +/-   Zoom     WASD / drag   Pan     0   Fit     M   Close" : CanPunch ? "F   Punch control" :
+                showMap ? "Wheel / +/-   Zoom     WASD / drag   Pan     0   Fit     M   Close" :
                 "WASD / ↑↓   Move     Shift   Run     M   Map     R   Restart     Esc   Release";
             GUI.Box(new Rect(w/2-215,h-46,430,33), hint);
         }

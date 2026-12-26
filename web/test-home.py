@@ -30,7 +30,6 @@ with sync_playwright() as pw:
     assert page.inner_text('#name') == 'Short sprint'
     page.click('#run')
     page.frame_locator('iframe').locator('#start').click()
-    page.keyboard.press('f')
     page.wait_for_selector('#result')
     assert page.is_hidden('#submit')
     page.fill('#search','Nõmme')

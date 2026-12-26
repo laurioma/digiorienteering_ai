@@ -376,7 +376,6 @@ function clock(ms){
  const s=Math.floor(ms/1000);return [Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
 function punch(){
- if(!inRange()){until=performance.now()+1400;msg.textContent='Move within 5 m of the next flag';return}
  if(++index===controls.length){
   active=false;panel.hidden=false;foot.hidden=true;map.hidden=false;msg.hidden=true;fitMap();
   document.body.classList.remove('running');el('tag').textContent='COURSE COMPLETE';
@@ -391,7 +390,6 @@ window.onkeydown=e=>{
  if(!active)return;
  if(e.code.startsWith('Arrow'))e.preventDefault();
  keys.add(e.code); if(e.repeat)return;
- if(e.code==='KeyF')punch();
  if(e.code==='KeyM')toggleMap();
  if(e.code==='KeyR')reset();
 };
@@ -424,10 +422,8 @@ function frame(t){
   }
   el('time').textContent=clock(Math.max(0,t-start));
   el('next').textContent=index===controls.length-1?'Finish':'Control '+(index+1);
-  if(t>until){
-   msg.hidden=!inRange();
-   msg.textContent='F · Punch '+el('next').textContent.toLowerCase();
-  }else msg.hidden=false;
+  if(inRange())punch();
+  msg.hidden=!active||t>until;
  }
  const heading=((Math.round(yaw*180/Math.PI)%360)+360)%360;
  navigation.update(heading);
