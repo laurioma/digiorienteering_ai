@@ -42,8 +42,8 @@ for the release checklist.
 
 ## Phase 3 · Investigate higher-detail data
 
-- [ ] Compare LiDAR-derived depressions, knolls, banks, gullies and ditches
-  against known features in Nõmme. Record false positives before wider rollout.
+- [ ] Check the detected depressions, knolls, banks and gullies on foot in Nõmme.
+  Record false and missed features before wider rollout.
 - [ ] Estimate forest density, visibility and runnability from vegetation returns.
   Validate separately from decorative bushes and tree crowns.
 - [ ] Explore small trails and marshes using terrain, aerial imagery and
@@ -55,12 +55,16 @@ for the release checklist.
   500 m, 1 km and 2 km. Include dense urban buildings and surveyed forests.
 - [ ] Profile terrain tiles, foliage, windows and water geometry before
   tuning distance culling, instancing or level of detail.
-- [ ] Improve ground textures and vegetation variation without introducing
-  false navigation landmarks. Check legibility of flags, compass and map.
+- [ ] Test speed, heat, starting quality level and night brightness on real phones.
+- [ ] Decide whether night runs need their own leaderboard.
+- [ ] Make the purple course easier to see over housing on 2 km maps.
 - [ ] Rebuild and test the Unity 6 client separately. Document remaining
   differences in rendering, collision handling and navigation controls.
 
 ## Delivered in the browser
+
+- [x] Small landforms, ETAK layers and canopy heights around Nõmme, IOF map
+  symbols, ground textures, varied trees, shadows, quality levels and night runs.
 
 - [x] Map browser homepage, Fieldwork under `/studio/`, local snapshots,
   editable sessions, standalone HTML and Unity exports. Navigation image import was
