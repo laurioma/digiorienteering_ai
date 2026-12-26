@@ -46,13 +46,15 @@ with sync_playwright() as pw:
                                 args=["--enable-unsafe-swiftshader"])
     for width, height in [(844, 390), (390, 844)]:
         context = browser.new_context(viewport=dict(width=width, height=height),
-                                      is_mobile=True, has_touch=True)
+                                      device_scale_factor=2, is_mobile=True, has_touch=True)
         page = context.new_page()
         page.set_default_timeout(10000)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.set_content(html)
         expect(page.locator(".touch-help")).to_be_visible()
+        # The canvas once kept the page wider than a portrait phone.
+        assert page.evaluate("innerWidth") == width
         box = page.locator("#start").bounding_box()
         assert box["y"] + box["height"] <= page.locator("#panel").bounding_box()["y"] + page.locator("#panel").bounding_box()["height"]
         page.locator("#start").tap()
