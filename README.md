@@ -127,8 +127,8 @@ On a phone or tablet, use the left thumb pad to move and drag the scenery
 with the right thumb to look. Map toggles the navigation sheet; drag it to
 pan and use +, - or Fit to zoom. Bearing opens the north-up map: tap your
 estimated position, then your destination, and tap Bearing again to resume.
-Movement stops when opening the map; the timer continues. Walk toggles walking
-speed and Restart resets the course. Landscape provides more room. Touch
+Movement stops when opening the map; the timer continues. Restart resets
+the course. Landscape provides more room. Touch
 controls do not require mouse capture. The editor remains desktop-first;
 real-device performance and offline installation are not yet verified.
 
@@ -138,7 +138,7 @@ Click your estimated position on the north-up map to pin its centre. Aim at
 the destination and click again to set the bearing. Press B to resume.
 Drag the map to pan or scroll to zoom. Esc releases the mouse.
 
-Use WASD or ↑/↓ to run at 35 km/h in forest, 40.25 km/h on open ground and 52.5 km/h on roads and paths. Hold Shift to walk at 15 km/h before terrain penalties. Turn with ←/→ or the mouse. Press M
+Use WASD or ↑/↓ to run at 35 km/h in forest, 40.25 km/h on open ground and 52.5 km/h on roads and paths. Vegetation and water slow you down. Turn with ←/→ or the mouse. Press M
 to read the map and R to restart. Controls and finish register automatically within 5 metres. The timer
 includes map reading. The north-up map hides your location.
 

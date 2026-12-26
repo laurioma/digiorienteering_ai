@@ -2,13 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {speedKmh,frameSteps} from './movement.mjs';
 
-test('only running gets the road and open ground bonuses',()=>{
-  assert.equal(speedKmh(5,false),52.5);
-  assert.equal(speedKmh(1,false),40.25);
-  for(const [surface,factor] of [1,1,.78,.48,.35,1].entries()){
-    assert.equal(speedKmh(surface,true),15*factor);
-    if(surface!==1&&surface!==5)assert.equal(speedKmh(surface,false),35*factor);
-  }
+test('roads and open ground are faster than forest, vegetation and water slower',()=>{
+  assert.deepEqual([0,1,2,3,4,5].map(speedKmh),[1,1.15,.78,.48,.35,1.5].map(factor=>35*factor));
 });
 
 test('slow frames cover the full elapsed time in short steps',()=>{

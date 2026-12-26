@@ -12,7 +12,7 @@ The first numbered flag is the first target.
 | State | Action | Result |
 |---|---|---|
 | Running | Move mouse or use left/right arrows | Turn. Esc releases pointer lock. |
-| Running | WASD or up/down arrows, hold either Shift to walk | Move relative to heading |
+| Running | WASD or up/down arrows | Move relative to heading |
 | Running or map open | Left-click or M | Toggle map. Drag pans and wheel zooms. |
 | Running or map open | Double-click or B | Enter bearing mode with the north-up map visible |
 | Choosing origin | Move mouse, then click | Compass follows the pointer, then pins to the estimated position |
@@ -36,17 +36,16 @@ Slow frames are split into steps of at most 50 ms, up to half a second per
 frame, so a low frame rate does not shorten the distance run. Each movement
 cell covers 2 × 2 map pixels. A path touching any of them sets the cell.
 
-[movement.mjs](../web/movement.mjs) uses a base run of 35 km/h and a base
-walk of 15 km/h. Direction is normalized so diagonal movement is no faster.
+[movement.mjs](../web/movement.mjs) uses a base speed of 35 km/h. Direction is normalized so diagonal movement is no faster.
 
-| Land class | Run | Walk |
-|---|---:|---:|
-| Forest | 35 km/h | 15 km/h |
-| Open, including unclassified ground | 40.25 km/h | 15 km/h |
-| Roads and paths | 52.5 km/h | 15 km/h |
-| Light vegetation | 78% of base | 78% of base |
-| Dense vegetation | 48% of base | 48% of base |
-| Passable water | 35% of base | 35% of base |
+| Land class | Speed |
+|---|---:|
+| Forest | 35 km/h |
+| Open, including unclassified ground | 40.25 km/h |
+| Roads and paths | 52.5 km/h |
+| Light vegetation | 78% of base |
+| Dense vegetation | 48% of base |
+| Passable water | 35% of base |
 
 [barriers.mjs](../web/barriers.mjs) checks movement in steps of at most
 0.2 m and resolves axes separately to allow sliding. Building edges, fences

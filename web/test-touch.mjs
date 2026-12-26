@@ -18,16 +18,16 @@ function fixture(coarse=true,touchPoints=0){
    setAttribute(name,value){this.attributes[name]=value},
    getBoundingClientRect(){return {left:0,top:0,width:100,height:100}}};
  }
- const win=element(),doc=element(),walk=element(),pad=element(),knob=element(),field=element(),button=element();
+ const win=element(),doc=element(),pad=element(),knob=element(),field=element(),button=element();
  win.matchMedia=()=>({matches:coarse});
  win.navigator={maxTouchPoints:touchPoints};
  const classes=new Set();
  doc.body={classList:{add:name=>classes.add(name)}};
- doc.defaultView=win;doc.getElementById=()=>walk;pad.ownerDocument=doc;
+ doc.defaultView=win;pad.ownerDocument=doc;
  const turns=[];let actions=0;
  const input=touchControls({field,pad,knob,buttons:[[button,()=>actions++]],
   look:(dx,dy)=>turns.push([dx,dy])});
- return {input,pad,field,knob,doc,win,walk,button,turns,classes,get actions(){return actions}};
+ return {input,pad,field,knob,doc,win,button,turns,classes,get actions(){return actions}};
 }
 
 test('thumb pad and look drag work independently and normalize diagonal movement',()=>{
@@ -62,7 +62,7 @@ test('cancel, lost capture, reset and backgrounding release held movement',()=>{
  }
 });
 
-test('a touchscreen laptop keeps mouse input until first touch; walk toggles',()=>{
+test('a touchscreen laptop keeps mouse input until first touch',()=>{
  const f=fixture(false,10);
  f.pad.emit('pointerdown',{pointerType:'mouse',clientY:0});
  assert.equal(f.input.enabled,false);
@@ -70,11 +70,6 @@ test('a touchscreen laptop keeps mouse input until first touch; walk toggles',()
  f.pad.emit('pointerdown',{clientY:0});
  assert.equal(f.input.enabled,true);
  assert.ok(f.classes.has('touch'));
- f.walk.emit('pointerup');
- assert.equal(f.input.walking,true);
- assert.equal(f.walk.attributes['aria-pressed'],'true');
- f.walk.emit('pointerup');
- assert.equal(f.input.walking,false);
  f.button.emit('pointerup');
  assert.equal(f.actions,1);
  f.button.emit('click');

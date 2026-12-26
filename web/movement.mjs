@@ -5,9 +5,8 @@ export function frameSteps(seconds){
   const total=Math.max(0,Math.min(.5,seconds)),count=Math.ceil(total/.05);
   return Array(count).fill(total/count);
 }
-export function speedKmh(surface,walking){
+export function speedKmh(surface){
   const factor=terrain[surface]??1;
-  if(walking)return 15*factor;
   const boost=surface===5?1.5:surface===1?1.15:1;
   return 35*factor*boost;
 }

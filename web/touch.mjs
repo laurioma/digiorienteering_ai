@@ -2,7 +2,7 @@ export function touchControls({field,pad,knob,buttons,look}){
  const doc=pad.ownerDocument,win=doc.defaultView;
  // Laptops with a touchscreen keep mouse capture until the screen is touched.
  let enabled=win.matchMedia('(pointer: coarse)').matches;
- let stick=null,aim=null,forward=0,side=0,walking=false;
+ let stick=null,aim=null,forward=0,side=0;
  function enable(){
   enabled=true;doc.body.classList.add('touch');
  }
@@ -56,12 +56,8 @@ export function touchControls({field,pad,knob,buttons,look}){
   });
  }
  for(const [button,action] of buttons)actionButton(button,action);
- const walk=doc.getElementById('walk');
- actionButton(walk,()=>{
-  walking=!walking;walk.setAttribute('aria-pressed',String(walking));
- });
  win.addEventListener('blur',reset);
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)reset()});
  return {reset,get enabled(){return enabled},get forward(){return forward},
-  get side(){return side},get walking(){return walking}};
+  get side(){return side}};
 }

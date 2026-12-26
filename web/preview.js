@@ -507,8 +507,7 @@ field.onmousemove=e=>{
  yaw+=e.movementX*.004;pitch=clamp(pitch-e.movementY*.004,-1.3,1.3);
 };
 function advance(dt){
-  const walking=touch.walking||keys.has('ShiftLeft')||keys.has('ShiftRight');
-  const step=dt*speedKmh(surface(x,z),walking)/3.6;
+  const step=dt*speedKmh(surface(x,z))/3.6;
   const forward=keys.has('KeyW')||keys.has('ArrowUp');
   const backward=keys.has('KeyS')||keys.has('ArrowDown');
   const a=forward-backward+(map.hidden?touch.forward:0);
