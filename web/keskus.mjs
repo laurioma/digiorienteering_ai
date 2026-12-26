@@ -54,6 +54,7 @@ export function cropSurvey(area,data){
   // Optional keys stay absent when the regional pack was made without them.
   const extra={};
   const cm2=v=>Math.round(v*100)/100,tidy=points=>points.map(p=>p.map(cm2));
+  const ringsOf=rings=>rings.map(r=>clipRing(tidy(r.map(point)),m)).filter(r=>ringArea(r)>=1).map(tidy);
   if(data.landforms)extra.landforms=data.landforms.flatMap(([kind,ring,size])=>{
     const local=tidy(ring.map(point)),part=tidy(clipRing(local,m));
     return part.length&&ringArea(part)>=.5*ringArea(local)?[[kind,part,size]]:[];
@@ -62,6 +63,11 @@ export function cropSurvey(area,data){
     const line=tidy(raw.map(point));
     return overlaps(line)?clipLine(line,m).map(tidy).filter(p=>lineSpan(p)>.5).map(p=>[kind,p,value??null]):[];
   });
+  if(data.areas)extra.areas=data.areas.flatMap(([kind,[outer,...holes]])=>{
+    const ring=ringsOf([outer]);
+    return ring.length?[[kind,ring.concat(ringsOf(holes))]]:[];
+  });
+  if(data.credits)extra.credits=data.credits;
   return {...extra,area:[area.lat,area.lon,m],cm,buildings,trees:data.trees.map(point).filter(inside),
     marks:data.marks.map(([kind,h,p])=>[kind,h,point(p)]).filter(a=>inside(a[2])),
     fences:data.fences.map(([kind,line])=>[kind,line.map(point)]).filter(a=>overlaps(a[1]))};

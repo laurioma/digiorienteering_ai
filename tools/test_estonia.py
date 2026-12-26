@@ -4,8 +4,9 @@ import unittest
 import numpy as np
 
 try:
-    from shapely.geometry import Point
+    from shapely.geometry import LineString, MultiPolygon, Point, box
     import estonia
+    import etak
     import landforms
 except ImportError as error:
     raise unittest.SkipTest(f'Survey tools need requirements-estonia.txt ({error.name})')
@@ -91,3 +92,22 @@ class LandformTest(unittest.TestCase):
         for line in ([(-20,50),(50,60),(120,50)], [(120,50),(50,60),(-20,50)]):
             points = list(estonia.clip(False,[line],100))[0][0]
             self.assertEqual(points[0][0]<points[-1][0], line[0][0]<line[-1][0])
+
+
+class LayerTest(unittest.TestCase):
+    def test_nested_parts(self):
+        group = estonia.unary_union([box(0,0,1,1),box(2,0,3,1)])
+        self.assertIsInstance(group, MultiPolygon)
+        self.assertEqual(len(list(etak.parts(group,'Polygon'))), 2)
+        self.assertEqual(list(etak.parts(group,'LineString')), [])
+
+    def test_slope_and_wall_heights(self):
+        line = LineString([(0,0),(0,40)])
+        bank = lambda x,y: 2. if x<-1 else 0.
+        for item in (line,line.reverse()):
+            turned,drop = etak.slope_height(item,bank)
+            self.assertEqual((turned.coords[-1],drop), ((0,40),2))
+        # The ground on the left is 1 m higher, so the wall rises 1.5 m above it.
+        wall = lambda x,y: 2.5 if abs(x)<2 else 1. if x<0 else 0.
+        self.assertEqual(etak.wall_height(line,wall), 1.5)
+        self.assertIsNone(etak.wall_height(line,lambda x,y: 5.))

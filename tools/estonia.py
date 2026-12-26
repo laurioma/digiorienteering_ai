@@ -14,8 +14,8 @@ from shapely import STRtree, transform
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
-from etak import TO_GPS, TO_GRID, built, features, parts, to_grid
-from landforms import along, detect
+from etak import TO_GPS, TO_GRID, built, features, mapped, parts, to_grid
+from landforms import along, detect, sampler
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'Builds'
@@ -43,7 +43,7 @@ def terrain():
 
 
 def survey(db):
-    """Store the landforms found in the height model, in GPS degrees."""
+    """Store mapped lines and areas, and the landforms found in the height model, in GPS degrees."""
     db.executescript('''CREATE TABLE shapes(id INTEGER PRIMARY KEY, west REAL, south REAL, east REAL,
         north REAL, part TEXT, kind TEXT, value REAL, rings TEXT);''')
     def add(part, kind, geometry, value=None):
@@ -55,6 +55,9 @@ def survey(db):
                        (min(xs),min(ys),max(xs),max(ys),part,kind,value,pack(rings)))
     z,west,north = terrain()
     houses = [to_grid(Polygon(json.loads(row[0]))) for row in db.execute('SELECT points FROM objects WHERE code=401')]
+    local = sampler(z)
+    for item in mapped(lambda x,y: local(x-west,y-north)):
+        add(*item)
     blocked,tracks = built(z.shape,west,north,houses)
     ditches = [g for p,g in features('203_vooluveekogu_j') if p['tyyp_tekst']=='Kraav']
     walls = [transform(g, lambda p: p-[west,north]) for _,g in features('103_pinnavorm_j')]

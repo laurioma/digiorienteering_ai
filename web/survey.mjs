@@ -1,3 +1,5 @@
+import {mergeLines} from './merge.mjs';
+
 // Survey packs use local metres from the southwest corner, like the game.
 // Paper coordinates increase southwards. Heights stay in EH2000 throughout.
 export function surveyLayer(area,data,osm){
@@ -27,7 +29,7 @@ export function surveyLayer(area,data,osm){
     if(kind==='Üksik kivi'||kind==='Kivihunnik')rocks.push(mark);
     else if(['Torn','Korsten','Sidemast'].includes(kind))landmarks.push(mark);
   }
-  const {landforms,lines}=terrainDetail(data,{check,validPoint,paper});
+  const {landforms,lines,areas}=terrainDetail(data,{check,validPoint,paper,elevation,m});
   // Prefer one national footprint per matched building, retaining unmatched OSM features.
   function bounds({points}){
     let x=Infinity,y=Infinity,u=-Infinity,v=-Infinity;
@@ -65,12 +67,14 @@ export function surveyLayer(area,data,osm){
     for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++)
       if(cells.get(i+','+j)?.some(q=>near(p,q,Math.min(6,q.crown/2))))p.mapOnly=true;
   }
-  return {source:'Geo3D · DTM · ETAK',credit:'Maa- ja Ruumiamet · Geo3D, DTM, ETAK',
-    elevation,trees,rocks,landmarks,fences,buildings,landforms,lines};
+  const merged=mergeLines(osm.lines||[],lines,k);
+  return {source:'Geo3D · DTM · ETAK',credit:'Maa- ja Ruumiamet · Geo3D, DTM, ETAK'+(data.credits?', '+data.credits:''),
+    elevation,trees,rocks,landmarks,fences,buildings,landforms,areas,lines:merged.lines,merged:merged.report};
 }
 
 // Optional keys. Packs and sessions saved before they existed simply lack them.
-function terrainDetail(data,{check,validPoint,paper}){
+const cover={forest:0,open:1,rough:1,sand:1,green:1,yard:1,parking:1,sport:1,water:4};
+function terrainDetail(data,{check,validPoint,paper,elevation,m}){
   const list=key=>{const v=data[key]??[];check(Array.isArray(v)&&v.every(Array.isArray));return v};
   const validRing=r=>Array.isArray(r)&&r.length>=4&&r.every(validPoint);
   const landforms=[];
@@ -81,8 +85,46 @@ function terrainDetail(data,{check,validPoint,paper}){
   const lines=[];
   for(const [type,raw,value=null] of list('lines')){
     check(Array.isArray(raw)&&raw.length>=2&&raw.every(validPoint)&&(value===null||value>=0&&value<1000));
-    const height=Math.min(40,Math.max(.3,value||1));
-    if(type==='steep'||type==='gully')lines.push({type,kind:type,height,points:raw.map(paper)});
+    let points=raw.map(paper);
+    const width=(low,high,usual)=>Math.min(high,Math.max(low,value||usual));
+    switch(type){
+      case 'path':lines.push({type,kind:'road',width:1.4,surface:'trail',points});break;
+      case 'road':{
+        const w=width(1.4,20,2.5);
+        lines.push({type,kind:'road',width:w,surface:w>=4?'paved':'gravel',points});break;
+      }
+      case 'ditch':case 'stream':
+        lines.push({type,kind:'water',deep:false,width:width(.5,10,type==='ditch'?1:2),channel:type,points});break;
+      case 'culvert':case 'rail':case 'tree_row':case 'clearing':lines.push({type,kind:type,points});break;
+      case 'bank':case 'gully':case 'steep':lines.push({type,kind:type,height:width(.3,40,1),points});break;
+      case 'slope':
+        points=downhillRight(points,elevation,m);
+        if(points)lines.push({type,kind:'steep',height:width(.3,40,1),points});
+    }
   }
-  return {landforms,lines};
+  const areas=[];
+  for(const [name,rings] of list('areas')){
+    check(Array.isArray(rings)&&rings.length>0&&rings.every(validRing));
+    if(Object.hasOwn(cover,name))areas.push({type:cover[name],cover:name,rings:rings.map(r=>r.map(paper))});
+  }
+  check(data.credits==null||typeof data.credits==='string'&&data.credits.length<=200);
+  return {landforms,lines,areas};
+}
+// National slope lines have no recorded direction. Orient them by the terrain
+// and leave out those the elevation model does not confirm.
+function downhillRight(points,g,metres){
+  const k=(g.cols-1)/1024,reach=4*1024/metres;
+  const at=(x,y)=>{
+    const i=Math.max(0,Math.min(g.cols-1,Math.round(x*k))),j=Math.max(0,Math.min(g.rows-1,Math.round((1024-y)*k)));
+    return g.values[j*g.cols+i];
+  };
+  let fall=0,length=0;
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],d=Math.hypot(b.x-a.x,b.y-a.y);
+    if(!d)continue;
+    const x=(a.x+b.x)/2,y=(a.y+b.y)/2,dx=(b.x-a.x)/d*reach,dy=(b.y-a.y)/d*reach;
+    fall+=(at(x+dy,y-dx)-at(x-dy,y+dx))*d;length+=d;
+  }
+  if(!length||Math.abs(fall/length)<.4)return null;
+  return fall>0?points:points.slice().reverse();
 }

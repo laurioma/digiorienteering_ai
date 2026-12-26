@@ -13,6 +13,9 @@
 3. If enabled and available, [survey.mjs](../web/survey.mjs) adds DTM heights,
    Geo3D trees and buildings, and ETAK objects. It reconciles overlapping
    footprints, trees, fences and landmarks before composition.
+   [merge.mjs](../web/merge.mjs) adds only the stretches of ETAK paths, roads,
+   ditches and tree rows that OSM lacks. Explicit OSM land cover wins over
+   ETAK cover, except that woods and other cover show through parks.
 4. [layers.mjs](../web/layers.mjs) draws the paper map and a separate terrain
    mask. The same geometry produces the 3D world. Roads take precedence over
    water in the movement grid. Buildings also have vector boundaries.

@@ -1,8 +1,38 @@
+import {along,draw} from './relief.mjs';
+
 export const surfaces={trail:0xa78054,gravel:0xbdb29d,paved:0x626568,steps:0x94897b};
+const ground=new Set(['water','rail','clearing','steep','bank','gully','culvert']);
+// Drawn before the roads, so that crossings stay readable.
+export function groundSymbols(c,lines,s){
+  c.save();c.lineCap='butt';c.lineJoin='round';
+  for(const {points,kind} of lines){
+    if(kind==='clearing'){
+      c.strokeStyle='#262825';c.lineWidth=.8;c.setLineDash([13,3]);
+      c.beginPath();draw(c,points);c.stroke();
+    }else if(kind==='rail'){
+      c.strokeStyle='#201e1e';c.lineWidth=3.4*s;c.setLineDash([]);c.beginPath();draw(c,points);c.stroke();
+      c.strokeStyle='#fff';c.lineWidth=1.5*s;c.setLineDash([6*s,6*s]);c.beginPath();draw(c,points);c.stroke();
+    }
+    c.setLineDash([]);
+  }
+  c.restore();
+}
+export function culvertSymbols(c,lines,s){
+  c.save();c.strokeStyle='#1b2a33';c.lineWidth=1.3*s;c.beginPath();
+  for(const {points,kind} of lines){
+    if(kind!=='culvert')continue;
+    for(const [p,q] of [[points[0],points[1]],[points.at(-1),points.at(-2)]]){
+      const d=Math.hypot(q.x-p.x,q.y-p.y)||1,dx=(q.x-p.x)/d*s,dy=(q.y-p.y)/d*s;
+      c.moveTo(p.x-dy*3-dx*1.5,p.y+dx*3-dy*1.5);c.lineTo(p.x-dy*1.7,p.y+dx*1.7);
+      c.lineTo(p.x+dy*1.7,p.y-dx*1.7);c.lineTo(p.x+dy*3-dx*1.5,p.y-dx*3-dy*1.5);
+    }
+  }
+  c.stroke();c.restore();
+}
 export function symbols(c,lines,fixtures){
   c.save();
   for(const {points,kind,surface,bridge} of lines){
-    if(kind==='water'||kind==='steep'||kind==='gully')continue;
+    if(ground.has(kind))continue;
     c.strokeStyle=kind==='hedge'||kind==='tree_row'?'#34894a':'#262825';
     c.lineWidth=kind==='hedge'?5:1.6;
     c.setLineDash(kind==='tree_row'?[2,7]:kind==='cliff'?[5,2]:[]);
@@ -95,7 +125,8 @@ export function detailModels({world,add,box,log,crown,at,tree,obstacle,surface,r
            prev=p;
          }
        }
-     }else if(kind==='hedge'||kind==='tree_row'){
+     }else if(kind==='rail')track(a,b,dx,dz,L);
+     else if(kind==='hedge'||kind==='tree_row'){
        const n=Math.ceil(L/(kind==='hedge'?1:6));
        for(let j=0;j<n;j++){
          const x=a.x+dx*j/n,z=a.z+dz*j/n;
@@ -104,11 +135,39 @@ export function detailModels({world,add,box,log,crown,at,tree,obstacle,surface,r
        }
      }
    }
+   if(kind==='culvert'&&points.length>1)for(const [p,q] of [[points[0],points[1]],[points.at(-1),points.at(-2)]]){
+     // A short pipe end facing out of the bank. It never blocks the runner.
+     const angle=Math.atan2(q.z-p.z,q.x-p.x),y=at(p.x,p.z)+.12;
+     add('pipe',log,p.x,y,p.z,.36,.7,.36,0x8d8b84,angle,Math.PI/2);
+     add('pipeMouth',log,p.x,y,p.z,.28,.72,.28,0x1d2220,angle,Math.PI/2);
+   }
+ }
+ // Track on ballast, following the terrain in short lengths.
+ function track(a,b,dx,dz,L){
+   const angle=Math.atan2(dz,dx),n=Math.ceil(L/3),step=L/n,ties=Math.max(1,Math.round(step/.75));
+   for(let j=0;j<n;j++){
+     const place=t=>[a.x+dx*t,a.z+dz*t];
+     const [u,v]=place(j/n),[p,q]=place((j+1)/n),[x,z]=place((j+.5)/n);
+     const low=at(u,v),high=at(p,q),y=(low+high)/2,tilt=Math.atan2(high-low,step),length=Math.hypot(step,high-low)+.04;
+     add('ballast',box,x,y+.02,z,length,.2,2.9,0x8b8780,angle,tilt);
+     for(let i=0;i<ties;i++){
+       const t=(j+(i+.5)/ties)/n,[s,w]=place(t);
+       add('sleeper',box,s,low+(high-low)*(i+.5)/ties+.14,w,.24,.12,2.6,0x6d6459,angle,tilt);
+     }
+     for(const side of [-1,1])
+       add('track',box,x+side*.76*dz/L,y+.27,z-side*.76*dx/L,length,.14,.07,0x7a6a60,angle,tilt);
+   }
  }
  // Decorative growth only on mapped vegetation, outside road and water cells.
+ const {ground:floor}=world;
+ const bare=(x,z)=>{
+   const type=floor.values[Math.min(floor.rows-1,Math.floor(z/H*floor.rows))*floor.cols+Math.min(floor.cols-1,Math.floor(x/W*floor.cols))];
+   return type>=3;
+ };
  for(let i=0;i<Math.min(28000,W*H/12);i++){
    const x=rand()*W,z=rand()*H,type=surface(x,z);
    if(type!==2&&type!==3&&!(type===0&&rand()<.08))continue;
+   if(floor&&bare(x,z))continue;
    const h=(type===3?1.2:.46)*(.5+rand());
    add('growth',crown,x,at(x,z)+h*.35,z,h*.78,h*.68,h*.71,rand()<.5?0x537838:0x698844);
  }

@@ -11,8 +11,22 @@ export function landGrid(labels,water,size){
   }
   return {values,deep};
 }
-// Choose controls near mapped paths and landmarks, avoiding water and buildings.
-export function suggestCourse({box,paths,rocks,width,labels}) {
+// What the ground looks like, for rendering only. Classes in the ground mask are
+// 0 forest floor, 1 grass, 2 rough, 3 sand, 4 yard or building, 5 paved, 6 gravel
+// and 7 dirt path. Away from roads 7 means unmapped, which looks like grass.
+export function groundGrid(labels,classes,land,size){
+  const values=[];
+  for(let y=size-1;y>0;y-=2)for(let x=0;x<size;x+=2){
+    const type=land[values.length],i=y*size+x;
+    if(type===4)values.push(4);
+    else if(type===5)values.push(Math.max(5,classes[[i,i+1,i-size,i-size+1].find(j=>labels[j]===5)]));
+    else{const v=classes[i];values.push(v===7?1:v===4?8:v)}
+  }
+  return values;
+}
+// Choose controls near mapped paths and landmarks, avoiding water,
+// buildings and any place the caller rules out, such as private yards.
+export function suggestCourse({box,paths,rocks,width,labels,avoid=()=>false}) {
   const {x,y,w,h}=box;
   // Integral image of map details. A lone north line in a margin has
   // much less surrounding land cover and trail ink than a trail junction.
@@ -41,7 +55,7 @@ export function suggestCourse({box,paths,rocks,width,labels}) {
       const id=labels[Math.floor(p.y)*width+Math.floor(p.x)];
       if(id===4 || id===6 || (penalty===0 && id!==5))return;
       const value=d+penalty+Math.max(0,.105-activity(p))*3;
-      if(value<score){best=p;score=value}
+      if(value<score&&!avoid(p)){best=p;score=value}
     }
     for(const rock of rocks)consider(rock,-.02);
     for(const path of paths)for(const p of path)consider(p,0);
@@ -50,6 +64,8 @@ export function suggestCourse({box,paths,rocks,width,labels}) {
       const type=labels[Math.floor(p.y)*width+Math.floor(p.x)];
       consider(p,type===0?.34:.24);
     }
+    // Nothing usable nearby: look further away before settling for the ideal spot.
+    if(!best)for(let i=-10;i<=10;i++)for(let j=-10;j<=10;j++)consider({x:x+w*(u+i*.035),y:y+h*(v+j*.035)},.3);
     route.push(best||{x:x+w*u,y:y+h*v});
   }
   for(const [u,v] of [[.49,.86],[.27,.68],[.29,.29],[.64,.22],[.79,.46],[.63,.67]])choose(u,v);

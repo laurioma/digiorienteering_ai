@@ -5,7 +5,7 @@ import json
 import numpy as np
 from PIL import Image, ImageDraw
 from pyproj import Transformer
-from shapely import transform
+from shapely import STRtree, transform
 from shapely.geometry import shape
 
 from fetch_estonia import BASE, DETAIL_FILES
@@ -15,6 +15,12 @@ TO_GPS = Transformer.from_crs(3301, 4326, always_xy=True)
 # Ground shaped by building work is hidden this many metres beyond the object itself.
 # Embankments grow with the road, so its margin is ROAD plus half its width.
 BUILDING, ROAD, RAIL, PAVED, DITCH, TRACK = 4, 1, 9, 2, 3, 2.5
+AREAS = {'Mets':'forest', 'Põõsastik':'rough', 'Muu lage':'open', 'Rohumaa':'open', 'Põld':'open',
+         'Aianduslik maa':'open', 'Liivane ala':'sand', 'Karjäär':'sand', 'Jäätmaa':'rough',
+         'Haljasala':'green', 'Kalmistu':'green', 'Eraõu':'yard', 'Tootmisõu':'yard',
+         'Parkla':'parking', 'Sport':'sport', 'Spordikompleks':'sport'}
+SPARSE = 10000         # m2; an open area with one scattered-tree symbol per hectare is rough
+STREAM_WIDTH = {'1-2 m':1.5, '2-4 m':3, '4-6 m':5, '6-8 m':7}
 
 
 def to_grid(geometry):
@@ -68,3 +74,66 @@ def built(size, west, north, houses):
                                             for p,g in roads if p['tyyp_tekst']!='Rada'])]:
         blocked |= item
     return blocked, margin([g for p,g in roads if p['tyyp_tekst']=='Rada'], TRACK)
+
+
+def slope_height(line, height):
+    """Mapped slope line with its lower side on the right, and the median drop beside it."""
+    sides = []
+    for side in (1,-1):
+        drops = []
+        for d in np.arange(.5, line.length-1, 4):
+            a,b = line.interpolate(d), line.interpolate(d+1)
+            size = a.distance(b)
+            nx,ny = side*(b.y-a.y)/size, side*(a.x-b.x)/size
+            drops.append(height(a.x-2*nx, a.y-2*ny)-min(height(a.x+k*nx, a.y+k*ny) for k in range(0,13,2)))
+        sides.append(float(np.median(drops)) if drops else 0)
+    value = max(sides)
+    return line if sides[0]>=sides[1] else line.reverse(), round(value,1) if value>=.5 else None
+
+
+def wall_height(line, height):
+    """Median height of a mapped wall above the higher of its two sides."""
+    rises = []
+    for d in np.arange(.5, line.length-1, 4):
+        a,b = line.interpolate(d), line.interpolate(d+1)
+        size = a.distance(b)
+        nx,ny = (b.y-a.y)/size, (a.x-b.x)/size
+        across = [height(a.x+k*nx, a.y+k*ny) for k in range(-10,11)]
+        rises.append(max(across[7:14])-max(min(across[:10]),min(across[11:])))
+    value = float(np.median(rises)) if rises else 0
+    return round(value,1) if value>=.5 else None
+
+
+def mapped(height):
+    """Yield (part, kind, geometry, value) for every mapped area and line."""
+    trees = STRtree([g for p,g in features('305_puittaimestik_p') if p['tyyp_tekst']=='Harvik'])
+    # The overview layer comes first, so detailed areas are drawn over it.
+    for code in ['301_muu_kolvik_ka','302_ou_a','301_muu_kolvik_a','303_haritav_maa_a','304_lage_a',
+                 '305_puittaimestik_a','501_tee_a','202_seisuveekogu_a','203_vooluveekogu_a']:
+        for props,g in features(code):
+            kind = 'water' if code[0]=='2' else AREAS.get(props['tyyp_tekst'])
+            if kind=='open' and len(trees.query(g,'contains'))*SPARSE>=g.area:
+                kind = 'rough'
+            if kind:
+                yield 'areas',kind,g,None
+    for props,g in features('501_tee_j'):
+        path = props['tyyp_tekst']=='Rada'
+        yield 'lines','path' if path else 'road',g,None if path else props['laius'] or None
+    for props,g in features('203_vooluveekogu_j'):
+        # Imaginary axes only join streams through lakes.
+        if props['telje_tyyp_tekst']!='Mõtteline telg':
+            kind = ('culvert' if props['telje_tyyp_tekst']=='Maa-alune telg'
+                    else 'ditch' if props['tyyp_tekst']=='Kraav' else 'stream')
+            yield 'lines',kind,g,STREAM_WIDTH.get(props['laius_tekst'])
+    for code,kind in [('502_roobastee_j','rail'),('206_truup_j','culvert'),('305_puittaimestik_j','tree_row'),
+                      ('503_siht_j','clearing')]:
+        for _,g in features(code):
+            yield 'lines',kind,g,None
+    for _,g in features('102_nolv_j'):
+        for line in parts(g,'LineString'):
+            yield 'lines','slope',*slope_height(line,height)
+    for props,g in features('103_pinnavorm_j'):
+        for line in parts(g,'LineString'):
+            # Defence trenches are dry, so they are small gullies rather than ditches.
+            wall = props['tyyp_tekst']=='Vall'
+            yield 'lines','bank' if wall else 'gully',line,wall_height(line,height) if wall else None

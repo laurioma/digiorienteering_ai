@@ -89,7 +89,8 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
   1 m spacing for 500 m areas and 2 m for wider ones. The map uses 2.5 m contours.
   Positions are transformed to EPSG:3301 and heights remain in EH2000.
 - [ETAK](https://geoportaal.maaruum.ee/est/teenused/wms-wfs-wcs-teenused-p65.html)
-  supplies building footprints linked by ID to Geo3D LOD2 walls and roofs.
+  supplies building footprints linked by ID to Geo3D LOD2 walls and roofs, plus paths,
+  ditches, slopes, earth walls, railways, tree rows, land cover and private yards.
   Missing models use extrusions. Fences, walls, rock piles, stones, chimneys,
   masts and towers use simplified shapes. See [collision rules](docs/gameplay.md).
   Overlapping sources are matched approximately. Survey years can differ.

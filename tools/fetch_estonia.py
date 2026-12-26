@@ -10,9 +10,11 @@ BASE = Path(__file__).resolve().parents[1] / 'Builds'
 PORTAL = 'https://geoportaal.maaruum.ee/index.php?'
 WFS = 'https://gsavalik.envir.ee/geoserver/etak/wfs?'
 EDGES = [24.56,24.61,24.65,24.68,24.706]
-# Layers that explain or hide landforms. Busy ones are split so no request nears 5000 features.
+# Layers for landforms, land cover and lines. Busy ones are split so no request nears 5000 features.
 DETAIL = ['102_nolv_j','103_pinnavorm_j','202_seisuveekogu_a','203_vooluveekogu_a','203_vooluveekogu_j',
-          '301_muu_kolvik_ka','302_ou_a','304_lage_a','501_tee_a','502_roobastee_j']
+          '206_truup_j','301_muu_kolvik_a','301_muu_kolvik_ka','302_ou_a','303_haritav_maa_a','304_lage_a',
+          '305_puittaimestik_a','305_puittaimestik_j','305_puittaimestik_p',
+          '501_tee_a','502_roobastee_j','503_siht_j']
 TILED = ['501_tee_j']
 DETAIL_FILES = [f'estonia/etak-{code}' for code in DETAIL]+[
     f'estonia/etak-{code}-{i}' for code in TILED for i in range(len(EDGES)-1)]

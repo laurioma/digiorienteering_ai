@@ -158,7 +158,7 @@ function crossed({points},g){
   for(let y=b.y;y<=b.y+b.h;y+=2)for(let x=b.x;x<=b.x+b.w;x+=2)if(contains(points,x,y))top=Math.max(top,height(x,y));
   return Math.floor(top/2.5)>Math.floor(edge/2.5);
 }
-// Steep banks and gullies in brown, below paths and buildings.
+// Banks, walls and gullies in brown, below paths and buildings.
 export function drawEarthworks(c,lines,s){
   c.save();c.strokeStyle=c.fillStyle=brown;c.lineCap='butt';c.lineJoin='round';
   for(const {kind,points,height} of lines){
@@ -168,6 +168,9 @@ export function drawEarthworks(c,lines,s){
       c.lineWidth=1.1*s;c.beginPath();
       along(points,6*s,(x,y,dx,dy)=>{c.moveTo(x,y);c.lineTo(x-dy*4*s,y+dx*4*s)});
       c.stroke();
+    }else if(kind==='bank'){
+      c.lineWidth=1.1*s;c.beginPath();draw(c,points);c.stroke();
+      along(points,9*s,(x,y)=>{c.beginPath();c.arc(x,y,1.9*s,0,Math.PI*2);c.fill()});
     }else if(kind==='gully'){
       const deep=height>=1.5;
       c.lineWidth=(deep?2.2:1.7)*s;c.setLineDash(deep?[]:[2*s,2.6*s]);

@@ -85,12 +85,16 @@ export function waterways({world,scene,at,add,rock}){
      const h=f.height*(1+.12*variation);
      add('cliffs',rock,x,at(x,z)+h*.38,z,1.05,h*.66,.58+variation*.14,variation>0?0x787970:0x696b64,Math.atan2(dz,dx),variation*.1);
     }else if(!f.deep){
+     // Level across a ditch cut into the terrain, draped where the ground falls away.
+     // Stay below path surfaces, which lie 4.5 cm above the ground.
      const bank=(step,side)=>{
-      const u=x+step*dx/count+side*f.width*.5*dz/L;
-      const v=z+step*dz/count-side*f.width*.5*dx/L;
-      return [u,at(u,v)+.025,-v];
+      const p=x+step*dx/count,q=z+step*dz/count;
+      const u=p+side*f.width*.5*dz/L,v=q-side*f.width*.5*dx/L;
+      return [u,Math.min(at(p,q)+.04,at(u,v)+.03),-v];
      };
-     strip(bank(0,-1),bank(0,1),bank(1,-1),bank(1,1));
+     // The middle row keeps the strip above a rounded bed.
+     strip(bank(0,-1),bank(0,0),bank(1,-1),bank(1,0));
+     strip(bank(0,0),bank(0,1),bank(1,0),bank(1,1));
     }
    }
   }
