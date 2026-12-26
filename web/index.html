@@ -67,6 +67,17 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .touch aside{top:60px;bottom:auto;max-width:min(410px,92vw);max-height:calc(100dvh - 76px);overflow:auto}
 .touch #msg{bottom:152px;max-width:94vw;white-space:normal}
 @media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch #azimuth{font-size:11px;padding:4px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;width:min(65vw,110vh);max-height:calc(100dvh - 20px)}.touch.running #map img{max-height:calc(100dvh - 156px)}}
+#track{position:absolute;pointer-events:none}
+.track-outline{fill:none;stroke:white;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.track-line{fill:none;stroke:#006bd6;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+body.finished{overflow:auto}
+.finished>canvas,.finished header,.finished #hud,.finished .desktop-help,.finished .touch-help{display:none}
+.finished #panel{position:relative;left:auto;top:auto;bottom:auto;margin:12px auto;padding:16px;width:min(750px,94vw);max-width:none;max-height:none}
+.finished h1{font-size:28px;margin:4px 0}
+.finished #map{display:block!important;position:relative;left:auto;right:auto;top:auto;margin:12px auto;transform:none;width:min(750px,94vw);pointer-events:auto}
+.finished #map img{max-height:calc(100dvh - 280px);min-height:120px}
+.finished #map-tools{display:flex;gap:6px}
+.finished #close{display:none}
 </style>
 <body>
 <header><i></i><span id="place"></span></header>
@@ -80,7 +91,8 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 <g id="target" stroke="#caff58" stroke-width="3"><path d="M0 -70V-12" stroke-dasharray="4 4"/><path d="M-6 -63L0 -72L6 -63" fill="none"/></g></svg>
 <button id="azimuth" title="Lock current heading or clear target"></button></div>
 <div id="map"><b><span id="title"></span><span>↑ N</span></b>
-<div id="map-view"><div id="measure" hidden></div><img id="sheet" draggable="false" alt="Orienteering course map" src="data:image/png;base64,__PNG__"></div>
+<div id="map-view"><div id="measure" hidden></div><img id="sheet" draggable="false" alt="Orienteering course map" src="data:image/png;base64,__PNG__">
+<svg id="track" hidden aria-label="Your completed track"><path class="track-outline" vector-effect="non-scaling-stroke"/><path class="track-line" vector-effect="non-scaling-stroke"/></svg></div>
 <b><span id="scale"></span><span id="contours"></span></b>
 <div id="map-tools"><span id="mapHint">Drag to pan · B to set bearing</span>
 <button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit whole map">Fit</button><button id="plus" aria-label="Zoom in">+</button>

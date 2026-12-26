@@ -117,6 +117,10 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
 
 ### Controls
 
+After finishing, your actual track appears in blue on the course map, both
+in standalone games and the map browser's result. It stays hidden during
+the run, clears on restart, and is not uploaded with leaderboard times.
+
 On a phone or tablet, use the left thumb pad to move and drag the scenery
 with the right thumb to look. Map toggles the navigation sheet; drag it to
 pan and use +, - or Fit to zoom. Bearing opens the north-up map: tap your

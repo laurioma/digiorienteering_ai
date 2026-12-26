@@ -34,6 +34,7 @@ with sync_playwright() as pw:
         expect(page.locator(".touch-help")).to_be_visible()
         page.locator("#start").tap()
         expect(page.locator("#touch-controls")).to_be_visible()
+        expect(page.locator("#track")).to_be_hidden()
         assert not page.evaluate("!!document.pointerLockElement")
         for selector in ["#move", "#touch-map", "#touch-bearing", "#walk", "#restart"]:
             box = page.locator(selector).bounding_box()
@@ -49,6 +50,7 @@ with sync_playwright() as pw:
         expect(page.locator("#map")).to_be_hidden()
         page.locator("#touch-map").tap()
         expect(page.locator("#map")).to_be_visible()
+        expect(page.locator("#track")).to_be_hidden()
         page.locator("#plus").tap()
         expect(page.locator("#sheet")).to_have_attribute(
             "style", "transform: translate(0px, 0px) scale(1.5);")
@@ -79,6 +81,16 @@ with sync_playwright() as pw:
         page.locator('#tag:has-text("COURSE COMPLETE")').wait_for()
         cdp.send("Input.dispatchTouchEvent", dict(type="touchEnd", touchPoints=[]))
         expect(page.locator("#touch-controls")).to_be_hidden()
+        expect(page.locator("#map")).to_be_visible()
+        expect(page.locator("#track")).to_be_visible()
+        path = page.locator("#track path").first.get_attribute("d")
+        assert path.startswith("M50 50 L"), path
+        assert float(path.split()[-1]) < 35, path
+        page.locator("#plus").tap()
+        expect(page.locator("#sheet")).to_have_attribute(
+            "style", "transform: translate(0px, 0px) scale(1.5);")
+        page.locator("#start").tap()
+        expect(page.locator("#track")).to_be_hidden()
         assert not errors, errors
         print(f"{width}x{height}: touch look, map, zoom, bearing, walk, restart and movement-to-finish passed")
         context.close()
@@ -97,6 +109,8 @@ with sync_playwright() as pw:
     page.keyboard.down("w")
     page.locator('#tag:has-text("COURSE COMPLETE")').wait_for()
     page.keyboard.up("w")
+    expect(page.locator("#track")).to_be_visible()
+    assert page.locator("#track path").first.get_attribute("d").startswith("M50 50 L")
     print("Desktop map, bearing and keyboard movement-to-finish passed")
     context.close()
     browser.close()

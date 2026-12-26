@@ -7,6 +7,7 @@ import {compose,size} from './layers.mjs';
 import {drawCourse} from './course.mjs';
 import sample from './nomme.json';
 import {record,listMaps,saveMap,removeMap,unpack} from './library.mjs';
+import {trackPath} from './track.mjs';
 
 const $=id=>document.getElementById(id);
 const db=SERVICE_URL&&PUBLIC_KEY?createClient(SERVICE_URL,PUBLIC_KEY,{auth:{flowType:'pkce',storageKey:'orienteering-'+location.pathname}}):null;
@@ -14,7 +15,7 @@ const pendingKey='finish:'+location.pathname;
 const base=location.origin+location.pathname;
 const url=id=>base+'?map='+encodeURIComponent(id);
 const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0');
-let maps=[],selected,frame,user,attempt,running,starting;
+let maps=[],selected,frame,user,attempt,running,starting,runningMap,resultMap;
 // touched: the player chose something, so late online results must not move the selection.
 // managed: the database has the owner functions from deploy/courses-owner.sql.
 let touched=false,loading=!!db,managed=false;
@@ -100,7 +101,13 @@ async function leaderboard(m){
 function showResult(){
   const a=attempt;
   $('result').hidden=!a||a.id!==selected.id;
+  $('result-map').hidden=$('result').hidden||resultMap?.id!==a?.id;
   if($('result').hidden)return;
+  if(!$('result-map').hidden){
+    $('result-sheet').src='data:image/png;base64,'+resultMap.image;
+    $('result-track').setAttribute('viewBox','0 0 '+resultMap.width+' '+resultMap.height);
+    for(const path of $('result-track').querySelectorAll('path'))path.setAttribute('d',trackPath(resultMap.track,resultMap.height));
+  }
   $('finish').textContent='Your time · '+time(a.elapsed);
   $('hint').textContent=a.saved?'Personal best · '+time(a.saved):selected.created?'Publish this map to share your time.':
     !db?'Guest run · Online scores unavailable.':user?'Only your fastest time counts.':'Use a nickname. Your Google name and email stay private.';
@@ -224,13 +231,19 @@ $('run').onclick=async()=>{
     frame=document.createElement('iframe');frame.title=m.name;
     frame.setAttribute('sandbox','allow-scripts allow-pointer-lock');
     frame.srcdoc=GAME_TEMPLATE.replace('__PNG__',()=>image).replace('__WORLD__',()=>JSON.stringify(world).replaceAll('<','\\u003c'));
-    running=m;$('game').append(frame);$('game').hidden=false;
+    running=m;runningMap={image,width:world.width,height:world.height};
+    $('game').append(frame);$('game').hidden=false;
   }catch(e){error(e)}finally{if(starting===start){starting=null;$('run').disabled=false}}
 };
 window.addEventListener('message',e=>{
   if(!frame||e.source!==frame.contentWindow||e.data?.type!=='course-finished')return;
   const {elapsed}=e.data;
   if(!Number.isSafeInteger(elapsed)||elapsed<1)return;
+  const track=e.data.track;
+  resultMap=Array.isArray(track)&&track.length>0&&track.length<=8192&&
+    track.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&
+      p.x>=0&&p.x<=runningMap.width&&p.z>=0&&p.z<=runningMap.height)?
+    {...runningMap,id:running.id,track}:null;
   attempt={id:running.id,elapsed};closeGame();reveal(running.id);
   $('result').scrollIntoView({block:'center'});
   if(db&&user&&!selected.created&&localStorage.getItem('runner:'+user.id))$('submit').click();

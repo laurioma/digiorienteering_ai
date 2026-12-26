@@ -50,9 +50,13 @@ with sync_playwright() as pw:
     page.frame_locator('iframe').locator('#start').click()
     page.wait_for_selector('#result')
     assert page.is_hidden('#submit')
+    page.wait_for_selector('#result-map')
+    assert page.locator('#result-track path').first.get_attribute('d').startswith('M')
+    assert page.locator('#result-sheet').get_attribute('src').startswith('data:image/png;base64,')
     page.fill('#search','Nõmme')
     assert page.inner_text('#name') == 'Nõmme'
     assert page.is_hidden('#result')
+    assert page.is_hidden('#result-map')
     assert not errors, errors
     print('Save, reload, guest finish and map search passed.')
     browser.close()

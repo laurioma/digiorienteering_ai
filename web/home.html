@@ -20,6 +20,11 @@ article{background:white;border:1px solid #d6dfd8;border-radius:20px;overflow:hi
 section{padding:22px}section+section{border-top:1px solid #dae1d9}section .row>div{margin-right:auto}
 #run{font-size:17px;padding:15px 26px}#board div{display:flex;gap:18px;border-top:1px solid #ebefec;padding:12px 0}time{margin-left:auto;font-variant-numeric:tabular-nums}
 #result{background:#fff4db;color:#613508;border-radius:10px;padding:14px;margin:10px 0}
+#result-map{position:relative;margin:12px 0}
+#result-sheet{display:block;width:100%}
+#result-track{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#result-track path{fill:none;stroke:#006bd6;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#result-track path:first-child{stroke:white;stroke-width:6}
 #game{position:fixed;inset:0;background:#123831;z-index:3;display:flex;flex-direction:column}#game button{margin:5px auto 5px 8px;padding:6px 12px}
 iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
 @media(max-width:780px){.grid{grid-template-columns:1fr}#list{display:flex;overflow:auto;padding:3px}.card{min-width:255px}main{padding-block:20px}input{width:55%}nav{gap:7px}nav button,nav a{font-size:13px;padding:9px}h1{width:100%}}
@@ -32,7 +37,9 @@ iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
 <section><div class="row"><div><small id="source"></small><h2 id="name"></h2><p id="stats"></p></div><button id="run">Run in 3D →</button></div>
 <div class="row" id="actions" hidden><button id="publish">Publish map</button><button id="remove">Remove from device</button><button id="unpublish">Unpublish</button></div></section>
 <section><div class="row"><h3>Leaderboard</h3><small>Personal bests</small></div>
-<div id="result" hidden><strong id="finish"></strong><p id="hint"></p><button id="submit">Save my time with Google</button></div>
+<div id="result" hidden><strong id="finish"></strong><p id="hint"></p>
+<div id="result-map" hidden><img id="result-sheet" alt="Course map with your completed track in blue"><svg id="result-track" aria-label="Your completed track"><path vector-effect="non-scaling-stroke"/><path vector-effect="non-scaling-stroke"/></svg></div>
+<button id="submit">Save my time with Google</button></div>
 <p id="message"></p><div id="board"></div></section></article></div></main>
 <div id="game" hidden><button id="back">← Map browser</button></div>
 <script type="module">__STUDIO__</script></body></html>
