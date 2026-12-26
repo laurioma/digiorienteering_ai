@@ -1,6 +1,7 @@
 -- Run after courses.sql. Safe to run again.
--- Lets owners unpublish courses, lets players rename themselves and limits
--- each account to 10 courses and 40 MB of encoded course data.
+-- Lets owners unpublish courses, lets players rename themselves, limits each
+-- account to 10 courses and 40 MB of encoded course data, and records whether
+-- a time was run by day or night.
 begin;
 
 create or replace function public.my_courses() returns table(id text)
@@ -58,6 +59,38 @@ begin
 end;
 $$;
 
+-- Null for times saved before this column existed.
+alter table orienteering.times add column if not exists night boolean;
+
+drop function if exists public.course_scores(text);
+create function public.course_scores(course text) returns table(runner text,elapsed int,night boolean)
+language sql stable security definer set search_path = '' as $$
+  select t.runner,t.elapsed,t.night from orienteering.times t where t.map_id=course
+  order by t.elapsed,t.runner limit 50;
+$$;
+
+-- The default keeps pages loaded before this change working.
+drop function if exists public.save_time(text,int,text);
+create or replace function public.save_time(course text,milliseconds int,nickname text,night boolean default null)
+returns int language plpgsql security definer set search_path = '' as $$
+declare best int;
+begin
+  if auth.uid() is null or (auth.jwt()->'app_metadata'->>'provider') is distinct from 'google' then
+    raise exception 'Sign in with Google';
+  end if;
+  insert into orienteering.times as t(map_id,player,runner,elapsed,night)
+  values(course,auth.uid(),trim(nickname),milliseconds,save_time.night)
+  on conflict(map_id,player) do update
+    set night=case when excluded.elapsed<t.elapsed then excluded.night else t.night end,
+        elapsed=least(t.elapsed,excluded.elapsed),runner=excluded.runner
+  returning t.elapsed into best;
+  return best;
+end;
+$$;
+
+revoke all on function public.save_time(text,int,text,boolean) from public,anon,authenticated;
+grant execute on function public.save_time(text,int,text,boolean) to authenticated;
+grant execute on function public.course_scores(text) to anon,authenticated;
 revoke all on function public.my_courses(),public.unpublish_course(text),public.rename_runner(text),
   public.publish_course(text,text,int,int,text,text) from public,anon,authenticated;
 grant execute on function public.my_courses(),public.unpublish_course(text),public.rename_runner(text),

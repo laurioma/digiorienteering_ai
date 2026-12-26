@@ -64,7 +64,7 @@ the elapsed milliseconds to the [map browser](online-services.md).
 The start panel offers day or night. Night uses a headlamp that follows the view.
 Mapped street lamps glow, and only the nearest few cast real light. The choice
 is remembered where the browser allows storage. Day and night runs share a
-leaderboard. See [night.mjs](../web/night.mjs).
+leaderboard, where each time is marked as day or night. See [night.mjs](../web/night.mjs).
 
 ## Quality levels
 

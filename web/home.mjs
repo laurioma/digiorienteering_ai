@@ -91,6 +91,8 @@ function reveal(id){
   if(!id||selected?.id===id)return;
   $('search').value='';$('filter').selectedIndex=0;render(id);
 }
+// Times saved before the database recorded this have no label.
+const daylight=night=>night===true?'☾ Night':night===false?'☀ Day':'';
 async function leaderboard(m){
   $('board').replaceChildren();
   $('message').textContent=m.created?'Private course. Publish to enable shared scores.':!db?'Online scores are currently unavailable.':'Loading times…';
@@ -100,7 +102,7 @@ async function leaderboard(m){
   $('message').textContent=rows.length?'Fastest 50 runners':'No times yet. Be the first to finish.';
   $('board').replaceChildren(...rows.map((r,i)=>{
     const row=element('div',i+1+'.');
-    row.append(element('span',r.runner),element('time',time(r.elapsed)));return row;
+    row.append(element('span',r.runner),element('small',daylight(r.night)),element('time',time(r.elapsed)));return row;
   }));
 }
 function showResult(){
@@ -113,7 +115,7 @@ function showResult(){
     $('result-track').setAttribute('viewBox','0 0 '+resultMap.width+' '+resultMap.height);
     for(const path of $('result-track').querySelectorAll('path'))path.setAttribute('d',trackPath(resultMap.track,resultMap.height));
   }
-  $('finish').textContent='Your time · '+time(a.elapsed);
+  $('finish').textContent=['Your time',time(a.elapsed),daylight(a.night)].filter(Boolean).join(' · ');
   $('hint').textContent=a.saved?'Personal best · '+time(a.saved):selected.created?'Publish this map to share your time.':
     !db?'Guest run · Online scores unavailable.':user?'Only your fastest time counts.':'Use a nickname. Your Google name and email stay private.';
   $('submit').hidden=!!a.saved||!!selected.created||!db;
@@ -137,6 +139,12 @@ function askNickname(current=''){
 function forgetPending(id){
   if(JSON.parse(sessionStorage.getItem(pendingKey)||'null')?.id===id)sessionStorage.removeItem(pendingKey);
 }
+async function saveTime({id,elapsed,night},nickname){
+  const run={course:id,milliseconds:elapsed,nickname};
+  try{return await rpc('save_time',{...run,night:night??null})}
+  // Without courses-owner.sql the database cannot store day or night.
+  catch(e){if(e.code!=='PGRST202')throw e;return rpc('save_time',run)}
+}
 async function submit(){
   const a=attempt;
   if(!a||selected.id!==a.id||selected.created||a.saved)return;
@@ -144,7 +152,7 @@ async function submit(){
   const key='runner:'+user.id;
   const nickname=localStorage.getItem(key)||askNickname();
   if(!nickname)return forgetPending(a.id);
-  a.saved=await rpc('save_time',{course:a.id,milliseconds:a.elapsed,nickname});
+  a.saved=await saveTime(a,nickname);
   localStorage.setItem(key,nickname);forgetPending(a.id);
   if(selected?.id===a.id){showResult();await leaderboard(selected)}
 }
@@ -243,14 +251,14 @@ $('run').onclick=async()=>{
 };
 window.addEventListener('message',e=>{
   if(!frame||e.source!==frame.contentWindow||e.data?.type!=='course-finished')return;
-  const {elapsed}=e.data;
+  const {elapsed,night}=e.data;
   if(!Number.isSafeInteger(elapsed)||elapsed<1)return;
   const track=e.data.track;
   resultMap=Array.isArray(track)&&track.length>0&&track.length<=8192&&
     track.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&
       p.x>=0&&p.x<=runningMap.width&&p.z>=0&&p.z<=runningMap.height)?
     {...runningMap,id:running.id,track}:null;
-  attempt={id:running.id,elapsed};closeGame();reveal(running.id);
+  attempt={id:running.id,elapsed,night:typeof night==='boolean'?night:undefined};closeGame();reveal(running.id);
   $('result').scrollIntoView({block:'center'});
   if(db&&user&&!selected.created&&localStorage.getItem('runner:'+user.id))$('submit').click();
 });

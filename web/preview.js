@@ -480,7 +480,7 @@ function punch(){
   el('tag').textContent='COURSE COMPLETE';
   const elapsed=Math.max(1,Math.round(performance.now()-start));
   el('heading').textContent=el('time').textContent=clock(elapsed);
-  if(parent!==window)parent.postMessage({type:'course-finished',elapsed,track:route.points},'*');
+  if(parent!==window)parent.postMessage({type:'course-finished',elapsed,night:night.on,track:route.points},'*');
   el('intro').textContent='All '+controls.length+' flags punched. Your track is shown in red on the map.';
   el('start').textContent='Run again →';el('next').textContent='Finished';
  }else{until=performance.now()+1200;msg.textContent='Control '+index+' punched'}

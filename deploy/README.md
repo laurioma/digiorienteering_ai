@@ -17,8 +17,8 @@ and course exports outside the public directory.
 
 Run [courses.sql](courses.sql) once in a new Supabase database, then
 [courses-owner.sql](courses-owner.sql). An existing database needs only
-courses-owner.sql, which is safe to run again. It adds unpublishing and nickname
-changes, and limits each account to 10 courses and 40 MB of encoded data.
+courses-owner.sql, which is safe to run again. It adds unpublishing, nickname
+changes and day or night labels on times, and limits each account to 10 courses and 40 MB of encoded data.
 To change the limits, edit the `published>=10` and `40000000` check in
 `publish_course` and run the file again. Apply it before enabling sign-in.
 Until then the site works without the owner controls and account limits.

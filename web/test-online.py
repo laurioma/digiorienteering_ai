@@ -23,7 +23,7 @@ class Site:
         self.html, self.hang = html, set(hang)
         self.calls, self.waiting, self.errors, self.fail = [], [], [], {}
         self.public = [dict(id=forest, name='Forest', distance=900, controls=4, thumb='')]
-        self.owned, self.answer, self.prompts = [forest], '', []
+        self.owned, self.answer, self.prompts, self.scores = [forest], '', [], []
         self.context = browser.new_context()
         self.context.route('**/*', self.serve)
         if signed_in:
@@ -61,7 +61,7 @@ class Site:
         elif name == 'my_courses':
             body = [dict(id=v) for v in self.owned]
         elif name == 'course_scores':
-            body = []
+            body = self.scores
         elif name == 'course_data':
             body = payload
         elif name == 'save_time':
@@ -101,8 +101,8 @@ def hung_backend(browser, html):
     page.wait_for_selector('iframe')
     s.release()
     expect(page.locator('.card')).to_have_count(2)
-    page.frames[1].evaluate("parent.postMessage({type:'course-finished',elapsed:61234},'*')")
-    expect(page.locator('#finish')).to_have_text('Your time · 1:01.234')
+    page.frames[1].evaluate("parent.postMessage({type:'course-finished',elapsed:61234,night:true},'*')")
+    expect(page.locator('#finish')).to_have_text('Your time · 1:01.234 · ☾ Night')
     s.name('Nõmme')
     expect(page.locator('#notice')).to_have_text('')
     # A course that never downloads must not block running another one.
@@ -184,6 +184,23 @@ def unpublish(browser, html):
     s.close()
 
 
+def day_and_night(browser, html):
+    s = Site(browser, html, signed_in=True)
+    s.scores = [dict(runner='Mari', elapsed=5000, night=True), dict(runner='Jaan', elapsed=6000, night=False),
+                dict(runner='Early', elapsed=7000)]
+    s.page.goto(site)
+    expect(s.page.locator('#board small')).to_have_text(['☾ Night', '☀ Day', ''])
+    # An older database rejects the extra argument. The time must still be saved.
+    s.fail['save_time'] = (404, dict(code='PGRST202', message='Could not find the function', details=None, hint=None))
+    s.page.evaluate("id=>{localStorage.setItem('runner:'+id,'Mari')}", user['id'])
+    s.page.evaluate("id=>sessionStorage.setItem('finish:/',JSON.stringify({id,elapsed:5000,night:false,when:Date.now()}))", forest)
+    s.page.reload()
+    expect(s.page.locator('#notice')).to_contain_text('Could not find')
+    first, second = s.named('save_time')
+    assert first['night'] is False and 'night' not in second and second['milliseconds'] == 5000
+    s.close()
+
+
 def nickname(browser, html):
     s = Site(browser, html, signed_in=True)
     s.answer = ' Mari '
@@ -204,14 +221,14 @@ def pending_finish(browser, html):
     s.page.goto(site)
     expect(s.page.locator('#notice')).to_have_text('Offline')
     expect(s.page.locator('#list')).to_have_text('No courses yet. Make one in Fieldwork.')
-    s.page.evaluate("id=>sessionStorage.setItem('finish:/',JSON.stringify({id,elapsed:5000,when:Date.now()}))", 'nomme-v1')
+    s.page.evaluate("id=>sessionStorage.setItem('finish:/',JSON.stringify({id,elapsed:5000,night:true,when:Date.now()}))", 'nomme-v1')
     s.page.reload()
     expect(s.page.locator('#notice')).to_have_text('Offline')
     assert not s.named('save_time')
     s.fail.clear()
     s.page.reload()
     expect(s.page.locator('#hint')).to_have_text('Personal best · 0:05.000')
-    assert s.named('save_time') == [dict(course='nomme-v1', milliseconds=5000, nickname='Mari')]
+    assert s.named('save_time') == [dict(course='nomme-v1', milliseconds=5000, nickname='Mari', night=True)]
     assert s.page.evaluate("sessionStorage.getItem('finish:/')") is None
     s.close()
 
@@ -225,7 +242,7 @@ with tempfile.TemporaryDirectory(dir=root / 'Builds') as folder, sync_playwright
     html = home.read_text(encoding='utf8')
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),
                                  args=['--enable-unsafe-swiftshader'])
-    for test in hung_backend, shared_link, before_owner_sql, unpublish, nickname, pending_finish:
+    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish:
         test(browser, html)
         print(test.__name__, 'passed')
     browser.close()

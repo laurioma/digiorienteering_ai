@@ -8,7 +8,7 @@ for the release checklist.
 ## Next release
 
 - [ ] **Apply the owner functions.** Run [courses-owner.sql](deploy/courses-owner.sql)
-  on the existing Supabase database before enabling sign-in. It adds unpublishing,
+  on the existing Supabase database before enabling sign-in. It adds unpublishing, day and night labels,
   nickname changes and publishing limits.
 - [ ] **Enable Google sign-in.** The Supabase database and public Nõmme
   leaderboard reads were verified. Configure the Google web client and

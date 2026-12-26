@@ -56,9 +56,9 @@ adds the owner functions and publishing limits. The site calls these functions.
 |---|---|---|
 | `course_list` | Anyone | Published course summaries and thumbnails |
 | `course_data` | Anyone | Encoded compressed course payload for the chosen ID |
-| `course_scores` | Anyone | Ranked nickname and elapsed time pairs |
+| `course_scores` | Anyone | Ranked nicknames and times, each marked day, night or unknown |
 | `publish_course` | Google-authenticated player | Insert a new snapshot owned by the account |
-| `save_time` | Google-authenticated player | Keep the lower elapsed time for the course and account |
+| `save_time` | Google-authenticated player | Keep the lower elapsed time for the course and account, and whether it was run by day or night |
 | `my_courses` | Signed-in player | IDs of the account's published courses |
 | `unpublish_course` | Course owner | Delete the course and all its times |
 | `rename_runner` | Signed-in player | Change the nickname on all the account's times |
@@ -102,5 +102,6 @@ player completed a run legitimately.
 | Google sign-in is not enabled yet | Check the provider settings and the Auth settings request. |
 | Online courses are not responding | Check the Supabase project status and the `course_list` request. Local courses still run. |
 | Publishing limit reached | The account has 10 courses or would exceed 40 MB. Unpublish one first. |
+| Times have no Day or Night label | They were saved before `courses-owner.sql` was run. |
 | No **Unpublish** or **Change nickname** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |
 | No times yet | A successful leaderboard query returned no scores for that course. |
