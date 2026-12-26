@@ -2,7 +2,7 @@ const degrees=(x,y)=>(Math.round(Math.atan2(x,-y)*180/Math.PI)+360)%360;
 const format=n=>String(n).padStart(3,'0')+'°';
 export function compass(view){
  const el=id=>document.getElementById(id);
- const dial=el('dial'),rose=el('rose'),target=el('target'),readout=el('azimuth');
+ const dial=el('dial'),rose=el('rose'),target=el('target');
  let course=null,heading=0,origin,end,hover,setting=false;
  for(let n=0;n<360;n+=5){
   const group=document.createElementNS(rose.namespaceURI,'g');
@@ -26,17 +26,24 @@ export function compass(view){
   if(bearing!=null){
    const delta=(bearing-angle+540)%360-180;
    target.setAttribute('transform','rotate('+delta+')');
-   readout.textContent=setting?format(bearing):format(course)+' '+(Math.abs(delta)<=1?'✓':(delta<0?'← ':'→ ')+Math.abs(delta)+'°')+' ×';
-  }else readout.textContent=setting?'North up':'Lock '+format(angle);
+  }
+  const label=bearing==null?'Compass. Drag to set a bearing.':'Compass. Bearing '+format(bearing);
+  if(dial.getAttribute('aria-label')!==label)dial.setAttribute('aria-label',label);
  }
  function set(value){course=value;update(heading)}
- readout.onclick=()=>set(course===null?heading:null);
  function aim(e){
   const r=dial.getBoundingClientRect();
   const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
-  set(Math.hypot(x,y)<8?heading:(heading+degrees(x,y))%360);
+  if(Math.hypot(x,y)<r.width*.14)return false;
+  set((heading+degrees(x,y))%360);
+  return true;
  }
- dial.onpointerdown=e=>{if(e.button!==0||setting)return;dial.setPointerCapture(e.pointerId);aim(e)};
+ // The centre locks the current heading, or clears a bearing that is already set.
+ dial.onpointerdown=e=>{
+  if(e.button!==0||setting)return;
+  if(aim(e))dial.setPointerCapture(e.pointerId);
+  else set(course===null?heading:null);
+ };
  dial.onpointermove=e=>{if(dial.hasPointerCapture(e.pointerId))aim(e)};
  const line=el('measure'),hint=el('mapHint'),sheet=el('sheet'),instrument=el('compass');
  function bounds(){

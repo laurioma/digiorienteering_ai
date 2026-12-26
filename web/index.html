@@ -33,14 +33,12 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 #compass{position:fixed;left:2vw;top:15vh;width:clamp(115px,19vh,166px);z-index:2;display:none;filter:drop-shadow(0 3px 6px #0005)}
 .running #compass{display:block}
 #dial{display:block;width:100%;touch-action:none;cursor:crosshair;font:bold 12px system-ui}
-#azimuth{font-size:13px;padding:7px 2px;margin-top:3px}
 #measure{position:absolute;height:3px;background:#bc006c;box-shadow:0 0 0 1px white;transform-origin:left center;pointer-events:none;z-index:3}
 #map-view{position:relative}
 #measure:before,#measure:after{content:"";position:absolute;top:-5px;width:9px;height:9px;border:2px solid white;border-radius:50%;background:#bc006c}
 #measure:before{left:-6px}#measure:after{right:-6px}
 .setting #compass{pointer-events:none;width:clamp(90px,14vh,130px);transform:translate(-50%, -50%);aspect-ratio:1}
 .setting #dial circle:first-child{fill:#10383155}
-.setting #azimuth{position:absolute;left:20%;width:60%;top:100%;padding:2px}
 .setting #map-view,.setting #map-view:active{cursor:crosshair}
 .setting #mapHint{font-weight:bold;color:#940056}
 .running canvas{cursor:crosshair}
@@ -67,7 +65,7 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .touch.running #map img{max-height:calc(100dvh - 280px)}
 .touch aside{top:60px;bottom:auto;max-width:min(410px,92vw);max-height:calc(100dvh - 76px);overflow:auto}
 .touch #msg{bottom:152px;max-width:94vw;white-space:normal}
-@media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch #azimuth{font-size:11px;padding:4px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;width:min(65vw,110vh);max-height:calc(100dvh - 20px)}.touch.running #map img{max-height:calc(100dvh - 156px)}}
+@media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;width:min(65vw,110vh);max-height:calc(100dvh - 20px)}.touch.running #map img{max-height:calc(100dvh - 156px)}}
 @media(max-height:500px){.touch:not(.finished) aside{padding:12px 18px}.touch:not(.finished) h1{font-size:26px;margin:2px 0 4px}.touch:not(.finished) aside p{font-size:12.5px;line-height:1.35;margin:6px 0}.touch:not(.finished) #daylight legend{display:none}.touch:not(.finished) #start{padding:12px;margin-top:4px}}
 #track{position:absolute;pointer-events:none}
 .track-outline{fill:none;stroke:white;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
@@ -85,13 +83,12 @@ body.finished{overflow:auto}
 <header><i></i><span id="place"></span></header>
 <div id="hud"><span id="bearing">N 000°</span> · <span id="next">Control 1</span> · <span id="time">00:00</span></div>
 <div id="compass">
-<svg id="dial" viewBox="-80 -80 160 160" text-anchor="middle" aria-label="Set azimuth by dragging the compass">
+<svg id="dial" viewBox="-80 -80 160 160" text-anchor="middle" aria-label="Compass. Drag to set a bearing.">
 <circle r="71" fill="#102e27ed" stroke="#e9ecd6" stroke-width="3"/>
 <g id="rose"><path d="M0 -40L7 0H-7Z" fill="#ff4939"/><path d="M0 40L7 0H-7Z" fill="white"/></g>
 <circle r="5" fill="#172f29" stroke="#eee"/>
 <path d="M-6 -80H6L0 -69Z" fill="white"/>
-<g id="target" stroke="#caff58" stroke-width="3"><path d="M0 -70V-12" stroke-dasharray="4 4"/><path d="M-6 -63L0 -72L6 -63" fill="none"/></g></svg>
-<button id="azimuth" title="Lock current heading or clear target"></button></div>
+<g id="target" stroke="#caff58" stroke-width="3"><path d="M0 -70V-12" stroke-dasharray="4 4"/><path d="M-6 -63L0 -72L6 -63" fill="none"/></g></svg></div>
 <div id="map"><b><span id="title"></span><span>↑ N</span></b>
 <div id="map-view"><div id="measure" hidden></div><img id="sheet" draggable="false" alt="Orienteering course map" src="data:image/png;base64,__PNG__">
 <svg id="track" hidden aria-label="Your completed track"><path class="track-outline" vector-effect="non-scaling-stroke"/><path class="track-line" vector-effect="non-scaling-stroke"/></svg></div>

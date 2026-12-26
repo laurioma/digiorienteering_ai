@@ -76,8 +76,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     page.mouse.move(x+80,y)
     assert centre() == fixed
     page.mouse.click(x+80,y)
-    azimuth = preview.locator('#azimuth')
-    assert '090°' in azimuth.inner_text()
+    assert '090°' in dial.get_attribute('aria-label')
     page.keyboard.press('b')
     preview.locator('#map').wait_for(state='hidden')
     page.keyboard.down('ArrowRight')
@@ -85,7 +84,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
         preview.locator('#bearing:not(:has-text("000°"))').wait_for(timeout=4000)
     finally:
         page.keyboard.up('ArrowRight')
-    assert '090°' in azimuth.inner_text()
+    assert '090°' in dial.get_attribute('aria-label')
     page.keyboard.press('m')
     preview.locator('#map').wait_for()
     page.click('#play')

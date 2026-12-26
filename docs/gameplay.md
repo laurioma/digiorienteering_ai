@@ -18,6 +18,7 @@ The first numbered flag is the first target.
 | Choosing origin | Move mouse, then click | Compass follows the pointer, then pins to the estimated position |
 | Choosing destination | Aim and click again | Preview the direction, then retain the selected azimuth |
 | Bearing set | Click another point or press B | Start another measurement or resume with the bearing retained |
+| Running | Drag the compass, or click its centre | Set a bearing, or lock the current heading and clear it again |
 | Active course | R | Restart at the spawn and clear progress, timer and bearing |
 
 [preview.js](../web/preview.js) separates a single click from a double-click

@@ -87,9 +87,13 @@ with sync_playwright() as pw:
         top = sheet["y"] + (sheet["height"] - side) / 2
         page.touchscreen.tap(left + side * .3, top + side * .45)
         page.touchscreen.tap(left + side * .7, top + side * .45)
-        expect(page.locator("#azimuth")).to_contain_text("090°")
+        expect(page.locator("#dial")).to_have_attribute("aria-label", "Compass. Bearing 090°")
         page.locator("#touch-bearing").tap()
         expect(page.locator("#map")).to_be_hidden()
+        dial = page.locator("#dial")
+        for label in ["Compass. Drag to set a bearing.", "Compass. Bearing "]:
+            dial.tap()
+            assert dial.get_attribute("aria-label").startswith(label), dial.get_attribute("aria-label")
         assert page.locator("#touch-actions button").count() == 2
         page.keyboard.press("r")
         page.locator('#bearing:has-text("000°")').wait_for()
