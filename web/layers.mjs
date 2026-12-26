@@ -1,6 +1,7 @@
 import {canvas} from './images.mjs';
 import {suggestCourse} from './world.mjs';
 import {contours} from './survey.mjs';
+import {symbols} from './details.mjs';
 
 export const size=1024;
 const palette=['#fcfcf5','#ffce63','#bbe695','#79bf72','#6ac3ed','#433a33','#686462'];
@@ -15,6 +16,7 @@ export function compose(area,layers){
   const elevation=layers.find(l=>l.elevation)?.elevation;
   const visibleTrees=trees.filter(t=>!t.mapOnly);
   const lines=collect('lines'),roads=lines.filter(l=>l.kind==='road');
+  const fixtures=collect('fixtures');
   const paths=roads.map(l=>l.points);
   function paint(points,type,width=0,rings=[points]){
     for(const ctx of [c,m]){
@@ -48,6 +50,7 @@ export function compose(area,layers){
     c.strokeStyle='#222';c.lineWidth=2;c.strokeRect(p.x-4,p.y-4,8,8);
     c.fillStyle='#222';c.fillRect(p.x-1,p.y-1,2,2);
   }
+  symbols(c,lines,fixtures);
   for(const p of trees.filter(t=>!t.crown)){
     c.beginPath();c.arc(p.x,p.y,4,0,Math.PI*2);c.strokeStyle='#237949';c.lineWidth=2;c.stroke();
   }
@@ -65,7 +68,7 @@ export function compose(area,layers){
   function world(course){
     if(course.length<2)throw Error('Place a start and finish first.');
     const point=p=>({x:p.x/scale,z:(size-p.y)/scale});
-    const features=roads.map(f=>({kind:'line',symbol:f.width<2?506000:505000,width:f.width,points:f.points.map(point)}));
+    const features=roads.map(f=>({kind:'line',symbol:f.width<2?506000:505000,width:f.width,surface:f.surface,bridge:f.bridge,points:f.points.map(point)}));
     for(const p of rocks)features.push({kind:'point',symbol:p.kind==='Kivihunnik'?204000:206000,height:p.height,points:[point(p)]});
     const values=[];
     for(let y=size-1;y>0;y-=2)for(let x=0;x<size;x+=2){
@@ -75,6 +78,8 @@ export function compose(area,layers){
     return {name:'Fieldwork · '+area.lat.toFixed(5)+', '+area.lon.toFixed(5),width:area.metres,height:area.metres,
       sources:layers.map(l=>l.source),credits:layers.map(l=>l.credit).join(' · '),centre:area,
       spawn:point(course[0]),controls:course.slice(1).map(point),features,
+      fixtures:fixtures.map(p=>({...point(p),kind:p.kind})),
+      details:lines.filter(l=>l.kind!=='road').map(l=>({...l,points:l.points.map(point)})),
       elevation,interval:elevation?2.5:undefined,
       trees:visibleTrees.map(p=>({...point(p),height:p.height,crown:p.crown,conifer:p.conifer,year:p.year})),
       buildings:buildings.map(f=>({height:f.height,points:f.points.map(point),faces:f.faces,kind:f.kind})),

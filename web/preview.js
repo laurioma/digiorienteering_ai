@@ -1,4 +1,5 @@
 import {compass} from './compass.js';
+import {detailModels,surfaces} from './details.mjs';
 import {speedKmh} from './movement.mjs';
 import * as T from 'three';
 const el=id=>document.getElementById(id);
@@ -89,7 +90,7 @@ for(let row=0;row<chunks;row++)for(let col=0;col<chunks;col++){
  const mesh=new T.Mesh(ground,groundMaterial);
  mesh.userData.cell=chunks>1;scene.add(mesh);
 }
-const obstacles=new Map(),ribbon=[];
+const obstacles=new Map(),ribbon=[],roadColors=[];
 function obstacle(x,z,r){
  const key=Math.floor(x/12)+','+Math.floor(z/12);
  if(!obstacles.has(key))obstacles.set(key,[]);
@@ -114,6 +115,12 @@ function tree({x,z,height,crown:width,conifer}){
  }
 }
 world.trees.forEach(tree);
+const wires=detailModels({world,add,box,log,crown,at,tree,obstacle,surface,rand});
+if(wires.length){
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(wires,3));
+ scene.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x323736})));
+}
 const walls=new T.MeshLambertMaterial({color:0xb69274,side:T.DoubleSide});
 const roof=new T.MeshLambertMaterial({color:0x73544a,side:T.DoubleSide});
 // CityGML faces may be nearly vertical. Project each face onto the plane
@@ -215,7 +222,9 @@ for(const f of features){
  }
  if(f.kind==='line'&&s>=504&&s<=509){
   for(let i=1;i<p.length;i++){
-   const a=p[i-1],b=p[i],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz),n=g?Math.ceil(L/1.2):Number(L>0);
+   const a=p[i-1],b=p[i],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);
+   const n=Math.ceil(L/(f.surface==='steps'?.38:1.2));
+   const color=new T.Color(f.bridge?0x926947:surfaces[f.surface]??0xb3996d);
    for(let j=0;j<n;j++){
     const width=f.width?f.width/2:s<=505?1.2:.69;
     function edge(t,side){
@@ -225,14 +234,20 @@ for(const f of features){
     const t0=(j===0?-.3/L:j/n),t1=j+1===n?1+.3/L:(j+1)/n;
     const left=edge(t0,-1),right=edge(t0,1),endLeft=edge(t1,-1),endRight=edge(t1,1);
     ribbon.push(...left,...right,...endLeft,...right,...endRight,...endLeft);
+    for(let k=0;k<6;k++)roadColors.push(color.r,color.g,color.b);
+    if(f.surface==='steps'||f.bridge){
+     const x=a.x+dx*j/n,z=a.z+dz*j/n;
+     add('tread',box,x,at(x,z)+.07,z,.13,.09,width*2,0x64594e,Math.atan2(dz,dx));
+    }
    }
   }
  }
 }
 const trail=new T.BufferGeometry();
 trail.setAttribute('position',new T.Float32BufferAttribute(ribbon,3));
+trail.setAttribute('color',new T.Float32BufferAttribute(roadColors,3));
 trail.computeVertexNormals();
-scene.add(new T.Mesh(trail,new T.MeshLambertMaterial({color:0xb3996d,side:T.DoubleSide})));
+scene.add(new T.Mesh(trail,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
 // A surveyed trunk or boulder can occupy the precise control coordinate.
 // Keep the navigation and punch coordinates intact and mount the flag beside it.
 function flagSite(p,start=false){

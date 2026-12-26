@@ -55,6 +55,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
         assert world['elevation']['cols'] == 501
         assert max(world['elevation']['values']) - min(world['elevation']['values']) > 30
         assert world['fences'] and world['buildings'][0]['faces']
+        assert {'bench','waste_basket'} <= {p['kind'] for p in world['fixtures']}
+        assert {'paved','trail','steps'} <= {p.get('surface') for p in world['features']}
         assert world['features'] and world['buildings']
         assert 0 in world['land']['values']
 

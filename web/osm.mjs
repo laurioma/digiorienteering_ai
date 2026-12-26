@@ -11,7 +11,10 @@ export function queryFor(lat,lon,metres){
   const box=[lat-r/dy,lon-r/dx,lat+r/dy,lon+r/dx].map(n=>n.toFixed(7)).join(',');
   return '[out:json][timeout:20][bbox:'+box+'];('+
     'way[highway];way[building];way[landuse];way[natural];way[waterway];way[leisure];'+
-    'way[barrier~"^(fence|wall|retaining_wall)$"];node[man_made~"^(tower|mast|chimney)$"];'+
+    'way[barrier~"^(fence|wall|retaining_wall|hedge)$"];node[man_made~"^(tower|mast|chimney)$"];'+
+    'node[amenity~"^(bench|waste_basket|shelter)$"];node[highway~"^(street_lamp|bus_stop|stop)$"];'+
+    'node[information=guidepost];node[leisure=picnic_table];node[traffic_sign];'+
+    'node[barrier~"^(gate|lift_gate|bollard|kissing_gate)$"];node[power~"^(tower|pole)$"];way[power~"^(line|minor_line)$"];'+
     'rel[natural~"^(water|wood|scrub)$"];rel[landuse=forest];'+
     'node[natural~"^(tree|stone|rock)$"];);out geom;';
 }
@@ -82,7 +85,7 @@ export function rings(parts){
 export function osmLayer(area,data){
   validate(data);
   const {point}=projection(area);
-  const layer={source:'OpenStreetMap',credit,areas:[],lines:[],buildings:[],trees:[],rocks:[],fences:[],landmarks:[]};
+  const layer={source:'OpenStreetMap',credit,areas:[],lines:[],buildings:[],trees:[],rocks:[],fences:[],landmarks:[],fixtures:[]};
   const inside=p=>p.x>=0&&p.x<1024&&p.y>=0&&p.y<1024;
   for(const item of data.elements){
     const t=item.tags||{},id=item.id;
@@ -96,6 +99,10 @@ export function osmLayer(area,data){
     if(item.type==='node'){
       const p=point(item);
       if(inside(p)){
+        const fixture=t.power==='tower'?'pylon':t.power==='pole'?'pole':
+          t.information==='guidepost'?'guidepost':t.leisure==='picnic_table'?'picnic_table':
+          t.traffic_sign?'sign':t.barrier||t.highway||t.amenity;
+        if(fixture)layer.fixtures.push({...p,kind:fixture});
         if(t.natural==='tree')layer.trees.push({...p,id});
         if(['stone','rock'].includes(t.natural))layer.rocks.push({...p,id});
         const kind={tower:'Torn',mast:'Sidemast',chimney:'Korsten'}[t.man_made];
@@ -107,14 +114,22 @@ export function osmLayer(area,data){
     if(points.length<2)continue;
     const a=points[0],b=points.at(-1);
     const closed=points.length>=4&&a.x===b.x&&a.y===b.y;
-    if(t.building&&t.building!=='no'&&closed){
+    if(['line','minor_line'].includes(t.power)||t.natural==='tree_row'||t.barrier==='hedge'){
+      const kind=t.power||t.natural||'hedge';
+      for(const path of clipWay(points,1024))layer.lines.push({kind,points:path});
+    }else if(t.building&&t.building!=='no'&&closed){
       if(points.some(inside))layer.buildings.push({id,points,height:Math.min(120,Math.max(2,parseFloat(t.height)||Number(t['building:levels'])*3||6))});
     }else if(['fence','wall','retaining_wall'].includes(t.barrier)){
       for(const path of clipWay(points,1024))layer.fences.push({kind:t.barrier==='fence'?'Piirdeaed':'Müür',points:path});
     }else if(t.highway&&t.area!=='yes'&&!['construction','proposed'].includes(t.highway)){
       const width=['footway','path','steps','bridleway'].includes(t.highway)?1.4:
         ['track','cycleway','service'].includes(t.highway)?2.5:5;
-      for(const path of clipWay(points,1024))layer.lines.push({id,points:path,width,kind:'road'});
+      const surface=t.highway==='steps'?'steps':
+        ['gravel','fine_gravel','compacted','pebblestone'].includes(t.surface)?'gravel':
+        ['asphalt','paved','concrete','paving_stones'].includes(t.surface)?'paved':
+        ['dirt','earth','ground','unpaved','sand','grass'].includes(t.surface)||width<2?'trail':
+        t.highway==='track'?'gravel':'paved';
+      for(const path of clipWay(points,1024))layer.lines.push({id,points:path,width,kind:'road',surface,bridge:!!t.bridge&&t.bridge!=='no'});
     }else if(t.waterway&&t.waterway!=='riverbank'){
       for(const path of clipWay(points,1024))layer.lines.push({id,points:path,width:t.waterway==='river'?6:2,kind:'water'});
     }else if(closed){
