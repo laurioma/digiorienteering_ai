@@ -31,11 +31,14 @@ jobs:
       - run: npm --prefix web test
       - run: python -m unittest discover -s tools
       - run: npm --prefix web run studio
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
       - name: Stage Fieldwork and redirect existing links
         run: |
           mkdir -p _site/studio _site/play
-          cp Fieldwork.html _site/index.html
-          cp deploy/redirect.html _site/studio/index.html
+          cp Builds/Home.html _site/index.html
+          cp Fieldwork.html _site/studio/index.html
           cp deploy/redirect.html _site/play/index.html
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,0 +1,41 @@
+"""Browser smoke test against npm start, using an isolated guest profile."""
+import os
+import json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),
+                                 args=['--enable-unsafe-swiftshader'])
+    page = browser.new_page()
+    page.set_default_timeout(10000)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto('http://127.0.0.1:5181/')
+    assert page.inner_text('.card strong') == 'Nõmme'
+    page.click('nav a')
+    page.wait_for_selector('#objects:not(:empty)')
+    session = dict(version=2, area=dict(lat=59.38, lon=24.67, metres=500),
+                   extract=json.loads((root/'web/nomme.json').read_text(encoding='utf8')),
+                   course=[dict(x=500,y=500),dict(x=502,y=502)])
+    page.set_input_files('#file',dict(name='short.fieldwork',mimeType='application/json',
+                                      buffer=json.dumps(session).encode()))
+    page.wait_for_selector('#summary:has-text("0 controls")')
+    page.click('#save')
+    page.fill('#mapName','Short sprint')
+    page.click('#confirmSave')
+    page.wait_for_selector('#name:has-text("Short sprint")')
+    page.reload()
+    assert page.inner_text('#name') == 'Short sprint'
+    page.click('#run')
+    page.frame_locator('iframe').locator('#start').click()
+    page.keyboard.press('f')
+    page.wait_for_selector('#result')
+    assert page.is_hidden('#submit')
+    page.fill('#search','Nõmme')
+    assert page.inner_text('#name') == 'Nõmme'
+    assert page.is_hidden('#result')
+    assert not errors, errors
+    print('Save, reload, guest finish and map search passed.')
+    browser.close()

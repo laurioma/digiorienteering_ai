@@ -1,3 +1,5 @@
+import {drawCourse} from './course.mjs';
+import {saveMap,record} from './library.mjs';
 import {zipSync,strToU8,gunzipSync,strFromU8} from 'fflate';
 import {canvas,decode} from './images.mjs';
 import {compose,size} from './layers.mjs';
@@ -19,10 +21,6 @@ let ox=0,oy=0,k=1,history=[],revision=0;
 function say(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error)}
 function hideGame(){
   frame.hidden=true;frame.removeAttribute('srcdoc');$('play').textContent='▶  Run 3D';
-}
-function line(c,points,width,color){
-  c.lineWidth=width;c.lineJoin=c.lineCap='round';c.strokeStyle=color;
-  c.beginPath();for(const p of points)c.lineTo(p.x,p.y);c.stroke();
 }
 function snapshot(){
   hideGame();history.push(structuredClone(state.course));if(history.length>35)history.shift();
@@ -178,37 +176,6 @@ async function openFile(file){
 $('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
 document.ondragover=e=>e.preventDefault();
 document.ondrop=e=>{e.preventDefault();if(!document.querySelector('dialog[open]'))openFile(e.dataTransfer.files[0])};
-function drawCourse(c){
-  const {course:route,box,rocks}=state;
-  const r=Math.max(2,Math.min(box.w,box.h)*.023);
-  c.save();
-  c.fillStyle='#192124';
-  for(const p of rocks){c.beginPath();c.arc(p.x,p.y,r*.2,0,2*Math.PI);c.fill()}
-  const purple='#b10076';
-  for(let i=1;i<route.length;i++){
-    const a=route[i-1],b=route[i],d=dist(a,b);
-    if(d<2*r)continue;
-    const dx=r*(b.x-a.x)/d,dy=r*(b.y-a.y)/d;
-    line(c,[{x:a.x+dx,y:a.y+dy},{x:b.x-dx,y:b.y-dy}],r*.12,purple);
-  }
-  c.font='bold '+r*1.45+'px sans-serif';c.textAlign='center';c.textBaseline='middle';
-  route.forEach(({x,y},i)=>{
-    c.strokeStyle=purple;c.lineWidth=r*.16;
-    if(i===0){
-      const theta=route[1]?Math.atan2(route[1].y-y,route[1].x-x):0;
-      line(c,[0,1,2,3].map(n=>({x:x+1.25*r*Math.cos(theta+n*2*Math.PI/3),y:y+1.25*r*Math.sin(theta+n*2*Math.PI/3)})),r*.16,purple);
-    }else{
-      c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();
-      if(i===route.length-1){c.beginPath();c.arc(x,y,r*.67,0,Math.PI*2);c.stroke()}
-      else{
-        const tx=x+(x>box.x+.93*box.w?-1:1)*1.6*r,ty=y+(y<box.y+2*r?1:-1)*r;
-        c.strokeStyle='white';c.fillStyle=purple;c.strokeText(i,tx,ty);c.fillText(i,tx,ty);
-      }
-    }
-  });
-  c.restore();
-}
-
 function fit(){
   if(!state)return;
   k=Math.max(.02,Math.min(view.clientWidth-38,view.clientHeight-85)/size);
@@ -220,7 +187,7 @@ function draw(){
   view.width=Math.round(view.clientWidth*d);view.height=Math.round(view.clientHeight*d);
   ctx.setTransform(k*d,0,0,k*d,ox*d,oy*d);
   ctx.beginPath();ctx.rect(0,0,size,size);ctx.clip();
-  paper(ctx);if(markers)drawCourse(ctx);
+  paper(ctx);if(markers)drawCourse(ctx,state);
   $('zoom').textContent=Math.round(k*100)+'%';
 }
 function zoom(f,x=view.clientWidth/2,y=view.clientHeight/2){
@@ -260,7 +227,7 @@ $('suggest').onclick=()=>{snapshot();state.course=scene.suggest();setMode('pan')
 function create(){
   const world=scene.world(state.course);
   const sheet=canvas(size,size),c=sheet.getContext('2d');
-  paper(c);drawCourse(c);
+  paper(c);drawCourse(c,state);
   c.fillStyle='#fffe';c.fillRect(0,size-24,size,24);
   c.font='15px sans-serif';c.fillStyle='#123a32';c.fillText(world.credits,8,size-7,size-16);
   return {image:sheet.toDataURL().split(',')[1],data:JSON.stringify(world)};
@@ -293,6 +260,27 @@ function generate(action){
       }
     }
   }catch(e){say(e.message,true);console.error(e)}
+}
+if(location.protocol.startsWith('http')){
+  $('library').hidden=$('save').hidden=false;
+  $('save').onclick=()=>{
+    if(state.course.length<2)return say('Place a start and finish first.',true);
+    $('mapName').value=extract===sample?'Nõmme':state.name;
+    $('saveDialog').showModal();$('mapName').select();
+  };
+  $('saveForm').onsubmit=async e=>{
+    e.preventDefault();
+    const name=$('mapName').value.trim();
+    if(!name)return;
+    $('confirmSave').disabled=true;
+    try{
+      const {image,data}=create();
+      const map=await record(crypto.randomUUID(),name,image,JSON.parse(data));
+      await saveMap(map);
+      location.href='../?map='+map.id;
+    }catch(error){$('saveError').textContent=error.message}
+    finally{$('confirmSave').disabled=false}
+  };
 }
 $('play').onclick=()=>frame.hidden?generate('play'):hideGame();
 $('export').onclick=()=>$('exportMenu').hidden=!$('exportMenu').hidden;

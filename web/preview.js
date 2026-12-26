@@ -378,7 +378,9 @@ function punch(){
  if(++index===controls.length){
   active=false;panel.hidden=false;foot.hidden=true;map.hidden=false;msg.hidden=true;fitMap();
   document.body.classList.remove('running');el('tag').textContent='COURSE COMPLETE';
-  el('heading').textContent=el('time').textContent=clock(performance.now()-start);
+  const elapsed=Math.max(1,Math.round(performance.now()-start));
+  el('heading').textContent=el('time').textContent=clock(elapsed);
+  if(parent!==window)parent.postMessage({type:'course-finished',elapsed},'*');
   el('intro').textContent='All '+controls.length+' flags punched. Try a different route to improve your time.';
   el('start').textContent='Run again →';el('next').textContent='Finished';
  }else{until=performance.now()+1200;msg.textContent='Control '+index+' punched'}

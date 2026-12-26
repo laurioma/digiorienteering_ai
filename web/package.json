@@ -1,12 +1,13 @@
 {
   "private": true,
   "scripts": {
-    "start": "node serve.mjs",
+    "start": "npm run studio && node serve.mjs",
     "build": "esbuild preview.js --bundle --minify --outfile=preview.bundle.js",
     "studio": "npm run build && node package-studio.mjs",
     "test": "node --test test-*.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
     "fflate": "0.8.2",
     "leaflet": "1.9.4",
     "pdfjs-dist": "5.4.624",

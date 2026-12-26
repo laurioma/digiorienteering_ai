@@ -1,12 +1,18 @@
 # Fieldwork · Orienteering simulator
 
-[Open Fieldwork](https://laurioma.github.io/digiorienteering_ai/) · [Offline studio](Fieldwork.html) · [Hosting guide](deploy/README.md)
+[Map browser](https://laurioma.github.io/digiorienteering_ai/) · [Fieldwork](https://laurioma.github.io/digiorienteering_ai/studio/) · [Offline studio](Fieldwork.html) · [Hosting guide](deploy/README.md)
 
 Generate a course from OpenStreetMap, align an optional navigation image, and run in 3D.
 The Nõmme sample includes surveyed terrain, vegetation and structures. Uncheck
 **Use Estonian survey data** before loading it to compare with OSM alone.
 
-Run `npm --prefix web start` with Node 22.13+ and open [local Fieldwork](http://127.0.0.1:5181/).
+Open **Fieldwork** from the map browser. **Save map** adds a playable snapshot to
+**My maps** in this browser. Export a session separately for editing or backup.
+On a connected site, **Publish map** shares the course and its map image.
+Everyone can run as a guest. After finishing a public course, sign in with
+Google to save your best time under a nickname.
+
+Run `npm --prefix web ci` once, then `npm --prefix web start` with Node 22.13+ and open [local Fieldwork](http://127.0.0.1:5181/).
 The local server requests only the chosen geographic area from the public Overpass
 API. Standalone pages try Overpass directly, subject to browser and service restrictions.
 

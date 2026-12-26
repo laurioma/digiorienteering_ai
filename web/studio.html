@@ -44,15 +44,20 @@ dialog input[type=number]{width:118px}
 #align label span{width:80px}#align output{min-width:60px;text-align:right}
 a{color:inherit}#source{font-size:13px;font-weight:600}
 #filename{font-size:13px}#attribution{font-size:11px}
+@media(max-width:850px){header{flex-wrap:wrap;height:auto;padding:8px}header b{display:none}}
 </style></head>
 <body>
 <header>
 <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path fill="#d4f48a" d="M1 7 12 3v26L1 33zM14 3l10 4v26l-10-4zM26 7l9-4v26l-9 4z"/><circle cx="18" cy="18" r="7" stroke="#103e34" stroke-width="2.5" fill="none"/></svg>
-<b>Fieldwork</b><small>Orienteering map studio</small>
+<b>Fieldwork</b><a id="library" hidden href="../" style="color:white">Maps</a>
 <button class="push" id="openWorld">OpenStreetMap</button>
 <label class="button" for="file">Open image</label><input id="file" type="file" hidden accept="image/*,.pdf,.tif,.tiff,.fieldwork">
-<button id="play">▶ &nbsp;Run 3D</button><button class="primary" id="export">Export &nbsp;↓</button>
+<button id="play">▶ &nbsp;Run 3D</button><button hidden class="primary" id="save">Save map</button><button id="export">Export &nbsp;↓</button>
 </header>
+<dialog id="saveDialog"><form id="saveForm"><h2>Save to My maps</h2>
+<label>Map name <input required maxlength="70" id="mapName"></label>
+<p>This playable course will appear in the map browser on this device. Export a Fieldwork session to keep an editable copy.</p>
+<p id="saveError" role="alert"></p><div class="row"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary" id="confirmSave">Save map</button></div></form></dialog>
 <dialog id="picker">
 <h2>Choose an OpenStreetMap area</h2>
 <p>Drag the map or click to centre the pink square. Scroll to zoom.</p>

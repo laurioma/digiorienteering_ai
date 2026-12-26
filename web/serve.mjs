@@ -24,9 +24,10 @@ createServer(async(req,res)=>{
   function fail(code){res.writeHead(code);res.end()}
   if(req.method!=='GET'||req.headers.host!=='127.0.0.1:5181'||req.headers['sec-fetch-site']==='cross-site')return fail(403);
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
-  if(req.url==='/'){
+  const path=req.url.split('?')[0];
+  if(path==='/'||path==='/studio/'){
     try{
-      const studio=await readFile(new URL('../Fieldwork.html',import.meta.url));
+      const studio=await readFile(new URL(path==='/'?'../Builds/Home.html':'../Fieldwork.html',import.meta.url));
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
       return res.end(studio);
     }catch{return fail(500)}

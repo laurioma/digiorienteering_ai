@@ -1,12 +1,11 @@
 # Host Fieldwork
 
 [GitHub Pages](https://laurioma.github.io/digiorienteering_ai/) serves the
-self-contained studio at the project root. Legacy bookmarks under /studio/
-and /play/ redirect there.
+map browser at the project root. Fieldwork lives at /studio/ and /play/ redirects home.
 
 The [Pages workflow](../.github/workflows/pages.yml) runs the JavaScript and
-Python tests on pushes to main, builds Fieldwork and publishes only the studio
-and redirect pages. Use [Actions](https://github.com/laurioma/digiorienteering_ai/actions)
+Python tests on pushes to main, builds Fieldwork and publishes the map browser, studio
+and redirect page. Use [Actions](https://github.com/laurioma/digiorienteering_ai/actions)
 to review or rerun a deployment. Select GitHub Actions as the Pages source.
 
 The default Nõmme sample is embedded. Other public map selections query
@@ -14,13 +13,34 @@ Overpass directly. The optional regional cache is local to the development
 server and is excluded from static deployment. Keep private maps, credentials,
 and course exports outside the public directory.
 
+## Shared courses and best times
+
+Run [courses.sql](courses.sql) once in a new Supabase database. Enable only
+[Google login](https://supabase.com/docs/guides/auth/social-login/auth-google).
+Configure the Google web client with the callback URL shown by Supabase.
+Keep the Google client secret in Supabase. Set the Supabase site URL and
+allowed redirect URL to `https://laurioma.github.io/digiorienteering_ai/`
+and allow `http://127.0.0.1:5181/` for local tests.
+
+Set GitHub Actions repository variables `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` or use those environment variables for local builds.
+Use only a public publishable key. Rebuild after setting them. Without these
+values the site supports device-local saves and guest runs.
+
+Publishing stores a compressed snapshot in Postgres (12 MB encoded limit).
+The leaderboard trusts browser-reported times. It checks identity and keeps
+each person's fastest time, but cannot verify gameplay. Change the built-in
+course ID in both the database and home.mjs if its route changes.
+
 ## Run on a Linux server
 
 From the repository root after building the studio, use Docker Compose v2.
 
 ~~~sh
 install -d -m 755 deploy/public
-install -m 644 Fieldwork.html deploy/public/index.html
+install -d -m 755 deploy/public/studio
+install -m 644 Builds/Home.html deploy/public/index.html
+install -m 644 Fieldwork.html deploy/public/studio/index.html
 chmod 644 deploy/nginx.conf
 docker compose -f deploy/compose.yaml up -d
 curl -fI http://127.0.0.1:8080/
