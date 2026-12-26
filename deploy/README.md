@@ -9,8 +9,8 @@ and redirect page. Use [Actions](https://github.com/laurioma/digiorienteering_ai
 to review or rerun a deployment. Select GitHub Actions as the Pages source.
 
 The default Nõmme sample is embedded. Other public map selections query
-Overpass directly. The optional regional cache is local to the development
-server and is excluded from static deployment. Keep private maps, credentials,
+Overpass directly. Pages serves a separate survey pack for central Nõmme.
+The larger regional cache stays on the development server. Keep private maps, credentials,
 and course exports outside the public directory.
 
 ## Shared courses and best times
@@ -22,10 +22,12 @@ Keep the Google client secret in Supabase. Set the Supabase site URL and
 allowed redirect URL to `https://laurioma.github.io/digiorienteering_ai/`
 and allow `http://127.0.0.1:5181/` for local tests.
 
-Set GitHub Actions repository variables `SUPABASE_URL` and
-`SUPABASE_PUBLISHABLE_KEY` or use those environment variables for local builds.
-Use only a public publishable key. Rebuild after setting them. Without these
-values the site supports device-local saves and guest runs.
+The Pages workflow defaults to the existing public project. For a different
+project, override both GitHub Actions variables `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY`. Local builds use environment variables with the
+same names. Use only a public publishable key. Rebuild after setting them.
+Without them, local builds support device-local saves and guest runs.
+See [online services](../docs/online-services.md) for status and verification.
 
 Publishing stores a compressed snapshot in Postgres (12 MB encoded limit).
 The leaderboard trusts browser-reported times. It checks identity and keeps

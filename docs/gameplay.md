@@ -1,0 +1,65 @@
+# Navigation and gameplay
+
+[Architecture](architecture.md) · [Map generation](map-generation.md)
+
+The running experience is designed around the paper map, compass and visible
+terrain. Players estimate their position. There is no live position marker or
+V-key direction and distance hint. The START flag is a visual reference.
+The first numbered flag is the first target.
+
+## Inputs and bearing state
+
+| State | Action | Result |
+|---|---|---|
+| Running | Move mouse or use left/right arrows | Turn. Esc releases pointer lock. |
+| Running | WASD or up/down arrows, hold either Shift to walk | Move relative to heading |
+| Running or map open | Left-click or M | Toggle map. Drag pans and wheel zooms. |
+| Running or map open | Double-click or B | Enter bearing mode with the north-up map visible |
+| Choosing origin | Move mouse, then click | Compass follows the pointer, then pins to the estimated position |
+| Choosing destination | Aim and click again | Preview the direction, then retain the selected azimuth |
+| Bearing set | Click another point or press B | Start another measurement or resume with the bearing retained |
+| Active course | R | Restart at the spawn and clear progress, timer and bearing |
+
+[preview.js](../web/preview.js) separates a single click from a double-click
+with a 300 ms delay. Movement pauses in bearing mode. The race clock keeps
+running. The compass remains visible during the run, including map reading.
+
+[compass.js](../web/compass.js) stores points relative to the displayed square
+so zooming and panning preserve the anchor. On the north-up sheet, use
+`atan2(dx, -dy)` in degrees clockwise from north. Wrap to 0–359°. During a
+run the target shows the shortest turn from the current heading. Test east
+at 090°, and check that turning from 359° toward 001° gives a 2° correction.
+
+## Movement and punching
+
+[movement.mjs](../web/movement.mjs) uses a base run of 35 km/h and a base
+walk of 15 km/h. Direction is normalized so diagonal movement is no faster.
+
+| Land class | Run | Walk |
+|---|---:|---:|
+| Forest | 35 km/h | 15 km/h |
+| Open, including unclassified ground | 40.25 km/h | 15 km/h |
+| Roads and paths | 52.5 km/h | 15 km/h |
+| Light vegetation | 78% of base | 78% of base |
+| Dense vegetation | 48% of base | 48% of base |
+| Passable water | 35% of base | 35% of base |
+
+[barriers.mjs](../web/barriers.mjs) checks movement in steps of at most
+0.2 m and resolves axes separately to allow sliding. Building edges, fences
+and cliffs at least 1.2 m high, and deep-water cells block movement. A gate
+opens a gap in a fence. Trunks and rocks use separate circular obstacles.
+Mapped depth and fence height are often unavailable, so classifications and
+default heights matter. A visible decorative object need not block the runner.
+
+Only the next target can register. Passing within 5 m automatically punches
+it. The radius is measured from the mapped coordinate, even if the visible
+flag had to move beside a tree. The final target stops the timer and sends
+the elapsed milliseconds to the [map browser](online-services.md).
+
+## Visual detail
+
+[details.mjs](../web/details.mjs) draws map symbols and builds street fixtures,
+power infrastructure and vegetation. [structures.mjs](../web/structures.mjs)
+adds architectural detail, water and cliffs. Repeated meshes are instanced
+and grouped into spatial cells in the runner. Check that new details remain
+legible near flags and do not obscure the paper map or compass.

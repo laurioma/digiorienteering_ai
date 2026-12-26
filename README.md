@@ -1,26 +1,43 @@
-# Fieldwork · Orienteering simulator
+# Digital Orienteering · Map browser and Fieldwork
 
 [Map browser](https://laurioma.github.io/digiorienteering_ai/) · [Fieldwork](https://laurioma.github.io/digiorienteering_ai/studio/) · [Offline studio](Fieldwork.html) · [Hosting guide](deploy/README.md)
 
-Generate a course from OpenStreetMap, align an optional navigation image, and run in 3D.
+Choose a course in the map browser and run in 3D as a guest. To make a course,
+open **Fieldwork**, select an OpenStreetMap area and optionally align a navigation image.
 The Nõmme sample includes surveyed terrain, vegetation and structures. Uncheck
 **Use Estonian survey data** before loading it to compare with OSM alone.
 
 Open **Fieldwork** from the map browser. **Save map** adds a playable snapshot to
 **My maps** in this browser. Export a session separately for editing or backup.
-On a connected site, **Publish map** shares the course and its map image.
-Everyone can run as a guest. After finishing a public course, sign in with
-Google to save your best time under a nickname.
+**Publish map** shares a course and its map image. Publishing and submitting
+times require Google sign-in. At the last production check, public leaderboard
+reads worked and Google sign-in was still disabled. See the [remaining work](TODO.md).
 
-Run `npm --prefix web ci` once, then `npm --prefix web start` with Node 22.13+ and open [local Fieldwork](http://127.0.0.1:5181/).
+## Run locally
+
+From the repository root with Node 22.13+ installed, run the following commands.
+On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.
+
+~~~sh
+npm --prefix web ci
+npm --prefix web start
+~~~
+
+Open the [local map browser](http://127.0.0.1:5181/) or
+[local Fieldwork](http://127.0.0.1:5181/studio/). Keep the terminal open.
+Run `ci` on first setup and after dependency changes. Local and hosted maps
+are stored separately. A map saved on one origin will not appear on the other.
 The local server requests only the chosen geographic area from the public Overpass
 API. Standalone pages try Overpass directly, subject to browser and service restrictions.
+
+## Make a course
 
 1. Choose **OpenStreetMap**. Drag or click the map to centre the highlighted
    square, or enter latitude and longitude in decimal degrees. Choose 500 m,
    1 km or 2 km and click **Load area**. This replaces the current session.
    The hosted studio requests visible preview tiles from tile.openstreetmap.org.
    Opening the HTML directly shows the current generated map instead.
+   **Offline option** always loads the fixed Nõmme demo, ignoring the square.
 2. Use the generated navigation map or **Open image** (PNG, JPEG, WebP, TIFF or first
    PDF page). Drag, scale and rotate the image against matching OSM landmarks.
    Opacity is for alignment. The game uses the aligned image at full opacity, with
@@ -35,7 +52,8 @@ API. Standalone pages try Overpass directly, subject to browser and service rest
 5. Export a standalone game, a Unity ZIP (Map.png and World.json) or an editable
    .fieldwork session. Open sessions with **Open image**. Version 2 sessions include
    the OSM extract and full resized image, including parts outside the area. Earlier
-   raster sessions are incompatible. Images stay local. Share only permitted maps.
+   raster sessions are incompatible. Uploads stay in the browser until you share
+   an export or publish a course. Share only permitted maps.
 
 ### Regional survey data
 
@@ -45,8 +63,7 @@ bounds (59.366–59.400 N, 24.560–24.706 E). Municipal datasets can have gaps.
 Try 59.380, 24.600 with 2 km selected. Other locations use OSM alone.
 Static hosting includes the offline demo plus a 2.1 km survey square centred
 at 59.39038, 24.67894. Rebuild that file with `python tools/estonia.py keskus`.
-Survey data is stored in saved
-sessions, so it remains available when reopening them offline.
+Sessions that include survey data retain it when reopened offline.
 
 To prepare the optional local cache, use a
 Python 3.11+ virtual environment named .venv in the repository root. Activate it,
@@ -75,7 +92,7 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
 - [ETAK](https://geoportaal.maaruum.ee/est/teenused/wms-wfs-wcs-teenused-p65.html)
   supplies building footprints linked by ID to Geo3D LOD2 walls and roofs.
   Missing models use extrusions. Fences, walls, rock piles, stones, chimneys,
-  masts and towers use simplified shapes. Fence lines are visual and passable.
+  masts and towers use simplified shapes. See [collision rules](docs/gameplay.md).
   Overlapping sources are matched approximately. Survey years can differ.
 - DTM, Geo3D and ETAK © Maa- ja Ruumiamet. Sample extracted 26 December 2026.
   The Three.js preview and standalone browser game render the survey layers.
@@ -88,16 +105,16 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
   system. The world composer accepts multiple layers. Navigation images never
   supply objects or change world geometry. Course markers are user or editor placed.
 - Roads, paths, waterways, common land cover, buildings and individual tree and rock
-  nodes are supported. Woods affect ground cover only. Sparse mapping means sparse
+  nodes are supported. Woods guide ground cover and decorative growth. Sparse mapping means sparse
   scenery. Unclassified ground is open. Without a survey the terrain is flat.
-  Water is passable. Heights and road widths use estimates when necessary.
+  Heights and road widths use estimates when necessary.
 - Coverage depends on returned OSM objects. Large enclosing areas, complex relations
   and features crossing the boundary can be incomplete. Local metre conversion is
   approximate. The map is a simulation, not a surveyed course.
 - Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
   under the Open Database License (ODbL). The filtered Nõmme extract is available
-  in [web/nomme.json](web/nomme.json) under ODbL. Run `node web/update-sample.mjs`
-  then rebuild the studio to refresh it.
+  in [web/nomme.json](web/nomme.json) under ODbL. Before refreshing it, review
+  the [sample tag preservation issue](TODO.md). The refresh script overwrites the file.
 
 ### Controls
 
@@ -127,7 +144,29 @@ slow movement. Check control access before publishing a course, particularly
 where fences may lack mapped gates. The Unity client has separate rendering
 and movement code.
 
-### Build and test
+## Design and working methods
+
+| Question | Reference |
+|---|---|
+| How do the homepage, studio and runner fit together? | [Architecture](docs/architecture.md) |
+| Which source owns each feature and how do coordinates line up? | [Map generation](docs/map-generation.md) |
+| How do bearings, speed, controls and barriers work? | [Gameplay](docs/gameplay.md) |
+| What gets stored, shared or scored? | [Online services](docs/online-services.md) |
+| What should we work on next? | [TODO](TODO.md) |
+
+1. Reproduce the issue with a named map, centre, width and data source. Record
+   whether it came from a new selection, a saved snapshot or a session.
+2. Edit the source under `web/`, `tools/` or `Assets/Trail/`. Rebuild generated
+   files. Keep private maps, credentials and large source datasets out of Git.
+3. Check both the navigation map and the 3D run. Add a regression test for
+   changed behaviour. Verify exports and existing saves when data formats change.
+4. Commit independent changes separately, including their tests and rebuilt
+   tracked outputs. Review `git status --short` and `git diff --cached --check`.
+5. To release, push the tested commits to `main`. Follow the [Pages workflow](.github/workflows/pages.yml)
+   through deployment. Verify the deployed commit, homepage, studio and a real
+   run. Report which checks ran and any unverified clients or integrations.
+
+## Build and test
 
 Use Node 22.13+ and Python 3.11+ from the repository root.
 
@@ -139,8 +178,19 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tools
 ~~~
 
-For browser checks install Python Playwright and Chromium, then run
-`python web/test-studio.py`. Set CHROMIUM to a specific browser executable if desired.
+For browser checks, install Playwright in the same Python environment.
+Run the following in a second terminal with the local server running.
+Set `CHROMIUM` to an existing browser executable to skip the browser download.
+
+~~~sh
+python -m pip install playwright
+python -m playwright install chromium
+python web/test-studio.py
+python web/test-home.py
+~~~
+
+The studio check reads the generated HTML. The homepage check uses port 5181
+and an isolated browser profile. These checks are separate from Pages CI.
 
 ## Use in Unity
 1. Create a fresh Unity 6 Universal 3D (URP) project. Use the Input System package with Active Input Handling set to Input System Package (New) or Both.

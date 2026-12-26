@@ -1,0 +1,75 @@
+# Project plan
+
+This list distinguishes shipped behaviour from proposed changes. The order below
+reflects the last discussion. Start with the items that prevent players from
+publishing or finishing a course. See the [working methods](README.md#design-and-working-methods)
+for the release checklist.
+
+## Next release
+
+- [ ] **Enable Google sign-in.** The Supabase database and public Nõmme
+  leaderboard reads were verified. Configure the Google web client and
+  Supabase provider using the [online services checklist](docs/online-services.md).
+  Verify a real guest finish survives sign-in, a nickname appears, a slower
+  time cannot replace a faster one and two courses have independent boards.
+- [ ] **Test publishing end to end.** Use a disposable course with authorized
+  artwork. Confirm the public link works in a clean browser, rejection leaves
+  the private copy intact and the owner can recover the original session.
+  Keep the user's private Nõmme keskus course private unless they choose to publish.
+- [ ] **Retain pending results.** Today an ordinary reload loses an unsent
+  finish. Test refresh, cancelled login, disabled provider and publishing a
+  private course after finishing it. Never attach a result to another map.
+- [ ] **Protect the bundled demo on refresh.** Compare the tag filter in
+  [update-sample.mjs](web/update-sample.mjs) with [osm.mjs](web/osm.mjs).
+  Preserve surface, power, amenity, sign, bridge, tunnel, roof and fence tags.
+  Refresh to a temporary file first and check fixture counts and route identity
+  before replacing the tracked extract.
+
+## Follow-up on Phases 1 and 2
+
+- [ ] Check route feasibility after placing controls. Warn about unreachable
+  legs, missing gates or a start inside an obstacle. Keep manual editing available.
+- [ ] Distinguish mapped bridges and fords from roads merely overlapping water.
+  Test narrow gaps, high-speed diagonal movement and riverbanks on all three scales.
+- [ ] Review clipping and duplicate objects at survey boundaries. Test offset
+  Nõmme squares, out-of-coverage areas and intentional OSM-only saves.
+- [ ] Decide how to version competitive courses when terrain, routes, collision
+  rules or speed changes make existing times incomparable. Keep old results accessible.
+- [ ] Evaluate server-side run validation before treating scores as competitive.
+  Google verifies the account. Elapsed time still comes from the browser.
+
+## Phase 3 · Investigate higher-detail data
+
+- [ ] Compare LiDAR-derived depressions, knolls, banks, gullies and ditches
+  against known features in Nõmme. Record false positives before wider rollout.
+- [ ] Estimate forest density, visibility and runnability from vegetation returns.
+  Validate separately from decorative bushes and tree crowns.
+- [ ] Explore small trails and marshes using terrain, aerial imagery and
+  national datasets. Check licensing and avoid duplicating OSM features.
+- [ ] Prototype optional image alignment and symbol recognition on authorized
+  maps. Keep the existing manual alignment flow. Require review of proposed
+  features before letting them change a playable world.
+
+## Phase 4 · Visual quality and performance
+
+- [ ] Benchmark generation, time to first frame, memory and frame times at
+  500 m, 1 km and 2 km. Include dense urban buildings and surveyed forests.
+- [ ] Profile terrain tiles, foliage, windows and water geometry before
+  tuning distance culling, instancing or level of detail.
+- [ ] Improve ground textures and vegetation variation without introducing
+  false navigation landmarks. Check legibility of flags, compass and map.
+- [ ] Rebuild and test the Unity 6 client separately. Document remaining
+  differences in rendering, collision handling and navigation controls.
+
+## Delivered in the browser
+
+- [x] Map browser homepage, Fieldwork under `/studio/`, local snapshots,
+  editable sessions, aligned images, standalone HTML and Unity exports.
+- [x] OSM base, optional Estonian surveys, offline Nõmme demo and hosted
+  Nõmme keskus terrain. Retired Pine Ridge and Harku demo entry points.
+- [x] Guest runs, visible START flag, ordered automatic punches, always-visible
+  compass, two-click bearing mode and terrain-dependent running.
+- [x] Phase 1 initial implementation — road surfaces, stairs, vegetation,
+  street furniture, gates, poles, pylons and wires ([2c350e5](https://github.com/laurioma/digiorienteering_ai/commit/2c350e5)).
+- [x] Phase 2 initial implementation — building details, walls, fences,
+  waterways, bridges, cliffs and collision handling ([62b6749](https://github.com/laurioma/digiorienteering_ai/commit/62b6749)).

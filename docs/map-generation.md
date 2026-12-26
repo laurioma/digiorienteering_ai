@@ -1,0 +1,71 @@
+# Map generation and survey coverage
+
+[Architecture](architecture.md) · [Data sources and attribution](../README.md#regional-survey-data)
+
+## What determines the world
+
+1. Pick a square in [area-map.mjs](../web/area-map.mjs). Leaflet tiles are a
+   visual aid. **Load area** uses the centre and width. **Offline option**
+   opens a separate fixed 500 m demo.
+2. [osm.mjs](../web/osm.mjs) queries Overpass with a small margin, validates
+   geometry and clips crossing lines. OSM supplies the base paths, roads,
+   land cover, structures, water and landmarks.
+3. If enabled and available, [survey.mjs](../web/survey.mjs) adds DTM heights,
+   Geo3D trees and buildings, and ETAK objects. It reconciles overlapping
+   footprints, trees, fences and landmarks before composition.
+4. [layers.mjs](../web/layers.mjs) draws the paper map and a separate terrain
+   mask. The same geometry produces the 3D world. Roads take precedence over
+   water in the movement grid. Buildings also have vector boundaries.
+5. The user can align an authorized orienteering image with shared landmarks.
+   The transform affects the paper sheet only. An image from Okaart follows
+   this same upload path. There is no service-specific importer or automatic
+   extraction of heights or control points from raster pixels.
+6. [world.mjs](../web/world.mjs) suggests a route near paths and rocks.
+   A suggestion can still cross an impassable obstacle. Review every leg in 3D.
+
+## Coordinates to preserve
+
+| Space | Convention |
+|---|---|
+| Geographic input | Latitude and longitude in decimal degrees, square width in metres |
+| Editor | 1024 × 1024, north up, origin at top left, y increases south |
+| World | Metres from southwest corner, x east and z north |
+| Three.js | Render world positions as `(x, groundHeight, -z)` |
+| Terrain | 501 × 501 height samples at grid nodes including edges, south row first |
+| Movement | 512 × 512 land cells, south row first, separate deep-water indices |
+
+For square width `m`, convert editor coordinates with `xWorld = x * m / 1024`
+and `zWorld = (1024 - y) * m / 1024`. Keep grid nodes distinct from cell
+centres. Survey packs hold centimetres. The world uses metres. Contours at
+2.5 m intervals and the 3D surface share the same elevation grid.
+
+## Diagnosing flat terrain
+
+Check the source label and elevation range in Fieldwork before investigating
+the renderer. An uploaded map may show contours even if no height grid loaded.
+
+| Selection | Expected behaviour with survey enabled |
+|---|---|
+| Nõmme demo, 59.392584, 24.690785, 500 m | Embedded survey, available offline |
+| 59.39038, 24.67894, 1 km | Hosted survey, approximately 23.3–63.4 m |
+| 59.3887851, 24.6834469, 500 m | Hosted survey, approximately 30.2–62.5 m |
+| Other areas | Check full-square coverage and the local cache. OSM alone gives flat terrain. |
+
+The hosted [regional adapter](../web/keskus.mjs) crops a 2.1 km square and
+interpolates a 1051 × 1051 grid. A smaller output spacing cannot recover finer
+source detail. The optional local Python service reads the original terrain
+sheets and a wider regional cache. The entire requested square must fit.
+
+For an older flat snapshot inside hosted coverage the homepage can supply
+elevation and survey trees at play time. It preserves the saved artwork,
+course and original snapshot. A world marked `flatByChoice` skips this repair.
+Recreate the area to fetch newly mapped objects or regenerate contours.
+
+## Adding a source
+
+Start with a known location and a small fixture. Keep source IDs and credits,
+project geometry into editor coordinates, clip it and decide how to resolve
+duplicates. Specify its paper symbol, world representation and effect on
+movement separately. Test the generated sheet, aligned image, save/reload and
+standalone export. Decorative variation should never create a false control
+or a spurious mapped landmark.
