@@ -1,7 +1,7 @@
 // Survey packs use local metres from the southwest corner, like the game.
 // Paper coordinates increase southwards. Heights stay in EH2000 throughout.
 export function surveyLayer(area,data,osm){
-  const n=501,m=area.metres,k=1024/m;
+  const m=area.metres,k=1024/m,n=m===2000&&data.cm.length===1001**2?1001:501;
   const validPoint=p=>Array.isArray(p)&&p.length>=2&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<10000);
   const check=ok=>{if(!ok)throw Error('Invalid regional survey data.')};
   check(data.area[0]===area.lat&&data.area[1]===area.lon&&data.area[2]===m);
@@ -66,27 +66,4 @@ export function surveyLayer(area,data,osm){
   }
   return {source:'Geo3D · DTM · ETAK',credit:'Maa- ja Ruumiamet · Geo3D, DTM, ETAK',
     elevation,trees,rocks,landmarks,fences,buildings};
-}
-
-// Trace 2.5 m contours on the same height field as the preview.
-export function contours(c,g){
-  const a=g.values,n=g.cols,step=1024/(n-1);
-  c.save();c.translate(0,1024);c.scale(step,-step);
-  c.strokeStyle='#ac643c';c.lineWidth=.52;c.beginPath();
-  for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){
-    const p=j*n+i,v=a[p],w=a[p+1],x=a[p+n+1],y=a[p+n];
-    const hi=Math.max(v,w,x,y);
-    for(let h=(Math.floor(Math.min(v,w,x,y)/2.5)+1)*2.5;h<=hi;h+=2.5){
-      let move=true;
-      function edge(a,b,u,v,dx,dy){
-        if((a<h)===(b<h))return;
-        const t=(h-a)/(b-a);
-        if(move)c.moveTo(i+u+dx*t,j+v+dy*t);
-        else c.lineTo(i+u+dx*t,j+v+dy*t);
-        move=!move;
-      }
-      edge(v,w,0,0,1,0);edge(w,x,1,0,0,1);edge(x,y,1,1,-1,0);edge(y,v,0,1,0,-1);
-    }
-  }
-  c.stroke();c.restore();
 }

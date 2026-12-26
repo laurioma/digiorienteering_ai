@@ -1,6 +1,6 @@
 import {canvas} from './canvas.mjs';
 import {suggestCourse,landGrid} from './world.mjs';
-import {contours} from './survey.mjs';
+import {contours} from './relief.mjs';
 import {symbols} from './details.mjs';
 
 export const size=1024;
@@ -71,19 +71,21 @@ export function compose(area,layers){
   function world(course){
     if(course.length<2)throw Error('Place a start and finish first.');
     const point=p=>({x:p.x/scale,z:(size-p.y)/scale});
-    const features=roads.map(f=>({kind:'line',symbol:f.width<2?506000:505000,width:f.width,surface:f.surface,bridge:f.bridge,points:f.points.map(point)}));
-    for(const p of rocks)features.push({kind:'point',symbol:p.kind==='Kivihunnik'?204000:206000,height:p.height,points:[point(p)]});
+    // Millimetres are plenty for map objects. Course points keep full precision.
+    const mm=v=>Math.round(v*1000)/1000,place=p=>({x:mm(p.x/scale),z:mm((size-p.y)/scale)});
+    const features=roads.map(f=>({kind:'line',symbol:f.width<2?506000:505000,width:f.width,surface:f.surface,bridge:f.bridge,points:f.points.map(place)}));
+    for(const p of rocks)features.push({kind:'point',symbol:p.kind==='Kivihunnik'?204000:206000,height:p.height,points:[place(p)]});
     const {values,deep}=landGrid(labels,water,size);
     return {name:'Fieldwork · '+area.lat.toFixed(5)+', '+area.lon.toFixed(5),width:area.metres,height:area.metres,
       sources:layers.map(l=>l.source),credits:layers.map(l=>l.credit).join(' · '),centre:area,
       spawn:point(course[0]),controls:course.slice(1).map(point),features,
-      fixtures:fixtures.map(p=>({...point(p),kind:p.kind})),
-      details:lines.filter(l=>l.kind!=='road').map(l=>({...l,points:l.points.map(point)})),
+      fixtures:fixtures.map(p=>({...place(p),kind:p.kind})),
+      details:lines.filter(l=>l.kind!=='road').map(l=>({...l,points:l.points.map(place)})),
       elevation,interval:elevation?2.5:undefined,
-      trees:visibleTrees.map(p=>({...point(p),height:p.height,crown:p.crown,conifer:p.conifer,year:p.year})),
-      buildings:buildings.map(f=>({height:f.height,points:f.points.map(point),faces:f.faces,kind:f.kind,roof:f.roof})),
-      fences:fences.map(f=>({kind:f.kind,points:f.points.map(point),height:f.height,style:f.style})),
-      landmarks:landmarks.map(p=>({...point(p),kind:p.kind,height:p.height})),
+      trees:visibleTrees.map(p=>({...place(p),height:p.height,crown:p.crown,conifer:p.conifer,year:p.year})),
+      buildings:buildings.map(f=>({height:f.height,points:f.points.map(place),faces:f.faces,kind:f.kind,roof:f.roof})),
+      fences:fences.map(f=>({kind:f.kind,points:f.points.map(place),height:f.height,style:f.style})),
+      landmarks:landmarks.map(p=>({...place(p),kind:p.kind,height:p.height})),
       land:{cols:512,rows:512,values,deep}};
   }
   let low=Infinity,high=-Infinity;

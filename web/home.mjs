@@ -222,7 +222,8 @@ $('run').onclick=async()=>{
       const pack=await hostedSurvey(world.centre);
       if(stale())return;
       if(pack){
-        world.elevation={cols:501,rows:501,values:pack.cm.map(v=>v/100)};
+        const n=Math.sqrt(pack.cm.length);
+        world.elevation={cols:n,rows:n,values:pack.cm.map(v=>v/100)};
         world.credits+=' · Maa- ja Ruumiamet · DTM, Geo3D';
         if(pack.trees.length)world.trees=pack.trees.map(([x,z,height,crown,conifer,year])=>({x,z,height,crown,conifer:!!conifer,year}));
       }

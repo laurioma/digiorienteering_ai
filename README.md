@@ -85,8 +85,8 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
   deciduous classification. A crown may represent a group. Trunk placement and
   tree meshes are approximations. The paper map shows individual OSM tree symbols.
 - [DTM sheets 63831 and 63832](https://geoportaal.maaruum.ee/est/ruumiandmed/korgusandmed/laadi-korgusandmed-alla-p614.html)
-  provide 1 m ground elevations. The game samples 501 × 501 grid nodes at
-  1, 2 or 4 m spacing for 500 m, 1 km or 2 km areas. The map uses 2.5 m contours.
+  provide 1 m ground elevations. The game samples a grid at
+  1 m spacing for 500 m areas and 2 m for wider ones. The map uses 2.5 m contours.
   Positions are transformed to EPSG:3301 and heights remain in EH2000.
 - [ETAK](https://geoportaal.maaruum.ee/est/teenused/wms-wfs-wcs-teenused-p65.html)
   supplies building footprints linked by ID to Geo3D LOD2 walls and roofs.

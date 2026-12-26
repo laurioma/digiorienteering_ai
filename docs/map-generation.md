@@ -27,7 +27,7 @@
 | Editor | 1024 × 1024, north up, origin at top left, y increases south |
 | World | Metres from southwest corner, x east and z north |
 | Three.js | Render world positions as `(x, groundHeight, -z)` |
-| Terrain | 501 × 501 height samples at grid nodes including edges, south row first |
+| Terrain | 501 × 501 height samples, or 1001 × 1001 for 2 km, at grid nodes including edges, south row first |
 | Movement | 512 × 512 land cells, south row first, separate deep-water indices |
 
 For square width `m`, convert editor coordinates with `xWorld = x * m / 1024`

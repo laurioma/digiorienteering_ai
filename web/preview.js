@@ -5,6 +5,7 @@ import {architecture,waterways} from './structures.mjs';
 import {speedKmh,frameSteps} from './movement.mjs';
 import {touchControls} from './touch.mjs';
 import {track,trackPath} from './track.mjs';
+import {chunkGrid,chunkGeometry,jump} from './terrain.mjs';
 import * as T from 'three';
 const el=id=>document.getElementById(id);
 const world=JSON.parse(el('data').textContent),{width:W,height:H,controls,features,spawn,elevation:g,land}=world;
@@ -18,10 +19,12 @@ scene.fog=new T.FogExp2(sky,0.011);
 scene.add(new T.HemisphereLight(0xfff9ee,0x879a73,1.8));
 const sun=new T.DirectionalLight(0xffecc4,2.1);
 sun.position.set(45,50,-30);scene.add(sun);
+const level={reach:180};
+let stale=true;
 function resize(){
  renderer.setPixelRatio(Math.min(1.65,devicePixelRatio));
  renderer.setSize(innerWidth,innerHeight);
- camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();stale=true;
 }
 window.addEventListener('resize',resize);resize();
 const clamp=T.MathUtils.clamp;
@@ -67,7 +70,9 @@ function at(x,z){
  x-=i; z-=j;
  return h[k]*(1-Math.max(x,z))+h[k+nx+1]*Math.min(x,z)+(x>z?h[k+1]*(x-z):h[k+nx]*(z-x));
 }
-let seed=9;
+// The terrain once took one value per vertex. Trees without surveyed size still
+// depend on what follows, and their trunks are solid.
+let seed=g?.cols===501&&g.rows===501?jump(9,510*510):jump(9,(g?.cols||2)*(g?.rows||2));
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 const mat=new T.MeshLambertMaterial({flatShading:true});
 const batches=new Map(), dummy=new T.Object3D();
@@ -77,24 +82,36 @@ function add(key,geo,x,y,z,w,h,d,c,rot=0,tilt=0){
  batches.get(key).items.push([dummy.matrix.clone(),new T.Color(c)]);
 }
 const cone=new T.ConeGeometry(1,1,8),log=new T.CylinderGeometry(.7,1,1,7),rock=new T.DodecahedronGeometry(1),box=new T.BoxGeometry();
-const groundMaterial=new T.MeshLambertMaterial({vertexColors:true,map:land?terrainTexture():null});
-const chunks=g?.cols===501&&g.rows===501?10:1;
-for(let row=0;row<chunks;row++)for(let col=0;col<chunks;col++){
- const ground=new T.PlaneGeometry(W/chunks,H/chunks,((g?.cols||2)-1)/chunks,((g?.rows||2)-1)/chunks);
- ground.rotateX(-Math.PI/2);ground.translate((col+.5)*W/chunks,0,-(row+.5)*H/chunks);
- const pos=ground.attributes.position,uv=ground.attributes.uv,colors=[];
- const color=new T.Color(land?0xffffff:0x899954);
- for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i),z=-pos.getZ(i);pos.setY(i,at(x,z));uv.setXY(i,x/W,z/H);
-  const value=.84+.08*Math.sin(x/6)+.21*rand();
-  colors.push(color.r*value,color.g*value,color.b*value);
- }
- ground.setAttribute('color',new T.Float32BufferAttribute(colors,3));
- ground.computeVertexNormals();ground.computeBoundingSphere();
- const mesh=new T.Mesh(ground,groundMaterial);
- mesh.userData.cell=chunks>1;scene.add(mesh);
+// Objects drawn only near the runner, each with a bounding sphere on the ground plane.
+const cells=[];
+function local(mesh){
+ const {center,radius}=mesh.boundingSphere||mesh.geometry.boundingSphere;
+ mesh.matrixAutoUpdate=false;cells.push({mesh,x:center.x,z:-center.z,radius});scene.add(mesh);
 }
-const obstacles=new Map(),ribbon=[],roadColors=[];
+const soil=new T.MeshLambertMaterial({vertexColors:true,map:land?terrainTexture():null});
+const road=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+function chunkMesh(chunk){
+ const geo=chunkGeometry(g,W,H,chunk,land?0xffffff:0x899954),{array,count}=geo.attributes.position,uv=[];
+ for(let i=0;i<count;i++)uv.push(array[3*i]/W,-array[3*i+2]/H);
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ return new T.Mesh(geo,soil);
+}
+const terrain=chunkGrid(g,W,H);
+function terrainNear(x,z){
+ let ahead=true;
+ for(const chunk of terrain){
+  const d=Math.hypot(chunk.x-x,chunk.z-z)-chunk.radius;
+  // Build what is visible now, and one chunk per frame just beyond the haze.
+  if(!chunk.mesh&&(d<level.reach||ahead&&d<level.reach+70)){
+   if(d>=level.reach)ahead=false;
+   chunk.mesh=chunkMesh(chunk);
+   chunk.mesh.matrixAutoUpdate=false;scene.add(chunk.mesh);
+  }
+  if(chunk.mesh)chunk.mesh.visible=d<level.reach;
+ }
+ return !ahead;
+}
+const obstacles=new Map(),roads=new Map();
 function obstacle(x,z,r){
  const key=Math.floor(x/12)+','+Math.floor(z/12);
  if(!obstacles.has(key))obstacles.set(key,[]);
@@ -125,12 +142,26 @@ if(wires.length){
  geo.setAttribute('position',new T.Float32BufferAttribute(wires,3));
  scene.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x323736})));
 }
-const walls=new T.MeshLambertMaterial({color:0xb69274,side:T.DoubleSide});
-const roof=new T.MeshLambertMaterial({color:0x73544a,side:T.DoubleSide});
+const walls=new T.Color(0xb69274),roof=new T.Color(0x73544a);
+// Buildings share one mesh for each 64 m square.
+const blocks=new Map();
+function block([x,z]){
+ const key=Math.floor(x/64)+','+Math.floor(z/64);
+ if(!blocks.has(key))blocks.set(key,{vertices:[],colors:[]});
+ return blocks.get(key);
+}
+function mesh(vertices,colors,material){
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ geo.computeVertexNormals();geo.computeBoundingSphere();
+ return new T.Mesh(geo,material);
+}
 // CityGML faces may be nearly vertical. Project each face onto the plane
 // perpendicular to its dominant normal before triangulating its rings.
 function buildingModel(faces){
- const vertices=[],colors=[];
+ const {vertices,colors}=block(faces[0][0][0]);
+ const before=vertices.length;
  for(const face of faces){
   const normal=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
   const ring=face[0];
@@ -151,7 +182,7 @@ function buildingModel(faces){
    }
    return points;
   });
-  const color=axis[2]>.45?roof.color:walls.color;
+  const color=axis[2]>.45?roof:walls;
   for(const tri of T.ShapeUtils.triangulateShape(rings[0],rings.slice(1))){
    for(const index of tri){
     const [x,z,h]=coords[index];
@@ -159,13 +190,7 @@ function buildingModel(faces){
    }
   }
  }
- if(!vertices.length)return false;
- const geo=new T.BufferGeometry();
- geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
- geo.computeVertexNormals();
- scene.add(new T.Mesh(geo,facade));
- return true;
+ return vertices.length>before;
 }
 const facade=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
 const limits=barriers(world);
@@ -180,7 +205,12 @@ for(const building of world.buildings||[]){
   const levels=p.map(q=>at(q.x,q.z)),bottom=Math.min(...levels)-.2;
   const geometry=new T.ExtrudeGeometry(shape,{depth:building.height+Math.max(...levels)-bottom,bevelEnabled:false});
   geometry.rotateX(-Math.PI/2);geometry.translate(0,bottom,0);
-  scene.add(new T.Mesh(geometry,[roof,walls]));
+  const {vertices,colors}=block([p[0].x,p[0].z]),points=geometry.attributes.position;
+  for(const {start,count,materialIndex} of geometry.groups)for(let i=start;i<start+count;i++){
+   vertices.push(points.getX(i),points.getY(i),points.getZ(i));
+   const c=materialIndex?walls:roof;colors.push(c.r,c.g,c.b);
+  }
+  geometry.dispose();
  }
  for(let i=1;i<p.length;i++){
   const a=p[i-1],b=p[i],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z));
@@ -188,6 +218,12 @@ for(const building of world.buildings||[]){
  }
 }
 housing.flush();
+for(const {vertices,colors} of blocks.values()){
+ if(!vertices.length)continue;
+ const part=mesh(vertices,colors,facade);
+ local(part);
+}
+blocks.clear();
 for(const {points,kind,style,height=1.5} of world.fences||[]){
  const wall=kind!=='Piirdeaed';
  for(let i=1;i<points.length;i++){
@@ -243,6 +279,9 @@ for(const f of features){
    const n=Math.ceil(L/(f.surface==='steps'?.38:1.2));
    const color=new T.Color(f.bridge?0x926947:surfaces[f.surface]??0xb3996d);
    for(let j=0;j<n;j++){
+    const key=Math.floor((a.x+dx*j/n)/64)+','+Math.floor((a.z+dz*j/n)/64);
+    if(!roads.has(key))roads.set(key,{ribbon:[],colors:[]});
+    const {ribbon,colors}=roads.get(key);
     const width=f.width?f.width/2:s<=505?1.2:.69;
     function edge(t,side){
      const x=a.x+dx*t+side*width*dz/L,z=a.z+dz*t-side*width*dx/L;
@@ -251,7 +290,7 @@ for(const f of features){
     const t0=(j===0?-.3/L:j/n),t1=j+1===n?1+.3/L:(j+1)/n;
     const left=edge(t0,-1),right=edge(t0,1),endLeft=edge(t1,-1),endRight=edge(t1,1);
     ribbon.push(...left,...right,...endLeft,...right,...endRight,...endLeft);
-    for(let k=0;k<6;k++)roadColors.push(color.r,color.g,color.b);
+    for(let k=0;k<6;k++)colors.push(color.r,color.g,color.b);
     if(f.surface==='steps'||f.bridge){
      const x=a.x+dx*j/n,z=a.z+dz*j/n;
      add('tread',box,x,at(x,z)+(f.bridge?.2:.07),z,.13,.09,width*2,0x64594e,Math.atan2(dz,dx));
@@ -266,11 +305,8 @@ for(const f of features){
   }
  }
 }
-const trail=new T.BufferGeometry();
-trail.setAttribute('position',new T.Float32BufferAttribute(ribbon,3));
-trail.setAttribute('color',new T.Float32BufferAttribute(roadColors,3));
-trail.computeVertexNormals();
-scene.add(new T.Mesh(trail,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
+for(const {ribbon,colors} of roads.values())local(mesh(ribbon,colors,road));
+roads.clear();
 // A surveyed trunk or boulder can occupy the precise control coordinate.
 // Keep the navigation and punch coordinates intact and mount the flag beside it.
 function flagSite(p,start=false){
@@ -323,20 +359,21 @@ if(!world.sources&&W*H<300000)for(let i=0;i<4500;i++){
  add('grass',cone,x,at(x,z)+.02,z,.08,.08+rand()*.25,.095,rand()>.5?0x728137:0xacb466);
 }
 for(const {geo,items} of batches.values()){
- const cells=new Map();
+ const squares=new Map();
  for(const entry of items){
   const m=entry[0].elements,key=Math.floor(m[12]/32)+','+Math.floor(m[14]/32);
-  if(!cells.has(key))cells.set(key,[]);
-  cells.get(key).push(entry);
+  if(!squares.has(key))squares.set(key,[]);
+  squares.get(key).push(entry);
  }
- for(const items of cells.values()){
+ for(const items of squares.values()){
  const mesh=new T.InstancedMesh(geo,mat,items.length);
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});mesh.computeBoundingSphere();
- mesh.userData.cell=true;
- scene.add(mesh);
+ local(mesh);
  }
 }
 batches.clear();
+// Everything except the camera stays where it is.
+scene.updateMatrixWorld();scene.matrixWorldAutoUpdate=false;
 const keys=new Set(),panel=el('panel'),map=el('map'),msg=el('msg'),foot=document.querySelector('footer');
 let x,z,yaw,pitch,index,start,last,active=false,until=0;
 const view=el('map-view'),sheet=el('sheet');
@@ -531,12 +568,11 @@ function frame(t){
  el('bearing').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8]+' '+String(heading).padStart(3,'0')+'°';
  camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
  const pose=[x,z,yaw,pitch,innerWidth,innerHeight].join();
- if(frame.pose!==pose){
+ if(frame.pose!==pose||stale){
   frame.pose=pose;
-  for(const obj of scene.children)if(obj.userData.cell){
-   const sphere=obj.boundingSphere||obj.geometry.boundingSphere;
-   obj.visible=camera.position.distanceTo(sphere.center)<180+sphere.radius;
-  }
+  camera.updateMatrixWorld();
+  for(const {mesh,x:u,z:v,radius} of cells)mesh.visible=Math.hypot(u-x,v-z)<level.reach+radius;
+  stale=terrainNear(x,z);
   renderer.render(scene,camera);
  }
 }

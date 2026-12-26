@@ -40,7 +40,9 @@ test('Nõmme keskus custom areas retain real relief and surveyed trees',async()=
         const area={lat:59.39038,lon:24.67894,metres};
         const pack=cropSurvey(area,data);
         const layer=surveyLayer(area,pack,{buildings:[],trees:[],rocks:[],landmarks:[],fences:[]});
-        assert.equal(pack.cm[250*501+250],data.cm[525*1051+525]);
+        const n=Math.sqrt(pack.cm.length),half=(n-1)/2;
+        assert.equal(n,metres===2000?1001:501);
+        assert.equal(pack.cm[half*n+half],data.cm[525*1051+525]);
         assert.ok(layer.trees.length>500);
         assert.ok(Math.max(...pack.cm.slice(0,50000))>0);
         const relief=pack.cm.reduce((a,b)=>Math.max(a,b))-pack.cm.reduce((a,b)=>Math.min(a,b));

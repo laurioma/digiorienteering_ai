@@ -95,7 +95,7 @@ def extract(lat, lon, metres, *, regional=False):
     if not (24.56<=west<east<=24.706 and 59.366<=south<north<=59.400):
         return None
     # Match the studio's north-up projection exactly, including grid convergence.
-    n=1051 if regional else 501
+    n=1051 if regional else 1001 if metres==2000 else 501
     u,v=np.meshgrid(np.linspace(west,east,n), np.linspace(south,north,n))
     e,b=TO_GRID.transform(u,v)
     xmin,xmax,ymin,ymax=e.min(),e.max(),b.min(),b.max()

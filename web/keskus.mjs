@@ -32,12 +32,12 @@ export function cropSurvey(area,data){
   const [lat,lon,width]=data.area;
   if(lat!==centre.lat||lon!==centre.lon||width!==2100||data.cm.length!==1051**2)
     throw Error('Unexpected Nõmme survey grid.');
-  const cm=[],h=data.cm;
+  const cm=[],h=data.cm,n=m===2000?1000:500;
   // Both grids run south to north. Source samples are two metres apart.
-  for(let row=0;row<=500;row++){
-    const v=(z+row*m/500)/2,j=Math.min(1049,Math.floor(v)),b=v-j;
-    for(let col=0;col<=500;col++){
-      const u=(x+col*m*scale/500)/2,i=Math.min(1049,Math.floor(u)),a=u-i;
+  for(let row=0;row<=n;row++){
+    const v=(z+row*m/n)/2,j=Math.min(1049,Math.floor(v)),b=v-j;
+    for(let col=0;col<=n;col++){
+      const u=(x+col*m*scale/n)/2,i=Math.min(1049,Math.floor(u)),a=u-i;
       const k=j*1051+i;
       cm.push(Math.round((1-b)*((1-a)*h[k]+a*h[k+1])+b*((1-a)*h[k+1051]+a*h[k+1052])));
     }
