@@ -3,7 +3,7 @@ const format=n=>String(n).padStart(3,'0')+'°';
 export function compass(view){
  const el=id=>document.getElementById(id);
  const dial=el('dial'),rose=el('rose'),target=el('target'),readout=el('azimuth');
- let course=null,heading=0,origin;
+ let course=null,heading=0,origin,end,setting=false;
  for(let n=0;n<360;n+=5){
   const group=document.createElementNS(rose.namespaceURI,'g');
   group.setAttribute('transform','rotate('+n+')');
@@ -25,8 +25,8 @@ export function compass(view){
   if(course!==null){
    const delta=(course-angle+540)%360-180;
    target.setAttribute('transform','rotate('+delta+')');
-   readout.textContent=format(course)+' '+(Math.abs(delta)<=1?'✓':(delta<0?'← ':'→ ')+Math.abs(delta)+'°')+' ×';
-  }else readout.textContent='Lock '+format(angle);
+   readout.textContent=setting?format(course):format(course)+' '+(Math.abs(delta)<=1?'✓':(delta<0?'← ':'→ ')+Math.abs(delta)+'°')+' ×';
+  }else readout.textContent=setting?'North up':'Lock '+format(angle);
  }
  function set(value){course=value;update(heading)}
  readout.onclick=()=>set(course===null?heading:null);
@@ -35,26 +35,48 @@ export function compass(view){
   const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
   set(Math.hypot(x,y)<8?heading:(heading+degrees(x,y))%360);
  }
- dial.onpointerdown=e=>{dial.setPointerCapture(e.pointerId);aim(e)};
+ dial.onpointerdown=e=>{if(e.button!==0||setting)return;dial.setPointerCapture(e.pointerId);aim(e)};
  dial.onpointermove=e=>{if(dial.hasPointerCapture(e.pointerId))aim(e)};
- const line=el('measure');
- view.oncontextmenu=e=>e.preventDefault();
- view.addEventListener('pointerdown',e=>{
-  if(e.button!==2)return;
-  e.stopImmediatePropagation();
-  view.setPointerCapture(e.pointerId);
-  origin={x:e.clientX,y:e.clientY,id:e.pointerId};
-  line.style.left=origin.x+'px';line.style.top=origin.y+'px';
- },true);
- view.addEventListener('pointermove',e=>{
-  if(origin?.id!==e.pointerId)return;
-  const x=e.clientX-origin.x,y=e.clientY-origin.y,d=Math.hypot(x,y);
-  if(d<3)return;
-  set(degrees(x,y));
-  line.hidden=false;line.style.width=d+'px';
-  line.style.transform='rotate('+(course-90)+'deg)';
- });
- function cancel(){origin=null;line.hidden=true}
- view.addEventListener('lostpointercapture',cancel);
- return {update,cancel,reset:()=>{cancel();set(null)}};
+ const line=el('measure'),hint=el('mapHint'),sheet=el('sheet'),instrument=el('compass');
+ function bounds(){
+  const r=sheet.getBoundingClientRect();
+  const side=Math.min(r.width,r.height);
+  return {left:r.left+(r.width-side)/2,top:r.top+(r.height-side)/2,width:side,height:side};
+ }
+ function layout(){
+  line.hidden=!origin;
+  if(!origin)return;
+  const r=bounds(),box=view.getBoundingClientRect();
+  const x=r.left+origin.x*r.width,y=r.top+origin.y*r.height;
+  const dx=end?(end.x-origin.x)*r.width:0,dy=end?(end.y-origin.y)*r.height:0;
+  line.style.left=x-box.left+'px';line.style.top=y-box.top+'px';
+  line.style.width=Math.hypot(dx,dy)+'px';
+  line.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
+  const w=instrument.offsetWidth;
+  instrument.style.left=Math.max(0,Math.min(innerWidth-w,x-w/2))+'px';
+  instrument.style.top=Math.max(0,Math.min(innerHeight-instrument.offsetHeight,y+(dy>0?-instrument.offsetHeight-12:12)))+'px';
+ }
+ function mode(on){
+  setting=on;origin=end=null;
+  document.body.classList.toggle('setting',on);
+  instrument.style.left=instrument.style.top='';
+  hint.textContent=on?'1 · Click your position on the map':'Drag to pan · B to set bearing';
+  layout();
+ }
+ function pick(e){
+  const r=bounds();
+  const point={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
+  if(point.x<0||point.x>1||point.y<0||point.y>1)return;
+  if(!origin||end){
+   origin=point;end=null;
+   hint.textContent='2 · Click your destination';
+  }else{
+   if(Math.hypot(point.x-origin.x,point.y-origin.y)*r.width<3)return;
+   end=point;
+   set(degrees(end.x-origin.x,end.y-origin.y));
+   hint.textContent=format(course)+' · Press B to resume or click to start over';
+  }
+  layout();
+ }
+ return {update,layout,mode,pick,get setting(){return setting},reset:()=>{mode(false);set(null)}};
 }

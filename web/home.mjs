@@ -145,7 +145,7 @@ $('run').onclick=async()=>{
     const {image,world}=unpack(payload);
     if(!/^[a-zA-Z0-9+/]+=*$/.test(image))throw Error('Invalid map image');
     frame=document.createElement('iframe');frame.title=m.name;
-    frame.setAttribute('sandbox','allow-scripts');
+    frame.setAttribute('sandbox','allow-scripts allow-pointer-lock');
     frame.srcdoc=GAME_TEMPLATE.replace('__PNG__',()=>image).replace('__WORLD__',()=>JSON.stringify(world).replaceAll('<','\\u003c'));
     $('game').append(frame);$('game').hidden=false;
   }catch(e){error(e)}finally{$('run').disabled=false}

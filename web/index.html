@@ -32,30 +32,39 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .running #compass{display:block}
 #dial{display:block;width:100%;touch-action:none;cursor:crosshair;font:bold 12px system-ui}
 #azimuth{font-size:13px;padding:7px 2px;margin-top:3px}
-#measure{position:fixed;height:3px;background:#bc006c;box-shadow:0 0 0 1px white;transform-origin:left center;pointer-events:none;z-index:3}
-@media(max-width:720px){body.running:has(#map:not([hidden])) #dial{display:none}#compass{top:11vh}}
+#measure{position:absolute;height:3px;background:#bc006c;box-shadow:0 0 0 1px white;transform-origin:left center;pointer-events:none;z-index:3}
+#map-view{position:relative}
+#measure:before,#measure:after{content:"";position:absolute;top:-5px;width:9px;height:9px;border:2px solid white;border-radius:50%;background:#bc006c}
+#measure:before{left:-6px}#measure:after{right:-6px}
+.setting #compass{pointer-events:none;width:clamp(90px,14vh,130px)}
+.setting #map-view,.setting #map-view:active{cursor:crosshair}
+.setting #mapHint{font-weight:bold;color:#940056}
+.running canvas{cursor:crosshair}
+.running #compass{top:auto;bottom:15vh}
+.setting #compass{bottom:auto;top:15vh}
+@media(max-width:720px){.running #compass{width:98px}}
 </style>
 <body>
 <header><i></i><span id="place"></span></header>
 <div id="hud"><span id="bearing">N 000°</span> · <span id="next">Control 1</span> · <span id="time">00:00</span></div>
-<div id="compass">
+<div id="compass" hidden>
 <svg id="dial" viewBox="-80 -80 160 160" text-anchor="middle" aria-label="Set azimuth by dragging the compass">
 <circle r="71" fill="#102e27ed" stroke="#e9ecd6" stroke-width="3"/>
 <g id="rose"><path d="M0 -40L7 0H-7Z" fill="#ff4939"/><path d="M0 40L7 0H-7Z" fill="white"/></g>
 <circle r="5" fill="#172f29" stroke="#eee"/>
 <path d="M-6 -80H6L0 -69Z" fill="white"/>
 <g id="target" stroke="#caff58" stroke-width="3"><path d="M0 -70V-12" stroke-dasharray="4 4"/><path d="M-6 -63L0 -72L6 -63" fill="none"/></g></svg>
-<button id="azimuth" title="Lock current heading or clear target"></button></div><div id="measure" hidden></div>
+<button id="azimuth" title="Lock current heading or clear target"></button></div>
 <div id="map"><b><span id="title"></span><span>↑ N</span></b>
-<div id="map-view"><img id="sheet" draggable="false" alt="Orienteering course map" src="data:image/png;base64,__PNG__"></div>
+<div id="map-view"><div id="measure" hidden></div><img id="sheet" draggable="false" alt="Orienteering course map" src="data:image/png;base64,__PNG__"></div>
 <b><span id="scale"></span><span id="contours"></span></b>
-<div id="map-tools"><span>Drag to pan · Right-drag for azimuth</span>
+<div id="map-tools"><span id="mapHint">Drag to pan · B to set bearing</span>
 <button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit whole map">Fit</button><button id="plus" aria-label="Zoom in">+</button>
 <button id="close" aria-label="Close map">×</button></div></div>
 <aside id="panel"><small id="tag">ORIENTEERING &nbsp; / &nbsp; FIELD TEST</small><h1 id="heading">Find your line</h1>
-<p id="intro"></p><p>Move with WASD or ↑ ↓. Turn with ← → or drag to look. Run at 35 km/h. Hold Shift to walk at 15 km/h. Terrain affects speed. Drag the compass to set an azimuth or lock your heading. Press M for your map. Pass within 5 metres of each flag to punch automatically.</p>
+<p id="intro"></p><p>Move with WASD or ↑ ↓. Move the mouse to look. Esc releases it. Run at 35 km/h. Hold Shift to walk at 15 km/h. Terrain affects speed. Left-click or M for the map. Right-click or C for the compass. Double-click or B to set a bearing. Pass within 5 metres of each flag to punch automatically.</p>
 <button id="start">Start course &nbsp; →</button></aside>
-<footer hidden>WASD / ↑↓ move · ←→ turn · Shift walk · M map · R restart</footer>
+<footer hidden>WASD / ↑↓ move · Shift walk · Left / M map · Right / C compass · Double-click / B bearing · R restart</footer>
 <div id="msg" hidden></div>
 <script id="data" type="application/json">__WORLD__</script>
 <!--

@@ -300,7 +300,7 @@ for(const {geo,items} of batches.values()){
 }
 batches.clear();
 const keys=new Set(),panel=el('panel'),map=el('map'),msg=el('msg'),foot=document.querySelector('footer');
-let x,z,yaw,pitch,index,start,last,active=false,drag=false,until=0;
+let x,z,yaw,pitch,index,start,last,active=false,until=0;
 const view=el('map-view'),sheet=el('sheet');
 const navigation=compass(view);
 // The sheet is independent of the runner's coordinates and heading.
@@ -313,18 +313,41 @@ function positionMap(){
  const limitY=Math.max(0,(sheet.naturalHeight*fit*zoom-h)/2);
  panX=clamp(panX,-limitX,limitX);panY=clamp(panY,-limitY,limitY);
  sheet.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';
+ navigation.layout();
 }
 function fitMap(){
- pointer=null;zoom=1;panX=panY=0;sheet.style.transform='';
+ pointer=null;zoom=1;panX=panY=0;sheet.style.transform='';navigation.layout();
 }
 function zoomMap(factor,cx=0,cy=0){
  const next=clamp(zoom*factor,1,16),ratio=next/zoom;
  panX=cx+(panX-cx)*ratio;panY=cy+(panY-cy)*ratio;
  zoom=next;positionMap();
 }
-function toggleMap(){
- navigation.cancel();pointer=null;drag=false;map.hidden=!map.hidden;
- positionMap();renderer.domElement.focus({preventScroll:true});
+const field=renderer.domElement,instrument=el('compass');
+let clickTimer;
+function look(){
+ field.focus({preventScroll:true});
+ // Fall back to ordinary mouse movement if the browser denies pointer lock.
+ if(!document.pointerLockElement)field.requestPointerLock?.()?.catch(()=>{});
+}
+function showMap(open,setting=false){
+ clearTimeout(clickTimer);clickTimer=null;pointer=null;
+ map.hidden=!open;
+ navigation.mode(setting);
+ if(open){
+  if(document.pointerLockElement)document.exitPointerLock();
+  positionMap();
+ }else look();
+}
+function toggleMap(){showMap(map.hidden)}
+function toggleBearing(){
+ instrument.hidden=false;
+ const enter=!navigation.setting;
+ showMap(enter,enter);
+}
+function toggleCompass(){
+ if(navigation.setting)showMap(true);
+ instrument.hidden=!instrument.hidden;
 }
 view.addEventListener('wheel',e=>{
  e.preventDefault();
@@ -333,13 +356,20 @@ view.addEventListener('wheel',e=>{
          e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
 },{passive:false});
 view.onpointerdown=e=>{
- if(pointer)return;
+ if(pointer||e.button!==0)return;
  view.setPointerCapture(e.pointerId);
- pointer={id:e.pointerId,x:e.clientX-panX,y:e.clientY-panY};
+ pointer={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX-panX,y:e.clientY-panY};
 };
 view.onpointermove=e=>{
  if(pointer?.id!==e.pointerId)return;
+ if(!pointer.moved&&Math.hypot(e.clientX-pointer.startX,e.clientY-pointer.startY)<4)return;
+ pointer.moved=true;
  panX=e.clientX-pointer.x;panY=e.clientY-pointer.y;positionMap();
+};
+view.onpointerup=e=>{
+ if(pointer?.id!==e.pointerId||pointer.moved)return;
+ if(navigation.setting)navigation.pick(e);
+ else handleClick();
 };
 view.onlostpointercapture=()=>pointer=null;
 el('plus').onclick=()=>zoomMap(1.5);
@@ -355,12 +385,12 @@ el('contours').textContent=world.interval?world.interval+' m contours':g?'Height
 el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.';
 function reset(){
  x=spawn.x;z=spawn.z; yaw=0;pitch=-.056;index=0;start=performance.now();last=start;until=0;
- navigation.reset();keys.clear();msg.hidden=true;fitMap();
+ clearTimeout(clickTimer);clickTimer=null;instrument.hidden=true;navigation.reset();keys.clear();msg.hidden=true;fitMap();
 }
 reset();
 el('start').onclick=()=>{
  reset();active=true;panel.hidden=true;foot.hidden=false;map.hidden=true;
- document.body.classList.add('running');renderer.domElement.focus({preventScroll:true});
+ document.body.classList.add('running');look();
 };
 function distance(p){return Math.hypot(p.x-x,p.z-z)}
 function inRange(){return distance(controls[index])<=5}
@@ -369,6 +399,7 @@ function clock(ms){
 }
 function punch(){
  if(++index===controls.length){
+  clearTimeout(clickTimer);navigation.mode(false);document.exitPointerLock?.();
   active=false;panel.hidden=false;foot.hidden=true;map.hidden=false;msg.hidden=true;fitMap();
   document.body.classList.remove('running');el('tag').textContent='COURSE COMPLETE';
   const elapsed=Math.max(1,Math.round(performance.now()-start));
@@ -383,17 +414,32 @@ window.onkeydown=e=>{
  if(e.code.startsWith('Arrow'))e.preventDefault();
  keys.add(e.code); if(e.repeat)return;
  if(e.code==='KeyM')toggleMap();
- if(e.code==='KeyR')reset();
+ if(e.code==='KeyC')toggleCompass();
+ if(e.code==='KeyB')toggleBearing();
+ if(e.code==='KeyR'){reset();showMap(false)}
 };
 window.onkeyup=e=>keys.delete(e.code);
-window.onblur=()=>{keys.clear();drag=false;pointer=null};
-renderer.domElement.onpointerdown=e=>{drag=true;e.target.setPointerCapture(e.pointerId)};
-window.onpointerup=()=>drag=false;
-window.onpointermove=e=>{if(active&&drag){yaw+=e.movementX*.004;pitch=clamp(pitch-e.movementY*.004,-1.3,1.3)}};
+window.onblur=()=>{keys.clear();pointer=null;clearTimeout(clickTimer);clickTimer=null};
+window.oncontextmenu=e=>{if(active)e.preventDefault()};
+window.onmousedown=e=>{
+ if(!active||e.button!==2)return;
+ e.preventDefault();toggleCompass();
+};
+field.onclick=handleClick;
+function handleClick(){
+ if(!active)return;
+ if(clickTimer){toggleBearing();return}
+ clickTimer=setTimeout(()=>{clickTimer=null;toggleMap()},300);
+}
+field.onmousemove=e=>{
+ if(!active||!map.hidden||clickTimer)return;
+ yaw+=e.movementX*.004;pitch=clamp(pitch-e.movementY*.004,-1.3,1.3);
+};
 function frame(t){
  requestAnimationFrame(frame);
  const dt=clamp((t-last)/1000,0,.05);last=t;
- if(active){
+ if(active)el('time').textContent=clock(Math.max(0,t-start));
+ if(active&&!navigation.setting){
   const kmh=keys.has('ShiftLeft')||keys.has('ShiftRight')?15:35;
   const step=dt*(kmh/3.6)*(movement[surface(x,z)]??1);
   const forward=keys.has('KeyW')||keys.has('ArrowUp');
@@ -413,13 +459,12 @@ function frame(t){
    }
    x=clamp(x,0,W);z=clamp(z,0,H);
   }
-  el('time').textContent=clock(Math.max(0,t-start));
   el('next').textContent=index===controls.length-1?'Finish':'Control '+(index+1);
   if(inRange())punch();
   msg.hidden=!active||t>until;
  }
  const heading=((Math.round(yaw*180/Math.PI)%360)+360)%360;
- navigation.update(heading);
+ navigation.update(navigation.setting?0:heading);
  el('bearing').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8]+' '+String(heading).padStart(3,'0')+'°';
  camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
  const pose=[x,z,yaw,pitch,innerWidth,innerHeight].join();

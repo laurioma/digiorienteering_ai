@@ -64,25 +64,27 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     page.keyboard.press('v')
     assert preview.locator('#locator').count() == 0
     assert preview.locator('#next').inner_text() == 'Control 1'
-    page.keyboard.press('m')
-    preview.locator('#map').wait_for(state='visible')
+    assert preview.locator('#compass').is_hidden()
+    page.keyboard.press('c')
+    preview.locator('#compass').wait_for()
+    page.keyboard.press('b')
+    preview.locator('.setting #map').wait_for()
     bounds = preview.locator('#map-view').bounding_box()
     x, y = bounds['x'] + bounds['width']/3, bounds['y'] + bounds['height']/2
-    page.mouse.move(x, y)
-    page.mouse.down(button='right')
-    page.mouse.move(x+80, y, steps=4)
-    page.mouse.up(button='right')
+    page.mouse.click(x,y)
+    page.mouse.click(x+80,y)
     azimuth = preview.locator('#azimuth')
     assert '090°' in azimuth.inner_text()
-    page.keyboard.press('m')
+    page.keyboard.press('b')
+    preview.locator('#map').wait_for(state='hidden')
     page.keyboard.down('ArrowRight')
     try:
-        preview.locator('#bearing:not(:has-text("000°"))').wait_for()
+        preview.locator('#bearing:not(:has-text("000°"))').wait_for(timeout=4000)
     finally:
         page.keyboard.up('ArrowRight')
     assert '090°' in azimuth.inner_text()
-    azimuth.click()
-    assert 'Lock' in azimuth.inner_text()
+    page.keyboard.press('m')
+    preview.locator('#map').wait_for()
     page.click('#play')
     page.click('#course')
     for x,y in [(800,600),(900,400),(700,300)]:
