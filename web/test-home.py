@@ -27,6 +27,7 @@ with sync_playwright() as pw:
     page.click('#confirmSave')
     page.wait_for_selector('#name:has-text("Short sprint")')
     page.reload()
+    page.wait_for_selector('#name:has-text("Short sprint")')
     assert page.inner_text('#name') == 'Short sprint'
     page.click('#run')
     page.frame_locator('iframe').locator('#start').click()

@@ -68,6 +68,23 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     preview.locator('#locator').wait_for(state='hidden')
     page.keyboard.press('m')
     preview.locator('#map').wait_for(state='visible')
+    bounds = preview.locator('#map-view').bounding_box()
+    x, y = bounds['x'] + bounds['width']/3, bounds['y'] + bounds['height']/2
+    page.mouse.move(x, y)
+    page.mouse.down(button='right')
+    page.mouse.move(x+80, y, steps=4)
+    page.mouse.up(button='right')
+    azimuth = preview.locator('#azimuth')
+    assert '090°' in azimuth.inner_text()
+    page.keyboard.press('m')
+    page.keyboard.down('ArrowRight')
+    try:
+        preview.locator('#bearing:not(:has-text("000°"))').wait_for()
+    finally:
+        page.keyboard.up('ArrowRight')
+    assert '090°' in azimuth.inner_text()
+    azimuth.click()
+    assert 'Lock' in azimuth.inner_text()
     page.click('#play')
     page.click('#course')
     for x,y in [(800,600),(900,400),(700,300)]:
