@@ -5,9 +5,12 @@ import {architecture,waterways} from './structures.mjs';
 import {speedKmh,frameSteps} from './movement.mjs';
 import {touchControls} from './touch.mjs';
 import {track,trackPath} from './track.mjs';
+import {levels,chooseLevel,adjustLevel,frameMeter} from './quality.mjs';
 import {chunkGrid,chunkGeometry,jump,noise} from './terrain.mjs';
 import {groundMaterials,fromLand,grain} from './textures.mjs';
 import {plants,groundCover} from './foliage.mjs';
+import {outdoors} from './sky.mjs';
+import {sunShadows} from './shadows.mjs';
 import * as T from 'three';
 const el=id=>document.getElementById(id);
 const world=JSON.parse(el('data').textContent),{width:W,height:H,controls,features,spawn,elevation:g,land}=world;
@@ -15,16 +18,13 @@ const scene=new T.Scene(), camera=new T.PerspectiveCamera(69,1,.05,480);
 const renderer=new T.WebGLRenderer({antialias:true});
 document.body.appendChild(renderer.domElement);
 renderer.domElement.tabIndex=-1;
-const sky=0xdce9dd;
-scene.background=new T.Color(0xb7dbe9);
-scene.fog=new T.FogExp2(sky,0.011);
-scene.add(new T.HemisphereLight(0xfff9ee,0x879a73,1.8));
-const sun=new T.DirectionalLight(0xffecc4,2.1);
-sun.position.set(45,50,-30);scene.add(sun);
-const level={reach:180,near:[30,80],shrubs:65,tufts:13,detail:1,tile:256};
+const gl=renderer.getContext(),gpu=gl.getExtension('WEBGL_debug_renderer_info');
+let level=levels[chooseLevel({gpu:String(gl.getParameter(gpu?gpu.UNMASKED_RENDERER_WEBGL:gl.RENDERER)),
+ cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,
+ touch:matchMedia('(pointer: coarse)').matches,shortSide:Math.min(screen.width,screen.height)})];
 let stale=true;
 function resize(){
- renderer.setPixelRatio(Math.min(1.65,devicePixelRatio));
+ renderer.setPixelRatio(Math.min(level.ratio,devicePixelRatio));
  renderer.setSize(innerWidth,innerHeight);
  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();stale=true;
 }
@@ -82,7 +82,7 @@ function terrainNear(x,z){
   if(!chunk.mesh&&(d<level.reach||ahead&&d<level.reach+70)){
    if(d>=level.reach)ahead=false;
    chunk.mesh=new T.Mesh(chunkGeometry(g,W,H,chunk,tint),soil);
-   chunk.mesh.matrixAutoUpdate=false;scene.add(chunk.mesh);
+   chunk.mesh.receiveShadow=true;chunk.mesh.matrixAutoUpdate=false;scene.add(chunk.mesh);
   }
   if(chunk.mesh)chunk.mesh.visible=d<level.reach;
  }
@@ -190,7 +190,7 @@ housing.flush();
 for(const {vertices,colors} of blocks.values()){
  if(!vertices.length)continue;
  const part=mesh(vertices,colors,facade);
- local(part);
+ part.castShadow=part.receiveShadow=true;local(part);
 }
 blocks.clear();
 for(const {points,kind,style,height=1.5} of world.fences||[]){
@@ -279,7 +279,7 @@ for(const f of features){
 for(const {ribbon,colors,strips} of roads.values()){
  const part=mesh(ribbon,colors,road);
  part.geometry.setAttribute('strip',new T.Float32BufferAttribute(strips,2));
- local(part);
+ part.receiveShadow=true;local(part);
 }
 roads.clear();
 // A surveyed trunk or boulder can occupy the precise control coordinate.
@@ -307,6 +307,7 @@ function flagSite(p,start=false){
  }
  return p;
 }
+const sky=outdoors(scene,camera),shadows=sunShadows({sun:sky.sun,renderer,at,level});
 const flags=[flagSite(spawn,true),...controls.map(p=>flagSite(p))];
 for(const [number,{x,z}] of flags.entries()){
  const y=at(x,z);
@@ -333,8 +334,8 @@ if(!world.sources&&W*H<300000)for(let i=0;i<4500;i++){
  if(surface(x,z)>=4)continue;
  add('grass',cone,x,at(x,z)+.02,z,.08,.08+rand()*.25,.095,rand()>.5?0x728137:0xacb466);
 }
-for(const {geo,items} of batches.values()){
- const squares=new Map();
+for(const [key,{geo,items}] of batches){
+ const squares=new Map(),flat=key==='glass'||key==='frames';
  for(const entry of items){
   const m=entry[0].elements,key=Math.floor(m[12]/32)+','+Math.floor(m[14]/32);
   if(!squares.has(key))squares.set(key,[]);
@@ -343,12 +344,12 @@ for(const {geo,items} of batches.values()){
  for(const items of squares.values()){
  const mesh=new T.InstancedMesh(geo,mat,items.length);
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});mesh.computeBoundingSphere();
- local(mesh);
+ mesh.castShadow=!flat;local(mesh);
  }
 }
 batches.clear();
 flora.finish();
-// Everything except the camera stays where it is.
+// Everything except the camera and the sun stays where it is.
 scene.updateMatrixWorld();scene.matrixWorldAutoUpdate=false;
 const keys=new Set(),panel=el('panel'),map=el('map'),msg=el('msg'),foot=document.querySelector('footer');
 let x,z,yaw,pitch,index,start,last,active=false,until=0;
@@ -527,9 +528,15 @@ function advance(dt){
   }
   if(inRange())punch();
 }
+const meter=frameMeter();
+// The runner sees one change at most. Shadows fade out and materials stay compiled.
+function setLevel(name){
+ if(name===level.name)return;
+ level=levels[name];uniforms.detail.value=level.detail;resize();
+}
 function frame(t){
  requestAnimationFrame(frame);
- const steps=frameSteps((t-last)/1000);last=t;
+ const elapsed=t-last,steps=frameSteps(elapsed/1000),followed=frame.drawn;last=t;frame.drawn=false;
  if(active)el('time').textContent=clock(Math.max(0,t-start));
  if(active&&!navigation.setting){
   for(const dt of steps){
@@ -545,11 +552,16 @@ function frame(t){
  camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
  const pose=[x,z,yaw,pitch,innerWidth,innerHeight].join();
  if(frame.pose!==pose||stale){
-  frame.pose=pose;
+  const times=active&&map.hidden&&followed?meter.add(elapsed):null;
+  if(times)setLevel(adjustLevel(level.name,times));
+  frame.pose=pose;frame.drawn=true;
   camera.updateMatrixWorld();
   for(const {mesh,x:u,z:v,radius} of cells)mesh.visible=Math.hypot(u-x,v-z)<level.reach+radius;
-  stale=terrainNear(x,z);
+  const building=terrainNear(x,z);
   flora.update(x,z,level);cover.update(x,z,level);
+  sky.update();stale=shadows.update(x,z,level,Math.min(.1,elapsed/1000))||building;
+  // Start every shader at once, so the driver can build them side by side.
+  if(!frame.compiled){frame.compiled=true;renderer.compile(scene,camera)}
   renderer.render(scene,camera);
  }
 }

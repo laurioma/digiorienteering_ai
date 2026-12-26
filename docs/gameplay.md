@@ -60,6 +60,18 @@ it. The radius is measured from the mapped coordinate, even if the visible
 flag had to move beside a tree. The final target stops the timer and sends
 the elapsed milliseconds to the [map browser](online-services.md).
 
+## Quality levels
+
+[quality.mjs](../web/quality.mjs) picks a level from the GPU, processor, memory
+and touch input. It can drop once early in a run if frames are slow, and never
+rises. The level never changes speed, collisions, punching or the clock.
+
+| | High | Medium | Low |
+|---|---|---|---|
+| Pixel ratio limit | 2 | 1.5 | 1 |
+| Sun shadows | 58 m around the runner | 42 m | None |
+| Trees and objects visible to | 180 m | 180 m | 140 m |
+
 ## Visual detail
 
 [details.mjs](../web/details.mjs) draws map symbols and builds street fixtures,
