@@ -72,9 +72,15 @@ on them for a competition.
 
 ## Canopy
 
-Only prepared surveys include the 2022 canopy height model. It has 4 m cells. It guides decorative undergrowth.
+Prepared surveys include the 2022 canopy height model with 4 m cells. Live areas
+download the national tree heights (`ndsm-5`, 5 m cells, about 160 kB for a square
+kilometre). [live.mjs](../web/live.mjs) clears buildings from them with a margin.
+Canopy height guides decorative undergrowth, and in live areas also where trees and
+bushes stand and how tall they are ([woodland.mjs](../web/woodland.mjs)).
 A connected patch of at least 800 m² of low forest becomes light green, and a
-similar gap in the canopy becomes open land. Canopy height is only a hint of
+similar gap in the canopy becomes open land. Mapped scrub without bushes becomes
+rough open land from 150 m², and lawn under trees becomes forest from 400 m².
+Canopy height is only a hint of
 runnability. Laser returns near the ground would be needed to measure it.
 
 ## Diagnosing flat terrain
@@ -97,8 +103,12 @@ Load the area again to retry. Sessions open as saved, without a survey request.
 (WFS) in the browser when an area is loaded, and returns the same pack format
 as the prepared surveys. [landforms.mjs](../web/landforms.mjs) is the browser
 version of the landform detector. Heights are required. A map layer that fails
-or may be cut off is left out and named. Live packs hold no surveyed trees, no
-canopy heights and no detailed building models. The finished pack is stored in
+or may be cut off is left out and named. Forest stands with their main species
+(`metsaregister:eraldis`) and springs (`eelis:kr_allikas`) follow from the
+environment registers, published under CC BY 4.0. City parks have few or no
+registered stands. Health trails were tried and left out, because they follow paths
+that are already mapped. Live packs hold no surveyed trees and no detailed building
+models. The finished pack is stored in
 sessions and saved courses, so players never contact these services.
 
 Prepared surveys come first where they cover the whole square.

@@ -56,6 +56,7 @@ const pines=[[0,.9,0,.62,.095,.6],[.42,.8,.12,.58,.07,.5],[-.36,.77,.3,.6,.075,.
 const flat=[[0,.86,0,.68,.13,.66],[.36,.75,.2,.62,.085,.55],[-.34,.72,-.2,.64,.085,.58],[-.1,.65,.3,.5,.05,.48]];
 const oak=[[0,.76,0,.8,.24,.8],[.46,.62,-.2,.56,.17,.58],[-.42,.62,.26,.6,.18,.58],[-.1,.57,-.44,.54,.14,.5],[.16,.6,.48,.52,.15,.48]];
 const birch=[[0,.82,0,.52,.18,.52],[.24,.64,.1,.6,.17,.55],[-.26,.58,-.1,.6,.17,.58],[.04,.48,-.24,.56,.12,.52],[-.02,.46,.3,.5,.11,.46]];
+const slim=[[0,.86,0,.5,.13,.5],[.12,.72,.08,.74,.13,.7],[-.14,.6,-.1,.82,.12,.8],[.1,.49,.12,.66,.1,.7]];
 const lime=[[0,.7,0,.9,.3,.9],[.14,.88,-.08,.52,.13,.52],[-.2,.5,.16,.74,.14,.74],[.36,.54,-.26,.58,.15,.56]];
 export const kinds={
  spruce:()=>[spruce(8,16,.17,true),spruce(5,8,.18,false),spruce(3,5,.18,false)],
@@ -64,11 +65,15 @@ export const kinds={
  flat:()=>[blobs(flat,1),blobs(flat,0),blobs([[0,.8,0,.9,.17,.88]],0)],
  oak:()=>[blobs(oak,1),blobs(oak.slice(0,4),0),blobs([[0,.7,0,1,.3,1]],0)],
  birch:()=>[blobs(birch,1),blobs(birch.slice(0,4),0),blobs([[0,.78,0,.6,.22,.6],[0,.56,0,.78,.2,.78]],-1)],
+ aspen:()=>[blobs(birch,1),blobs(birch.slice(0,4),0),blobs([[0,.78,0,.6,.22,.6],[0,.56,0,.78,.2,.78]],-1)],
+ alder:()=>[blobs(slim,1),blobs(slim.slice(0,3),0),blobs([[0,.72,0,.85,.27,.85]],0)],
  lime:()=>[blobs(lime,1),blobs(lime.slice(0,3),0),blobs([[0,.7,0,.98,.3,.98]],0)]
 };
 // Choose by place so the same tree looks the same after every restart.
-export function treeKind(x,z,height,conifer){
- const v=noise(x,z,1);
+const known={MA:['pine','flat'],KU:['spruce','fir'],KS:['birch'],HB:['aspen'],LM:['alder'],LV:['alder'],TA:['oak'],SA:['lime'],PN:['lime'],VA:['lime']};
+export function treeKind(x,z,height,conifer,species){
+ const v=noise(x,z,1),kind=known[species];
+ if(kind)return kind[Math.floor(noise(x,z,2)*kind.length)];
  if(conifer){
   if(v<(height>9?.58:.2))return noise(x,z,2)<.62?'pine':'flat';
   return noise(x,z,2)<.55?'spruce':'fir';
@@ -214,11 +219,12 @@ export function plants(scene,tile){
  place.kind('bush',bush(),low,l=>[l.shrubs*.45,l.shrubs]);
  const turn=new T.Euler(),spin=new T.Quaternion(),origin=new T.Vector3(),grow=new T.Vector3(),matrix=new T.Matrix4(),local=new T.Matrix4();
  const palette={spruce:[0x2b4f38,0x365c3c,0x2f5540],fir:[0x3b6640,0x49703f,0x3f6a4a],pine:[0x4d7549,0x5b7f4d,0x476f50],flat:[0x4f7547,0x5f8250,0x557a55],
-  oak:[0x638240,0x587a3b,0x6f8e46],birch:[0x7fa04f,0x8cab58,0x749648],lime:[0x5b8041,0x6a8f45,0x527a40]};
- const barks={birch:0xd9d6c8,oak:0x6b5644,lime:0x71604e,spruce:0x6a5240,fir:0x73604f};
+  oak:[0x638240,0x587a3b,0x6f8e46],birch:[0x7fa04f,0x8cab58,0x749648],lime:[0x5b8041,0x6a8f45,0x527a40],
+  aspen:[0x71985c,0x7da566,0x688f58],alder:[0x3f6b3a,0x4a7741,0x3a6338]};
+ const barks={birch:0xd9d6c8,oak:0x6b5644,lime:0x71604e,spruce:0x6a5240,fir:0x73604f,aspen:0x9a9c86,alder:0x574a3f};
  // The base and radius match the collision circle. Lean stays under two degrees.
- function tree(x,y,z,height,radius,crown,conifer,shade){
-  const kind=treeKind(x,z,height,conifer),pine=kind==='pine'||kind==='flat';
+ function tree(x,y,z,height,radius,crown,conifer,shade,species){
+  const kind=treeKind(x,z,height,conifer,species),pine=kind==='pine'||kind==='flat';
   turn.set((noise(x,z,4)-.5)*.06,noise(x,z,5)*Math.PI*2,(noise(x,z,6)-.5)*.06);
   spin.setFromEuler(turn);origin.set(x,y,-z);
   matrix.compose(origin,spin,grow.set(crown,height,crown));

@@ -35,10 +35,8 @@ for the release checklist.
 - [ ] Check the detected depressions, knolls, banks and gullies on foot in Nõmme.
   Record false and missed features before wider rollout.
 - [ ] Estimate forest density, visibility and runnability from vegetation returns.
-  Mapped scrub slows evenly, but measured heights by control 6 in Kadriorg show
-  about a third bushes and the rest grass.
   Validate separately from decorative bushes and tree crowns.
-- [ ] Find a live source for surveyed trees, and add ETAK marshes to the map.
+- [ ] Find a live source for single surveyed trees, and add ETAK marshes to the map.
 - [ ] Explore small trails and marshes using terrain, aerial imagery and
   national datasets. Check licensing and avoid duplicating OSM features.
 
@@ -69,6 +67,7 @@ for the release checklist.
   screens a tap opens it. It turns with the runner unless that is switched off.
 - [x] Touch controls, full screen on Android, an Exit button, and a map that zooms
   by pinch, double-tap or to the current leg and keeps its view.
+- [x] Measured tree heights, forest species and springs for new maps in Estonia.
 - [x] Analysis of any run on the leaderboard, without running first.
 - [x] Run analysis: place and time behind at every control, slowest legs against your
   own average, a graph, and your route beside the winner's on the map.

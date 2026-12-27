@@ -1,6 +1,6 @@
 import {canvas} from './canvas.mjs';
 import {suggestCourse,landGrid,groundGrid} from './world.mjs';
-import {canopyPatches} from './canopy.mjs';
+import {canopyPatches,openPatches} from './canopy.mjs';
 import {segmentIndex} from './geometry.mjs';
 import {drawPaper} from './paper.mjs';
 import {sheet} from './symbols.mjs';
@@ -33,7 +33,7 @@ export function compose(area,layers){
   const elevation=layers.find(l=>l.elevation)?.elevation;
   const visibleTrees=trees.filter(t=>!t.mapOnly);
   const lines=collect('lines'),roads=lines.filter(l=>l.kind==='road');
-  const fixtures=collect('fixtures'),landforms=collect('landforms'),rails=lines.filter(l=>l.kind==='rail');
+  const fixtures=collect('fixtures'),stands=collect('stands'),landforms=collect('landforms'),rails=lines.filter(l=>l.kind==='rail');
   const paths=roads.map(l=>l.points);
   // The movement mask and the ground classes share every shape, so both agree at
   // the edges. The paper map is drawn separately from the same objects.
@@ -69,10 +69,11 @@ export function compose(area,layers){
   for(const f of mapped)paint(f.rings,f.type,Math.min(2,f.type));
   const patches=[];
   if(canopy){
-    const cover=read(g);
+    const cover=read(g),moves=read(m);
     patches.push(...canopyPatches(canopy,area.metres,(x,y)=>cover[pixel(x,y)]===0,
-      (x,y)=>gaps&&gaps[pixel(x,y)]>=1&&gaps[pixel(x,y)]<=3));
-    for(const f of patches)paint(f.rings,f.type,2);
+      (x,y)=>gaps&&gaps[pixel(x,y)]>=1&&gaps[pixel(x,y)]<=3),
+      ...openPatches(canopy,area.metres,(x,y)=>moves[pixel(x,y)]===3,(x,y)=>moves[pixel(x,y)]===1&&[1,2].includes(cover[pixel(x,y)])));
+    for(const f of patches)paint(f.rings,f.type,f.ground);
   }
   for(const f of ponds)paint(f.rings,4,0);
   const ground=read(g);
@@ -115,7 +116,8 @@ export function compose(area,layers){
       buildings:buildings.map(f=>({height:f.height,points:f.points.map(place),faces:f.faces,kind:f.kind,roof:f.roof})),
       fences:fences.map(f=>({kind:f.kind,points:f.points.map(place),height:f.height,style:f.style})),
       landmarks:landmarks.map(p=>({...place(p),kind:p.kind,height:p.height})),
-      land:{cols:512,rows:512,values,deep},ground:{cols:512,rows:512,values:groundGrid(labels,classes,values,size)},canopy};
+      land:{cols:512,rows:512,values,deep},ground:{cols:512,rows:512,values:groundGrid(labels,classes,values,size)},canopy,
+      stands:stands.length?stands.map(s=>({species:s.species,age:s.age,rings:s.rings.map(r=>r.map(p=>({x:Math.round(p.x/scale*10)/10,z:Math.round((size-p.y)/scale*10)/10})))})):undefined};
   }
   let low=Infinity,high=-Infinity;
   if(elevation)for(const h of elevation.values){low=Math.min(low,h);high=Math.max(high,h)}

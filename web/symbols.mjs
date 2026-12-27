@@ -42,6 +42,7 @@ export const symbols={
   '301.line':{width:[.8,.6],toScale:true,colour:blue,edge:{colour:black,width:[.18,.12]}},
   304:{width:.3,colour:blue,min:passable},
   305:{width:[.21,.18],colour:blue,min:passable},
+  312:{colour:blue,size:enlarged,pen:.2,point:c=>c.arc(0,.1,.38,Math.PI,full)},
   // Landforms
   101:{width:[.21,.14],colour:brown,min:thin},
   '101.1':{width:[.21,.14],colour:brown,min:thin,length:[.75,.4]},
@@ -96,7 +97,7 @@ export const symbols={
 // junctions stay open. The course goes between the two lists.
 export const baseOrder=['cover','402','308','521.large','301.line',['505.s','501.s','501.wide.s','502']];
 export const inkOrder=['101','101.1','102','103','105','104','107','108','305','304','601',
-  '410','418','109','110','111',
+  '410','418','312','109','110','111',
   '508','507','506','505','504','503','532','512','509','510','511','510.pole','521',
   '202','201','513','516','515','518','519','204','205','207','524'];
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inEstonia,liveSurvey,readTiff,toGps,toGrid} from './live.mjs';
+import {clearBuildings,inEstonia,liveSurvey,readTiff,toGps,toGrid} from './live.mjs';
 import {projection} from './osm.mjs';
 import {surveyLayer} from './survey.mjs';
 
@@ -36,23 +36,26 @@ function tiff(width,height,west,north,pixel,at){
   return out.buffer.slice(0,end);
 }
 // Stands in for both services. A layer may be a collection or a function that answers itself.
-async function offline(t,{height=()=>20,layers={},terrain}={},options,where=area){
+async function offline(t,{height=()=>20,layers={},terrain,trees=()=>0,nature={}}={},options,where=area){
   const urls=[];
   let running=0,most=0;
   t.mock.method(console,'warn',()=>{});
   t.mock.method(globalThis,'fetch',async(url,{signal})=>{
-    urls.push(url);most=Math.max(most,++running);
+    const shared=url.includes('gsavalik');
+    urls.push(url);if(shared)most=Math.max(most,++running);
     await new Promise(done=>setTimeout(done,1));
-    running--;
+    if(shared)running--;
     signal.throwIfAborted();
     const query=new URL(url).searchParams;
     if(query.has('coverage')){
-      if(terrain)return terrain(urls.length);
+      if(query.get('coverage')==='ndsm-5'){
+        if(!trees)return new Response('',{status:500});
+      }else if(terrain)return terrain(urls.length);
       const [w,s,e,n]=query.get('bbox').split(',').map(Number),cols=+query.get('width'),rows=+query.get('height'),p=(e-w)/cols;
       assert.equal((n-s)/rows,p);
-      return new Response(tiff(cols,rows,w,n,p,(i,j)=>height(w+(i+.5)*p,n-(j+.5)*p)));
+      return new Response(tiff(cols,rows,w,n,p,(i,j)=>(query.get('coverage')==='ndsm-5'?trees:height)(w+(i+.5)*p,n-(j+.5)*p)));
     }
-    const answer=layers[query.get('typeName').slice(7)]??collection();
+    const answer=(query.get('typeName').startsWith('etak:')?layers[query.get('typeName').slice(7)]:nature[query.get('typeName')])??collection();
     return typeof answer==='function'?answer(url):Response.json(answer);
   });
   const pack=await liveSurvey(where,options);
@@ -137,8 +140,8 @@ test('map layers get the kinds, sizes and values of the prepared survey',async t
       feature(53,'LineString',line([320,100],[320,200]),text('Kaitsekraav')))
   }});
   assert.deepEqual(pack.missing,[]);
-  assert.match(pack.credits,/^ETAK, DTM \d\d\.\d\d\.\d{4}$/);
-  assert.deepEqual([pack.trees,pack.landforms,'canopy' in pack],[[],[],false]);
+  assert.match(pack.credits,/^ETAK, DTM, DSM \d\d\.\d\d\.\d{4}$/);
+  assert.deepEqual([pack.trees,pack.landforms,pack.canopy.cols],[[],[],100]);
   assert.deepEqual(pack.buildings.map(b=>[b[0],b[2],b[3][0],b[4]]),[[1,7,[-10,10],[]],[2,null,[40,10],[]]]);
   assert.deepEqual(pack.fences,[['Aed',[[400,100],[500,100]]]]);
   assert.deepEqual(pack.marks,[['Üksik kivi',2,[100,120]],['Torn',35,[200,220]]]);
@@ -198,4 +201,33 @@ test('cancelling stops both steps with the reason of the caller',async t=>{
     assert.ok(fetch.mock.callCount()<=(at==='heights'?0:1));
     t.mock.restoreAll();
   }
+});
+test('tree heights follow the map from the south-west and leave buildings out',async t=>{
+  const [east]=toGrid(area.lon,area.lat);
+  const {pack}=await offline(t,{trees:e=>e>east?17.6:0,layers:{'401_hoone_ka':collection(
+    feature(1,'Polygon',[square(400,100,420,120)],{tyyp_tekst:'Muu hoone',korgus_m:9}))}});
+  const {cell,cols,rows,values}=pack.canopy,at=(x,z)=>values[Math.floor(z/cell)*cols+Math.floor(x/cell)];
+  assert.deepEqual([cell,cols,rows,values.length],[5,100,100,10000]);
+  assert.deepEqual([at(100,250),at(450,250),at(410,110),at(397,110),at(390,110)],[0,18,0,0,18]);
+  t.mock.restoreAll();
+  const failed=(await offline(t,{trees:null})).pack;
+  assert.equal(failed.canopy,undefined);
+  assert.deepEqual(failed.missing,['tree heights']);
+  assert.match(failed.credits,/^ETAK, DTM \d\d/);
+});
+test('forest stands and springs come from the environment registers with their credit',async t=>{
+  const own=(id,type,coordinates,props)=>({type:'Feature',geometry:{type,coordinates},properties:{id,...props}});
+  const {pack}=await offline(t,{nature:{
+    'metsaregister:eraldis':collection(own(1,'MultiPolygon',[[square(-50,100,200,300)]],{peapuuliik_kood:'MA',keskm_vanus:104}),
+      own(2,'Polygon',[square(300,100,400,200)],{peapuuliik_kood:null,keskm_vanus:null})),
+    'eelis:kr_allikas':collection(own(3,'Point',gps(120,130)),own(4,'Point',gps(600,130)))}});
+  assert.deepEqual(pack.stands.map(s=>[s[0],s[1]]),[['MA',104]]);
+  assert.ok(pack.stands[0][2][0].every(([x])=>x>=0&&x<=200));
+  assert.deepEqual(pack.marks,[['Allikas',null,[120,130]]]);
+  assert.match(pack.credits,/ · Kliimaministeerium · metsaregister, EELIS CC BY 4\.0$/);
+  const layer=surveyLayer(area,pack,{buildings:[],trees:[],rocks:[],landmarks:[],fences:[],lines:[]});
+  assert.deepEqual([layer.stands[0].species,layer.fixtures[0].kind],['MA','spring']);
+  t.mock.restoreAll();
+  const failed=(await offline(t,{nature:{'metsaregister:eraldis':()=>new Response('',{status:500})}})).pack;
+  assert.deepEqual([failed.missing,failed.stands],[['forest register'],undefined]);
 });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {surveyLayer} from './survey.mjs';
 import {cropSurvey} from './keskus.mjs';
-import {canopyPatches} from './canopy.mjs';
+import {canopyPatches,openPatches} from './canopy.mjs';
 import {region,empty,area} from './survey-fixture.mjs';
 
 test('the canopy model is cropped to the square and checked',()=>{
@@ -28,4 +28,15 @@ test('only large canopy patches inside forest change the land cover',()=>{
   assert.deepEqual(patches.map(p=>[p.type,p.rings.length]),[[2,1],[1,1]]);
   const centre=patches[0].rings[0].reduce((s,p,i,a)=>s+p.x/a.length,0)*500/1024;
   assert.ok(Math.abs(centre-64)<3);
+});
+test('scrub without bushes opens up and tree-covered parks become forest',()=>{
+  const cols=100,values=Array(cols*cols).fill(0);
+  const fill=(u,v,w,h,value)=>{for(let j=v;j<v+h;j++)for(let i=u;i<u+w;i++)values[j*cols+i]=value};
+  // West is scrub with bushes in its southern half, east is lawn with a grove and a lone tree.
+  fill(0,0,50,50,3);fill(60,60,20,20,15);fill(90,10,1,1,15);
+  const patches=openPatches({cell:5,cols,rows:cols,values},500,x=>x<512,x=>x>=512);
+  assert.deepEqual(patches.map(p=>[p.type,p.rings.length]),[[1,1],[0,1]]);
+  const mean=(ring,key)=>ring.reduce((s,p)=>s+p[key]/ring.length,0);
+  assert.ok(mean(patches[0].rings[0],'y')<512);
+  assert.ok(Math.abs(mean(patches[1].rings[0],'x')-.7*1024)<15);
 });

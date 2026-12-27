@@ -3,9 +3,12 @@ import {clipLine,clipRing,ringArea} from './geometry.mjs';
 import {findLandforms} from './landforms.mjs';
 
 // Reads heights and map data straight from the public services of Maa- ja Ruumiamet
-// and returns the same survey pack as tools/estonia.py, without trees and roof models.
+// and returns the same survey pack as tools/estonia.py, without single trees and roof models.
 const WCS='https://teenus.maaamet.ee/ows/wcs-dtm?service=WCS&version=1.0.0&request=GetCoverage&coverage=dtm-1&crs=EPSG:3301&format=GTiff';
+const TREES='https://teenus.maaamet.ee/ows/wcs-dsm?service=WCS&version=1.0.0&request=GetCoverage&coverage=ndsm-5&crs=EPSG:3301&format=GTiff';
+const TREE_CELL=5;     // m, the resolution of the tree heights
 const WFS='https://gsavalik.envir.ee/geoserver/etak/wfs?service=WFS&version=1.0.0&request=GetFeature&outputFormat=application/json&srsName=EPSG:4326';
+const NATURE='https://gsavalik.envir.ee/geoserver/wfs?service=WFS&version=1.0.0&request=GetFeature&outputFormat=application/json&srsName=EPSG:4326';
 const MARGIN=30;       // m of terrain around the square, for slopes and landforms on its edge
 const IDLE=20000;      // ms without any data before a request is given up
 const PATIENCE=60000;  // ms after which no more map layers are requested
@@ -189,8 +192,39 @@ async function terrain(frame,signal,progress){
   },signal);
 }
 
+// Height of trees above the ground in 5 m cells, south row first. The model also holds
+// buildings, so they are cleared with a margin for cells that lie half on a roof.
+async function treeHeights(frame,signal){
+  const c=TREE_CELL,corners=[frame.west,frame.east].flatMap(u=>[frame.south,frame.north].map(v=>toGrid(u,v)));
+  const [low,high]=[Math.min,Math.max].map((pick,k)=>[0,1].map(i=>c*(k?Math.ceil:Math.floor)(pick(...corners.map(p=>p[i]))/c)));
+  const width=(high[0]-low[0])/c,height=(high[1]-low[1])/c;
+  const grid=await twice(async()=>readTiff((await download(`${TREES}&bbox=${[...low,...high]}&width=${width}&height=${height}`,signal)).buffer),signal);
+  if(grid.width!==width||grid.height!==height||grid.pixel!==c||grid.west!==low[0]||grid.north!==high[1])throw Error('Unexpected tree heights.');
+  const cols=Math.ceil(frame.m/c),values=[];
+  for(let j=0;j<cols;j++)for(let i=0;i<cols;i++){
+    const [e,n]=toGrid(frame.west+(i+.5)*c/frame.dx,frame.south+(j+.5)*c/frame.dy);
+    const v=grid.values[Math.min(height-1,Math.max(0,Math.floor((high[1]-n)/c)))*width+Math.min(width-1,Math.max(0,Math.floor((e-low[0])/c)))];
+    values.push(v!==grid.nodata&&v>0&&v<60?Math.round(v):0);
+  }
+  return {cell:c,cols,rows:cols,values};
+}
+export function clearBuildings({cell,cols,rows,values},buildings,margin=3.5){
+  for(const ring of buildings){
+    const side=k=>ring.map(p=>p[k]),range=(k,n)=>[Math.max(0,Math.floor((Math.min(...side(k))-margin)/cell)),Math.min(n-1,Math.floor((Math.max(...side(k))+margin)/cell))];
+    const [i0,i1]=range(0,cols),[j0,j1]=range(1,rows);
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+      const p=[(i+.5)*cell,(j+.5)*cell];
+      if(contains([ring],p)||ring.some((b,n)=>{
+        if(!n)return false;
+        const a=ring[n-1],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
+        return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)<margin;
+      }))values[j*cols+i]=0;
+    }
+  }
+}
+
 // Flatten a GeoJSON layer to simple parts. One bad geometry makes the whole layer suspect.
-function simple(data){
+function simple(data,key='etak_id'){
   const check=ok=>{if(!ok)throw Error('Unexpected map layer.')};
   check(data?.type==='FeatureCollection'&&Array.isArray(data.features));
   const n=data.features.length;
@@ -200,7 +234,7 @@ function simple(data){
   const seen=new Set(),out=[];
   for(const {geometry,properties} of data.features){
     check(properties&&geometry!==undefined);
-    const id=properties.etak_id;
+    const id=properties[key];
     if(!geometry||seen.has(id))continue;
     check(Number.isInteger(id));
     seen.add(id);
@@ -251,6 +285,21 @@ async function layers(frame,signal,progress){
       read(layer,[frame.west,frame.south,frame.east,frame.north]));
   }));
   return {found,missing:LAYERS.filter(l=>failed.has(l[0])).map(l=>l[1])};
+}
+
+// Forest stands with their main species and age, and springs, from the environment
+// registers. The map works without them.
+async function nature(frame,signal){
+  const read=(layer,fields)=>twice(async()=>simple(JSON.parse(new TextDecoder().decode(await download(
+    `${NATURE}&typeName=${layer}&propertyName=shape,id${fields}&bbox=${[frame.west,frame.south,frame.east,frame.north].map(v=>v.toFixed(8))},EPSG:4326`,signal))),'id'),signal);
+  const missing=[],either=(work,name)=>work.catch(e=>{
+    signal?.throwIfAborted();
+    console.warn(name+' skipped:',e.message);
+    missing.push(name);return [];
+  });
+  const [stands,springs]=await Promise.all([either(read('metsaregister:eraldis',',peapuuliik_kood,keskm_vanus'),'forest register'),
+    either(read('eelis:kr_allikas',''),'springs')]);
+  return {stands,springs,missing};
 }
 
 const median=v=>{
@@ -361,10 +410,31 @@ export async function liveSurvey(area,{signal,progress}={}){
   }
   if(!grid||!sampleGrid(frame,sampler(grid)).some(v=>v))return null;
   const filled=fillGaps(grid),at=sampler(grid),cm=sampleGrid(frame,at);
-  const {found,missing}=await layers(frame,signal,progress);
+  // The map works without tree heights, so a failure is only reported.
+  progress?.('trees');
+  // The registers share a server with the map layers, so they wait their turn.
+  const [[{found,missing},wild],canopy]=await Promise.all([layers(frame,signal,progress).then(async map=>[map,await nature(frame,signal)]),treeHeights(frame,signal).then(found=>{progress?.('trees',1,1);return found},e=>{
+    signal?.throwIfAborted();
+    console.warn('Tree heights skipped:',e.message);
+    progress?.('trees',1,1);
+  })]);
+  if(!canopy)missing.push('tree heights');
+  missing.push(...wild.missing);
+  const metres=ring=>ring.map(p=>[(p[0]-frame.west)*dx,(p[1]-frame.south)*dy]),round=ring=>ring.map(p=>p.map(v=>Math.round(v*10)/10));
+  const stands=wild.stands.flatMap(f=>{
+    const [outer,...holes]=f.rings.map(r=>clipRing(metres(r),m));
+    return /^[A-Z]{2}$/.test(f.props.peapuuliik_kood)&&ringArea(outer)>=100?
+      [[f.props.peapuuliik_kood,Math.min(400,Math.max(0,Math.round(f.props.keskm_vanus)||0)),[outer,...holes.filter(r=>ringArea(r)>=100)].map(round)]]:[];
+  });
+  const springs=wild.springs.flatMap(f=>metres(f.rings[0])).filter(p=>p.every(v=>v>=0&&v<m)).map(([x,z])=>['Allikas',null,round([[x,z]])[0]]);
+  const registers=[stands.length&&'metsaregister',springs.length&&'EELIS'].filter(Boolean);
   const today=new Date(),two=n=>String(n).padStart(2,'0');
   const pack={area:[lat,lon,m],cm,...convert(frame,found,at),
-    credits:`ETAK, DTM ${two(today.getDate())}.${two(today.getMonth()+1)}.${today.getFullYear()}`,missing};
+    credits:`ETAK, DTM${canopy?', DSM':''} ${two(today.getDate())}.${two(today.getMonth()+1)}.${today.getFullYear()}`+
+      (registers.length?' · Kliimaministeerium · '+registers.join(', ')+' CC BY 4.0':''),missing};
+  pack.marks.push(...springs);
+  if(stands.length)pack.stands=stands;
+  if(canopy){clearBuildings(canopy,pack.buildings.map(b=>b[3]));pack.canopy=canopy}
   // Full terrain for finding landforms. Not enumerable, so copies and saved sessions leave it out.
   const {values,width,height,west,north,pixel}=grid;
   const local=(east,up)=>{const [u,v]=toGps(east,up);return [(u-frame.west)*dx,(v-frame.south)*dy]};

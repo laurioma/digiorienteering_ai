@@ -44,6 +44,10 @@ export function detailModels({world,add,box,log,crown,at,tree,obstacle,surface,r
       }
       obstacle(x,z,.28);break;
     }
+    case 'spring':
+      part(0,.03,0,.95,.06,.75,0x3f6f86,log);
+      for(let j=0;j<7;j++){const a=j*.9+x;part(Math.cos(a)*1.02,.06,Math.sin(a)*.84,.2+.12*(j%3),.16+.05*(j%2),.22,0x77796f,crown)}
+      break;
     case 'stop':case 'sign':case 'bus_stop':case 'guidepost':
       post(2.4);part(0,2.12,0,kind==='guidepost'?1.25:.58,.51,.08,
         kind==='stop'?0xbd3024:kind==='guidepost'?wood:0x215b9c);

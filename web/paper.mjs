@@ -67,6 +67,12 @@ export function drawPaper(base,ink,{metres,cover,lines,buildings,fences,trees,ro
   gates(fixtures.filter(p=>p.kind.endsWith('gate')),fences,lines.filter(l=>l.kind==='road'),metres,put);
   for(const p of rocks)put(p.kind==='Kivihunnik'?'207':p.height>2?'205':'204',{x:p.x,y:p.y});
   for(const p of landmarks)put('524',{x:p.x,y:p.y});
+  // The arc of a spring lies uphill, so its open side shows where the water goes.
+  for(const p of fixtures)if(p.kind==='spring'){
+    const at=(dx,dy)=>elevation.values[Math.max(0,Math.min(elevation.rows-1,Math.round((1024-p.y-dy)/1024*(elevation.rows-1))))*elevation.cols+
+      Math.max(0,Math.min(elevation.cols-1,Math.round((p.x+dx)/1024*(elevation.cols-1))))],r=8*scale;
+    put('312',{x:p.x,y:p.y,angle:elevation?Math.atan2(at(0,-r)-at(0,r)||1e-9,at(-r,0)-at(r,0))-Math.PI/2:0});
+  }
   const wires=segmentIndex(8);
   for(const l of lines)if(l.kind==='line'||l.kind==='minor_line')wires.add(l.points);
   for(const p of fixtures)if(p.kind==='pole'||p.kind==='pylon'){

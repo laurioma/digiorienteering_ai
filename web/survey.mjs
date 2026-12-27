@@ -22,13 +22,18 @@ export function surveyLayer(area,data,osm){
     check(points.length>=2&&points.every(validPoint));
     return {kind,points:points.map(paper)};
   });
-  const rocks=[],landmarks=[];
+  const rocks=[],landmarks=[],fixtures=[];
   for(const [kind,h,pt] of data.marks){
     check(validPoint(pt));
     const mark={...paper(pt),kind,height:h>0&&h<300?h:null};
     if(kind==='Üksik kivi'||kind==='Kivihunnik')rocks.push(mark);
     else if(['Torn','Korsten','Sidemast'].includes(kind))landmarks.push(mark);
+    else if(kind==='Allikas')fixtures.push({x:mark.x,y:mark.y,kind:'spring'});
   }
+  const stands=(data.stands??[]).map(([species,age,rings])=>{
+    check(/^[A-Z]{2}$/.test(species)&&age>=0&&age<=400&&rings.length>0&&rings.every(r=>r.length>=4&&r.every(validPoint)));
+    return {species,age,rings:rings.map(r=>r.map(paper))};
+  });
   const {landforms,lines,areas,canopy}=terrainDetail(data,{check,validPoint,paper,elevation,m});
   // Prefer one national footprint per matched building, retaining unmatched OSM features.
   function bounds({points}){
@@ -70,9 +75,9 @@ export function surveyLayer(area,data,osm){
   const merged=mergeLines(osm.lines||[],lines,k);
   // Packs downloaded live hold no Geo3D data and name their own sources with the date.
   const live=/DTM/.test(data.credits||'');
-  return {source:live?'DTM · ETAK':'Geo3D · DTM · ETAK',
+  return {source:live?'DTM · ETAK'+(canopy?' · DSM':''):'Geo3D · DTM · ETAK',
     credit:'Maa- ja Ruumiamet · '+(live?data.credits:'Geo3D, DTM, ETAK'+(data.credits?', '+data.credits:'')),
-    elevation,trees,rocks,landmarks,fences,buildings,landforms,areas,canopy,lines:merged.lines,merged:merged.report};
+    elevation,trees,rocks,landmarks,fixtures,stands,fences,buildings,landforms,areas,canopy,lines:merged.lines,merged:merged.report};
 }
 
 // Optional keys. Packs and sessions saved before they existed simply lack them.

@@ -128,18 +128,19 @@ $('useArea').onclick=async()=>{
     const regional=wanted&&inEstonia(a);
     $('useArea').disabled=true;$('areaStatus').textContent='';$('loading').hidden=false;
     const step=progressView($('bar'),$('steps'),[{key:'osm',label:'OpenStreetMap',weight:4,unit:'bytes'},
-      ...regional?[{key:'heights',label:'Ground heights',weight:3,unit:'bytes'},{key:'map',label:'Estonian map data',weight:2,unit:'parts'}]:[],
+      ...regional?[{key:'heights',label:'Ground heights',weight:3,unit:'bytes'},{key:'map',label:'Estonian map data',weight:2,unit:'parts'},{key:'trees',label:'Tree heights',weight:1}]:[],
       {key:'draw',label:'Drawing the map',weight:1}]);
     const failed=e=>{signal.throwIfAborted();console.warn('Survey unavailable:',e);
-      for(const key of ['heights','map'])step(key,{state:'failed'});return e};
+      for(const key of ['heights','map','trees'])step(key,{state:'failed'});return e};
     step('osm',{state:'working'});
     if(regional)step('heights',{state:'working'});
     const [data,pack]=await Promise.all([
       getExtract(a,signal,loaded=>step('osm',{loaded})).then(data=>{step('osm',{state:'done'});return data}),
       regional?getSurvey(a,signal,(key,loaded,total)=>{
         if(key==='map')step('heights',{state:'done'});
+        if(key==='trees')return step(key,{state:loaded?'done':'working'});
         step(key,{state:'working',loaded,total});
-      }).then(pack=>{for(const key of ['heights','map'])step(key,pack?{state:'done'}:{state:'failed',note:'No data here'});return pack},failed):null
+      }).then(pack=>{for(const key of ['heights','map','trees'])step(key,pack?{state:'done'}:{state:'failed',note:'No data here'});return pack},failed):null
     ]);
     if(id!==revision)return;
     step('draw',{state:'working'});

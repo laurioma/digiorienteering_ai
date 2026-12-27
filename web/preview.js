@@ -102,12 +102,12 @@ function obstacle(x,z,r){
 const crown=new T.IcosahedronGeometry(1,1);
 const flora=plants(scene,uniforms.tileA);
 const cover=groundCover(scene,uniforms.tileA,{at,classAt,shadeAt,width:W,height:H});
-function tree({x,z,height,crown:width,conifer}){
+function tree({x,z,height,crown:width,conifer,species}){
  const h=height||8+rand()*11,y=at(x,z),r=height?clamp(h*.009,.08,.32):.13+rand()*.16;
  obstacle(x,z,r);
  rand();const shade=rand(),broad=width&&!conifer;
  if(broad){rand();rand()}
- flora.tree(x,y,z,h,r,width?width/2:h*.166,!broad,shade);
+ flora.tree(x,y,z,h,r,width?width/2:h*.166,!broad,shade,species);
 }
 world.trees.forEach(tree);
 const wires=detailModels({world,add,box,log,crown,at,tree,obstacle,surface,rand});

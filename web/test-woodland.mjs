@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {woodland,thickets} from './woodland.mjs';
+import {woodland,thickets,standAt} from './woodland.mjs';
 
 // Forest with an open strip in the west and a path across the middle.
 function world(extra={}){
@@ -37,4 +37,24 @@ test('dense growth is filled with bushes, off paths, flags and other ground',()=
   assert.deepEqual(thickets(scrub),bushes);
   assert.ok(thickets(scrub,2000).length<=2200);
   assert.deepEqual(thickets(world()),[]);
+});
+test('measured heights decide where trees stand and how tall they are',()=>{
+  // Tall forest in the north, a clearing in the south and one tree on the open strip.
+  const cols=100,values=Array.from({length:cols*cols},(_,i)=>i>=5000&&i%cols>=20?20:0);
+  values[10*cols+5]=9;
+  const trees=woodland(world({canopy:{cell:5,cols,rows:cols,values}}));
+  const forest=trees.filter(t=>t.x>100),open=trees.filter(t=>t.x<98);
+  assert.ok(forest.length>1500&&forest.every(t=>t.z>=250&&t.height>=17&&t.height<=23));
+  assert.equal(open.length,1);
+  assert.ok(Math.hypot(open[0].x-27.5,open[0].z-52.5)<2&&open[0].height>7&&open[0].height<11);
+});
+test('registered stands decide the species',()=>{
+  const ring=(x0,x1)=>[[x0,0],[x1,0],[x1,500],[x0,500]].map(([x,z])=>({x,z}));
+  const stands=[{species:'MA',age:110,rings:[ring(100,300)]},{species:'LM',age:80,rings:[ring(300,450)]}];
+  assert.equal(standAt(stands)(50,50),undefined);
+  const trees=woodland(world({stands})),share=(from,to,code)=>{
+    const some=trees.filter(t=>t.x>from&&t.x<to);return some.filter(t=>t.species===code).length/some.length;
+  };
+  assert.ok(share(101,299,'MA')>.8&&share(301,449,'LM')>.75);
+  assert.ok(trees.filter(t=>t.species==='MA').every(t=>t.conifer)&&trees.filter(t=>t.x>450).every(t=>!t.species));
 });

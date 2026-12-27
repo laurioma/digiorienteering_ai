@@ -110,8 +110,10 @@ mapped cover. Saved courses without that grid use their movement classes.
 [foliage.mjs](../web/foliage.mjs) varies tree shapes and simplifies distant
 ones. The data only tells conifers from broadleaf trees, so pine or spruce is a
 guess from height and position. Trunk positions and radii come from the data.
-Without a survey, [woodland.mjs](../web/woodland.mjs) fills mapped forest with
-solid trees at the density measured in Nõmme. They are the same for every
+Without surveyed trees, [woodland.mjs](../web/woodland.mjs) fills mapped forest with
+solid trees at the density measured in Nõmme. New maps also use measured tree
+heights and registered species, so gaps stay open and parks have trees. Courses
+saved before keep their trees and speeds. They are the same for every
 runner, stay off paths and are not shown on the map. It also fills mapped scrub,
 green on the map, with bushes. They are not solid. The slowdown comes from the
 ground class and covers the whole scrub area. Check that new details remain
