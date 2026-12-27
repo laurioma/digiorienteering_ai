@@ -12,6 +12,7 @@ import {routeChecker} from './route.mjs';
 import {inEstonia,liveSurvey,addLandforms} from './live.mjs';
 import {progressView} from './progress.mjs';
 import {showVersion} from './version.mjs';
+import {count} from './usage.mjs';
 
 const $=id=>document.getElementById(id);
 const nommeSurvey=JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(NOMME_SURVEY),c=>c.charCodeAt(0)))));
@@ -294,6 +295,7 @@ if(location.protocol.startsWith('http')){
       const {image,data}=create();
       const map=await record(crypto.randomUUID(),name,image,JSON.parse(data));
       await saveMap(map);
+      count('map');
       location.href='../?map='+map.id;
     }catch(error){$('saveError').textContent=error.message}
     finally{$('confirmSave').disabled=false}
@@ -306,5 +308,6 @@ addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.data?.type==
 document.addEventListener('click',e=>{if(!e.target.closest('#export,#exportMenu'))$('exportMenu').hidden=true});
 
 showVersion($('version'));
+count('studio');
 new ResizeObserver(fit).observe($('board'));
 install(demo,sample,undefined,nommeSurvey);

@@ -485,6 +485,7 @@ el('start').onclick=()=>{
  reset();active=true;panel.hidden=true;foot.hidden=false;map.hidden=true;
  document.body.classList.remove('map-open');
  document.body.classList.add('running');look();
+ if(parent!==window)parent.postMessage({type:'course-started',night:night.on},'*');
 };
 function distance(p){return Math.hypot(p.x-x,p.z-z)}
 function inRange(){return distance(controls[index])<=5}

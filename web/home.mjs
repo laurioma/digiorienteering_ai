@@ -3,6 +3,7 @@ import {hostedSurvey} from './keskus.mjs';
 import {listMaps,saveMap,removeMap,unpack} from './library.mjs';
 import {trackPath} from './track.mjs';
 import {showVersion} from './version.mjs';
+import {count,drawReport} from './usage.mjs';
 import {clock,gap,extra,details,compare} from './splits.mjs';
 
 const $=id=>document.getElementById(id);
@@ -346,9 +347,12 @@ window.addEventListener('message',e=>{
   if(!frame||e.source!==frame.contentWindow)return;
   if(e.data?.type==='course-exit')return closeGame();
   if(e.data?.type==='course-ready'){$('back').hidden=phone;return updateBar()}
+  const place={course:running.created?'private':running.id,member:!!user};
+  if(e.data?.type==='course-started')return count('run',{...place,night:e.data.night===true});
   if(e.data?.type!=='course-finished')return;
   const {elapsed,night}=e.data;
   if(!Number.isSafeInteger(elapsed)||elapsed<1)return;
+  count('finish',{...place,night:night===true});
   const {points,...more}=details(e.data,{...runningMap,controls:running.controls});
   resultMap=points?{...runningMap,id:running.id,track:points}:null;runs=null;
   attempt={id:running.id,elapsed,night:typeof night==='boolean'?night:undefined,...more};closeGame();reveal(running.id);
@@ -362,6 +366,15 @@ async function loadOwned(){
     managed=true;$('rename').hidden=false;showActions();
   }catch(e){if(e.code!=='PGRST202')throw e}
 }
+// Only administrators get a report. Everyone else gets nothing, and no button.
+async function loadReport(){
+  try{$('stats-open').hidden=!await rpc('usage_report')}
+  catch(e){if(e.code!=='PGRST202')throw e}
+}
+$('stats-open').onclick=async()=>{
+  try{drawReport($('tables'),await rpc('usage_report'));$('report').showModal()}catch(e){error(e)}
+};
+$('report-close').onclick=()=>$('report').close();
 async function init(){
   const requested=new URL(location.href).searchParams.get('map');
   try{maps=(await listMaps()).sort((a,b)=>b.created-a.created)}catch(e){error(e)}
@@ -389,9 +402,10 @@ async function init(){
     loading=false;tell('');
     if(signInError)error(signInError);
   }catch(e){error(e)}finally{clearTimeout(slow);waiting=false}
+  count('visit',{member:!!user});
   if(touched)reveal(selected?.id);else render(wanted);
   if(loading)return;
-  if(user)loadOwned().catch(error);
+  if(user){loadOwned().catch(error);loadReport().catch(error)}
   // Without an answer about the session, or during a run, sign-in results wait for the next visit.
   if(signInError||frame)return;
   if(sessionStorage.getItem(publishKey)===publish)sessionStorage.removeItem(publishKey);

@@ -2,6 +2,7 @@
 -- Lets owners unpublish courses, lets players rename themselves, limits each
 -- account to 10 courses and 40 MB of encoded course data, and records whether
 -- a time was run by day or night, with its split times, distance and track.
+-- Also counts visits and runs without identifying anyone.
 begin;
 
 create or replace function public.my_courses() returns table(id text)
@@ -33,6 +34,77 @@ begin
   update orienteering.times set runner=trim(nickname) where player=auth.uid();
 end;
 $$;
+
+-- Usage statistics: totals per day, never single visits. To count a person once a
+-- day without storing who it was, the address and browser are hashed with a random
+-- value. Both the hashes and that value are deleted when the next day starts.
+create table if not exists orienteering.usage (
+  day date not null, event text not null, course text not null, device text not null,
+  night boolean not null, member boolean not null,
+  total integer not null default 0, people integer not null default 0,
+  primary key (day,event,course,device,night,member)
+);
+create table if not exists orienteering.usage_seen (day date not null, mark bytea not null, primary key (day,mark));
+create table if not exists orienteering.usage_salt (day date primary key, salt uuid not null default gen_random_uuid());
+-- Who may read the statistics. Add yourself in the SQL editor, see docs/privacy.md.
+create table if not exists orienteering.admins (player uuid primary key references auth.users on delete cascade);
+alter table orienteering.usage enable row level security;
+alter table orienteering.usage_seen enable row level security;
+alter table orienteering.usage_salt enable row level security;
+alter table orienteering.admins enable row level security;
+
+create or replace function public.log_event(event text,course text default '',device text default 'computer',
+  night boolean default false,member boolean default false)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  today date:=(now() at time zone 'Europe/Tallinn')::date;
+  headers json:=nullif(current_setting('request.headers',true),'')::json;
+  secret uuid;
+  fresh boolean;
+begin
+  -- Only known values, so nobody can fill the table with invented ones.
+  if event is null or event not in ('visit','studio','run','finish','map')
+    or device is null or device not in ('phone','computer') or course is null then return; end if;
+  if course not in ('','private') and not exists(select from orienteering.courses c where c.id=log_event.course) then return; end if;
+  insert into orienteering.usage_salt(day) values(today) on conflict do nothing;
+  if found then
+    delete from orienteering.usage_salt s where s.day<today;
+    delete from orienteering.usage_seen s where s.day<today;
+  end if;
+  select s.salt into secret from orienteering.usage_salt s where s.day=today;
+  insert into orienteering.usage_seen(day,mark) values(today,sha256(convert_to(concat_ws('|',secret,
+    split_part(headers->>'x-forwarded-for',',',1),headers->>'user-agent',event,course),'UTF8'))) on conflict do nothing;
+  fresh:=found;
+  insert into orienteering.usage as u(day,event,course,device,night,member,total,people)
+  values(today,log_event.event,log_event.course,log_event.device,coalesce(log_event.night,false),coalesce(log_event.member,false),1,fresh::int)
+  on conflict on constraint usage_pkey do update set total=u.total+1,people=u.people+fresh::int;
+end;
+$$;
+
+-- Null for everyone who is not an administrator.
+create or replace function public.usage_report() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with recent as (select * from orienteering.usage u where u.day>(now() at time zone 'Europe/Tallinn')::date-30)
+  select jsonb_build_object(
+    'accounts',(select count(*) from auth.users),
+    'players',(select count(distinct t.player) from orienteering.times t),
+    'courses',(select count(*) from orienteering.courses c where c.owner_id is not null),
+    'events',coalesce((select jsonb_object_agg(e.event,to_jsonb(e)-'event') from (select r.event,sum(r.total) total,sum(r.people) people,
+      coalesce(sum(r.total) filter(where r.device='phone'),0) phone,coalesce(sum(r.total) filter(where r.member),0) member,
+      coalesce(sum(r.total) filter(where r.night),0) night from recent r group by r.event) e),'{}'),
+    'days',coalesce((select jsonb_agg(to_jsonb(d) order by d.day desc) from (select r.day,
+      coalesce(sum(r.people) filter(where r.event='visit'),0) visitors,coalesce(sum(r.total) filter(where r.event='run'),0) runs,
+      coalesce(sum(r.total) filter(where r.event='finish'),0) finishes from recent r group by r.day) d),'[]'),
+    'played',coalesce((select jsonb_agg(to_jsonb(p)-'course' order by p.runs desc,p.name) from (select r.course,
+      coalesce(c.name,case r.course when 'private' then 'Private maps' else 'Removed course' end) as name,
+      coalesce(sum(r.total) filter(where r.event='run'),0) runs,coalesce(sum(r.people) filter(where r.event='run'),0) people,
+      coalesce(sum(r.total) filter(where r.event='finish'),0) finishes
+      from recent r left join orienteering.courses c on c.id=r.course where r.event in ('run','finish') group by r.course,c.name) p),'[]'))
+  where exists(select from orienteering.admins a where a.player=auth.uid());
+$$;
+revoke all on function public.log_event(text,text,text,boolean,boolean),public.usage_report() from public,anon,authenticated;
+grant execute on function public.log_event(text,text,text,boolean,boolean) to anon,authenticated;
+grant execute on function public.usage_report() to authenticated;
 
 -- The nickname on the caller's saved times, for use on another device.
 create or replace function public.my_nickname() returns text

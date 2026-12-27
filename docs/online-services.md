@@ -90,6 +90,8 @@ adds the owner functions and publishing limits. The site calls these functions.
 | `course_splits` | Anyone | Up to 500 fastest runs with leg times: nickname, time, leg times, distance, day or night, and whether the run is the caller's own |
 | `save_time` | Google-authenticated player | Keep the fastest run for the course and account, with day or night, leg times, distance and track |
 | `my_nickname` | Signed-in player | The nickname on the account's saved times |
+| `log_event` | Anyone | Add one to the daily totals. See [privacy](privacy.md) |
+| `usage_report` | Administrator | Totals for the last 30 days. Empty for everyone else |
 | `my_courses` | Signed-in player | IDs of the account's published courses |
 | `unpublish_course` | Course owner | Delete the course and all its times |
 | `rename_runner` | Signed-in player | Change the nickname on all the account's times |
@@ -147,4 +149,5 @@ player completed a run legitimately.
 | Times have no Day or Night label | They were saved before `courses-owner.sql` was run. |
 | Only own legs are shown | Run the current `courses-owner.sql`. Other runners appear after they save a faster time. |
 | No **Unpublish** or **Change nickname** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |
+| No **Statistics** button | Run `courses-owner.sql`, [add your account](privacy.md#reading-the-statistics), sign in and reload. |
 | No times yet | A successful leaderboard query returned no scores for that course. |

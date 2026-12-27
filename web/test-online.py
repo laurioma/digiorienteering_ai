@@ -31,7 +31,7 @@ class Site:
         self.html, self.hang = html, set(hang)
         self.calls, self.waiting, self.errors, self.fail = [], [], [], {}
         self.public = [dict(id=forest, name='Forest', distance=900, controls=4, thumb='')]
-        self.known = None
+        self.known = self.report = None
         self.owned, self.answer, self.prompts, self.scores, self.runs = [forest], '', [], [], []
         self.context = browser.new_context()
         self.context.route('**/*', self.serve)
@@ -77,6 +77,8 @@ class Site:
             body = payload
         elif name == 'my_nickname':
             body = self.known
+        elif name == 'usage_report':
+            body = self.report
         elif name == 'save_time':
             body = self.calls[-1][1]['milliseconds']
         elif name == 'unpublish_course':
@@ -421,6 +423,61 @@ def saving(browser, html):
     payload = kept
 
 
+def statistics(browser, html):
+    global payload
+    kept, payload = payload, base64.b64encode(local['payload'].encode('latin1')).decode()
+    def events(s):
+        return [(e['event'], e['course'], e['night'], e['member']) for e in s.named('log_event')]
+    s = Site(browser, html)
+    s.page.goto(site)
+    s.name('Forest')
+    s.page.click('#run')
+    s.page.wait_for_selector('iframe')
+    s.page.frames[1].evaluate("parent.postMessage({type:'course-started',night:true},'*')")
+    s.page.frames[1].evaluate("parent.postMessage({type:'course-finished',elapsed:61234,night:true},'*')")
+    s.page.wait_for_selector('iframe', state='detached')
+    s.page.click('#offer-no')
+    assert events(s) == [('visit', '', False, False), ('run', forest, True, False), ('finish', forest, True, False)], events(s)
+    assert s.named('log_event')[0]['device'] == 'computer'
+    # A private map is counted without its ID.
+    s.save_local()
+    s.page.reload()
+    s.page.click('.card:has-text("%s")' % local['name'])
+    s.page.click('#run')
+    s.page.wait_for_selector('iframe')
+    s.page.frames[1].evaluate("parent.postMessage({type:'course-started',night:false},'*')")
+    s.page.wait_for_timeout(200)
+    assert events(s)[-1] == ('run', 'private', False, False), events(s)
+    assert local['id'] not in json.dumps(s.named('log_event'))
+    s.close()
+    # A browser that asks not to be tracked sends nothing.
+    s = Site(browser, html)
+    s.context.add_init_script("Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:()=>true})")
+    s.page.goto(site)
+    s.name('Forest')
+    s.page.wait_for_timeout(200)
+    assert not s.named('log_event')
+    s.close()
+    # Players see no button. An administrator sees the report.
+    s = Site(browser, html, signed_in=True)
+    s.page.goto(site)
+    s.page.wait_for_timeout(300)
+    expect(s.page.locator('#stats-open')).to_be_hidden()
+    one = dict(total=4, people=2, phone=1, member=0, night=2)
+    s.report = dict(accounts=3, players=2, courses=1, events=dict(visit=one, run=one), days=[dict(day='2026-12-27', visitors=2, runs=4, finishes=0)],
+                    played=[dict(name='<b>Glehn</b>', runs=4, people=2, finishes=0)])
+    s.page.reload()
+    s.page.click('#stats-open')
+    expect(s.page.locator('#report')).to_be_visible()
+    text = s.page.inner_text('#tables')
+    assert '<b>Glehn</b>\t4\t2\t0' in text and '2026-12-27\t2\t4\t0' in text, text
+    if os.environ.get('SHOT'):
+        s.page.screenshot(path=os.environ['SHOT'])
+    s.page.click('#report-close')
+    s.close()
+    payload = kept
+
+
 def pending_details(browser, html):
     """The finish must reach the sign-in page with as much detail as storage accepts."""
     pending = dict(id=forest, elapsed=60000, night=True, splits=[1, 2, 3, 4, 60000], distance=1200, track='H4sI' + 'A' * 400)
@@ -480,7 +537,7 @@ with tempfile.TemporaryDirectory(dir=root / 'Builds') as folder, sync_playwright
     html = home.read_text(encoding='utf8')
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),
                                  args=['--enable-unsafe-swiftshader'])
-    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, saving, pending_details:
+    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, saving, statistics, pending_details:
         test(browser, html)
         print(test.__name__, 'passed')
     browser.close()

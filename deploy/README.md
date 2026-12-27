@@ -21,7 +21,8 @@ Run [courses.sql](courses.sql) once in a new Supabase database, then
 [courses-owner.sql](courses-owner.sql). An existing database needs only
 courses-owner.sql, which is safe to run again. It adds unpublishing, nickname
 changes, day or night labels, and leg times, distance and track for each best time.
-It limits each account to 10 courses and 40 MB of encoded data.
+It limits each account to 10 courses and 40 MB of encoded data. It also counts
+visits and runs. See [privacy](../docs/privacy.md) for what is counted and how to see it.
 Run it again after every update of this file: existing times are kept.
 To change the limits, edit the `published>=10` and `40000000` check in
 `publish_course` and run the file again. Apply it before enabling sign-in.

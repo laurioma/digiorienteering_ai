@@ -65,6 +65,8 @@ for the release checklist.
   but not shown to others. Unpublishing, nickname changes and publishing limits.
 - [x] Touch controls, full screen on Android, an Exit button, and a map that zooms
   by pinch, double-tap or to the current leg and keeps its view.
+- [x] Times saved automatically when signed in, and a sign-in offer after a run.
+- [x] Visit and run statistics without cookies or identifiers ([privacy](docs/privacy.md)).
 - [x] Published version at the bottom of the homepage and Fieldwork.
 - [x] Map browser homepage, Fieldwork under `/studio/`, local snapshots,
   editable sessions, standalone HTML and Unity exports. Navigation image import was
