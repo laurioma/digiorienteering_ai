@@ -18,6 +18,7 @@ export function compass(view){
   }
   rose.append(group);
  }
+ const tool=()=>document.body.classList.contains('bearings');
  function update(angle){
   heading=angle;
   rose.setAttribute('transform','rotate('+(-angle)+')');
@@ -27,7 +28,7 @@ export function compass(view){
    const delta=(bearing-angle+540)%360-180;
    target.setAttribute('transform','rotate('+delta+')');
   }
-  const label=bearing==null?'Compass. Drag to set a bearing.':'Compass. Bearing '+format(bearing);
+  const label=!tool()?'Compass':bearing==null?'Compass. Drag to set a bearing.':'Compass. Bearing '+format(bearing);
   if(dial.getAttribute('aria-label')!==label)dial.setAttribute('aria-label',label);
  }
  function set(value){course=value;update(heading)}
@@ -40,7 +41,7 @@ export function compass(view){
  }
  // The centre locks the current heading, or clears a bearing that is already set.
  dial.onpointerdown=e=>{
-  if(e.button!==0||setting)return;
+  if(e.button!==0||setting||!tool())return;
   if(aim(e))dial.setPointerCapture(e.pointerId);
   else set(course===null?heading:null);
  };

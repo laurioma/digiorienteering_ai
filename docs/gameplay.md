@@ -24,16 +24,22 @@ The first numbered flag is the first target.
 | Running | Drag the compass, or click its centre | Set a bearing, or lock the current heading and clear it again |
 | Active course | R | Restart at the spawn and clear progress, timer and bearing |
 
-On touch screens a thumb pad moves and dragging the scenery turns. **Map**,
-**Bearing** and **Exit** replace the keys, and there is no restart button. Touch
+The bearing tool is off by default. **Options** on the start panel turns it on, and
+the browser remembers it. Until then the bearing rows above do nothing, the compass
+only shows the heading, and a click opens the map at once.
+
+On touch screens a thumb pad moves and dragging the scenery turns. Tapping the small
+map, **Close**, **Bearing** and **Exit** replace the keys, and there is no restart
+button. Touch
 mode starts when touch is the main input, or at the first touch on other devices
 ([touch.mjs](../web/touch.mjs)). [mapview.mjs](../web/mapview.mjs) keeps the map
 view as a fraction of the sheet, so it survives closing the map and rotation. The
-closed map stays in the top right corner at a third of its size. CSS scales the same
+closed map stays in the bottom right corner at a third of its size. On touch
+screens a tap opens it and a drag still turns the view. CSS scales the same
 element, so zoom and visible part are those of the open map.
 
 [preview.js](../web/preview.js) separates a single click from a double-click
-with a 300 ms delay. Movement pauses in bearing mode. The race clock keeps
+with a 300 ms delay when the bearing tool is on. Movement pauses in bearing mode. The race clock keeps
 running. The compass remains visible during the run, including map reading.
 
 [compass.js](../web/compass.js) stores points relative to the displayed square

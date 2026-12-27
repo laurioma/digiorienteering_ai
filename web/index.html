@@ -27,7 +27,9 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 #map-tools span{flex:1}
 #map-tools button{margin:0;padding:5px 9px;width:auto;min-width:32px;background:#e4eed0;font-size:14px}
 #map-tools button:hover,#leg[aria-pressed=true]{background:#d8f78e}
-[hidden]{display:none!important}
+[hidden],body:not(.bearings) .bearing-only,body:not(.bearings) #touch-actions{display:none!important}
+body:not(.bearings) #dial{cursor:default}
+#options{margin-top:12px;font-size:14px;color:#e3eadf}#options summary{cursor:pointer;padding:4px 0}#options label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}#options input{width:20px;height:20px;margin:0;flex:none}
 @media(max-width:850px){#map{width:min(68vw,61vh)}aside{left:4vw;bottom:4vh;padding:18px;max-width:42vw}header,#hud,footer{font-size:12px;gap:6px;padding:10px}aside p{font-size:13px}body:not(.running) #map{width:44vw}footer{max-width:96vw;white-space:normal}}
 @media(max-width:580px){header{display:none}aside{max-width:92vw}body:not(.running) #map{display:none}#map{width:92vw}}
 #compass{position:fixed;left:2vw;top:15vh;width:clamp(115px,19vh,166px);z-index:2;display:none;filter:drop-shadow(0 3px 6px #0005)}
@@ -66,14 +68,16 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .touch.running #map{left:50%;right:auto;top:max(52px,env(safe-area-inset-top));transform:translateX(-50%);width:min(94vw,86vh);max-height:calc(100dvh - 150px);overflow:auto}
 .touch.running #map img{max-height:calc(100dvh - 280px)}
 .touch aside{top:60px;bottom:auto;max-width:min(410px,92vw);max-height:calc(100dvh - 76px);overflow:auto}
-.touch #msg{bottom:152px;max-width:94vw;white-space:normal}
+.touch #msg{bottom:200px;max-width:94vw;white-space:normal}
 @media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;left:46%;width:min(65vw,110vh);max-height:calc(100dvh - 20px)}.touch.running #map img{max-height:calc(100dvh - 156px)}}
 @media(max-height:500px){.touch.embedded:not(.finished) aside{left:calc(84px + env(safe-area-inset-left))}.touch:not(.finished) aside{padding:12px 18px}.touch:not(.finished) h1{font-size:26px;margin:2px 0 4px}.touch:not(.finished) aside p{font-size:12.5px;line-height:1.35;margin:6px 0}.touch:not(.finished) #daylight legend{display:none}.touch:not(.finished) #start{padding:12px;margin-top:4px}}
 /* The closed map keeps its layout and is only scaled, so it shows the same part. */
-.running:not(.map-open) #map{top:calc(4vh + 58px);right:3vw;left:auto;transform:scale(.33);transform-origin:top right;overflow:hidden;cursor:pointer;touch-action:none;padding:10px}
+.running:not(.map-open) #map{top:auto;bottom:4vh;right:3vw;left:auto;transform:scale(.33);transform-origin:bottom right;overflow:hidden;cursor:pointer;touch-action:none;padding:10px}
 .running:not(.map-open) #map *{pointer-events:none}
 .running:not(.map-open) #map>b,.running:not(.map-open) #map-tools{display:none}
-.touch.running:not(.map-open) #map{top:calc(max(8px,env(safe-area-inset-top)) + 44px);right:max(8px,env(safe-area-inset-right))}
+.touch.running:not(.map-open) #map{top:auto;bottom:max(12px,env(safe-area-inset-bottom));left:auto;right:max(12px,env(safe-area-inset-right))}
+.touch.bearings.running:not(.map-open) #map{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 54px)}
+@media(max-width:850px){body:not(.touch).running:not(.map-open) #map{bottom:calc(4vh + 56px)}}
 #track{position:absolute;pointer-events:none}
 .track-outline{fill:none;stroke:white;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
 .track-line{fill:none;stroke:#e4002b;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
@@ -91,7 +95,7 @@ body.finished{overflow:auto}
 <header><i></i><span id="place"></span></header>
 <div id="hud"><span>Next: <b id="next"></b></span><span>Time: <b id="time">00:00</b></span></div>
 <div id="compass">
-<svg id="dial" viewBox="-80 -80 160 160" text-anchor="middle" aria-label="Compass. Drag to set a bearing.">
+<svg id="dial" viewBox="-80 -80 160 160" text-anchor="middle" aria-label="Compass">
 <circle r="71" fill="#102e27ed" stroke="#e9ecd6" stroke-width="3"/>
 <g id="rose"><path d="M0 -40L7 0H-7Z" fill="#ff4939"/><path d="M0 40L7 0H-7Z" fill="white"/></g>
 <circle r="5" fill="#172f29" stroke="#eee"/>
@@ -101,19 +105,20 @@ body.finished{overflow:auto}
 <div id="map-view"><div id="measure" hidden></div><img id="sheet" draggable="false" alt="Orienteering course map" src="data:image/png;base64,__PNG__">
 <svg id="track" hidden aria-label="Your completed track"><path class="track-outline" vector-effect="non-scaling-stroke"/><path class="track-line" vector-effect="non-scaling-stroke"/></svg></div>
 <b><span id="scale"></span><span id="contours"></span></b>
-<div id="map-tools"><span id="mapHint">Drag to pan · B to set bearing</span>
+<div id="map-tools"><span id="mapHint">Drag to pan</span>
 <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="leg" aria-pressed="false" title="Show the leg to the next control">Leg</button><button id="fit">Whole map</button>
-<button id="close" aria-label="Close map">×</button></div></div>
+<button id="close" aria-label="Close map">Close</button></div></div>
 <aside id="panel"><small id="tag">ORIENTEERING &nbsp; / &nbsp; FIELD TEST</small><h1 id="heading">Find your line</h1>
-<p id="intro"></p><div id="legs" aria-label="Your leg times" hidden></div><p class="desktop-help">Move with WASD or ↑ ↓. Move the mouse to look. Esc releases it. Run 50% faster on roads and paths, 15% faster on open ground. Left-click or M for the map. It stays small in the corner when closed. The compass stays visible. Double-click or B to set a bearing. Pass within 5 metres of each flag to punch automatically.</p>
-<p class="touch-help">Use the left thumb pad to move. Drag the scenery with your right thumb to look. Tap Map or the small map to read. Pinch or double-tap to zoom, or tap Leg to see the way to the next control. Tap Bearing then your estimated position and destination to set a direction. Tap Bearing again to resume. Flags punch automatically within 5 metres. Landscape gives more room.</p>
+<p id="intro"></p><div id="legs" aria-label="Your leg times" hidden></div><p class="desktop-help">Move with WASD or ↑ ↓. Move the mouse to look. Esc releases it. Run 50% faster on roads and paths, 15% faster on open ground. Left-click or M for the map. It stays small in the corner when closed. The compass stays visible. <span class="bearing-only">Double-click or B to set a bearing.</span> Pass within 5 metres of each flag to punch automatically.</p>
+<p class="touch-help">Use the left thumb pad to move. Drag the scenery with your right thumb to look. Tap the small map to open it. Pinch or double-tap to zoom, or tap Leg to see the way to the next control. <span class="bearing-only">Tap Bearing then your estimated position and destination to set a direction. Tap Bearing again to resume.</span> Flags punch automatically within 5 metres. Landscape gives more room.</p>
 <fieldset id="daylight"><legend>Time of day</legend><label><input type="radio" name="daylight" value="day" checked><span>☀ Day</span></label><label><input type="radio" name="daylight" value="night"><span>☾ Night</span></label></fieldset>
-<button id="start">Start course &nbsp; →</button></aside>
-<footer hidden>WASD / ↑↓ move · Left / M map · Double-click / B bearing · R restart</footer>
+<button id="start">Start course &nbsp; →</button>
+<details id="options"><summary>Options</summary><label><input type="checkbox" id="bearings"> Bearing tool. Measure a direction on the map and follow it on the compass.</label></details></aside>
+<footer hidden>WASD / ↑↓ move · Left / M map<span class="bearing-only">&nbsp;· Double-click / B bearing</span> · R restart</footer>
 <div id="msg" hidden></div>
 <button id="exit">Exit</button>
 <div id="touch-controls"><div id="move" role="group" aria-label="Movement thumb pad"><div id="knob"></div></div>
-<div id="touch-actions"><button id="touch-map">Map</button><button id="touch-bearing">Bearing</button></div></div>
+<div id="touch-actions"><button id="touch-bearing">Bearing</button></div></div>
 <script id="data" type="application/json">__WORLD__</script>
 <!--
 The MIT License

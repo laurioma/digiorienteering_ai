@@ -1,4 +1,5 @@
-export function touchControls({field,pad,knob,buttons,look}){
+// also: [element, action] pairs. A drag on them looks around and a tap runs the action.
+export function touchControls({field,also=[],pad,knob,buttons,look}){
  const doc=pad.ownerDocument,win=doc.defaultView;
  // Laptops with a touchscreen keep mouse capture until the screen is touched.
  let enabled=win.matchMedia('(pointer: coarse)').matches;
@@ -31,19 +32,28 @@ export function touchControls({field,pad,knob,buttons,look}){
  }
  for(const event of ['pointerup','pointercancel','lostpointercapture'])
   pad.addEventListener(event,stopStick);
- field.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch'||aim)return;
+ for(const [area,tapped] of [[field],...also]){
+ area.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch'||aim||area!==field&&e.target!==area)return;
   enable();
-  aim={id:e.pointerId,x:e.clientX,y:e.clientY};
-  field.setPointerCapture(e.pointerId);
+  aim={id:e.pointerId,x:e.clientX,y:e.clientY,far:0};
+  area.setPointerCapture(e.pointerId);
  });
- field.addEventListener('pointermove',e=>{
+ area.addEventListener('pointermove',e=>{
   if(aim?.id!==e.pointerId)return;
-  look(e.clientX-aim.x,e.clientY-aim.y);
+  // A finger is never quite still, so a tap may move a little.
+  aim.far+=Math.hypot(e.clientX-aim.x,e.clientY-aim.y);
+  if(!tapped||aim.far>10)look(e.clientX-aim.x,e.clientY-aim.y);
   aim.x=e.clientX;aim.y=e.clientY;
  });
  for(const event of ['pointerup','pointercancel','lostpointercapture'])
-  field.addEventListener(event,e=>{if(aim?.id===e.pointerId)aim=null});
+  area.addEventListener(event,e=>{
+   if(aim?.id!==e.pointerId)return;
+   const tap=event==='pointerup'&&aim.far<=10;
+   aim=null;
+   if(tap)tapped?.();
+  });
+ }
  function actionButton(button,action){
   button.addEventListener('pointerup',e=>{
    if(e.pointerType!=='touch')return;

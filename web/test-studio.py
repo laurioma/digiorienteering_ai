@@ -55,6 +55,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
 
     page.click('#play')
     preview = page.frame_locator('#game')
+    preview.locator('#options summary').click()
+    preview.locator('#bearings').check()
     preview.locator('#start').click()
     page.keyboard.press('v')
     assert preview.locator('#locator').count() == 0

@@ -416,8 +416,24 @@ function showMap(open,setting=false){
  }else look();
 }
 function toggleMap(){showMap(!reading)}
-map.onclick=e=>{if(active&&!reading&&e.target===map)toggleMap()};
+// Fingers are handled by touchControls.
+map.onclick=e=>{if(active&&!reading&&e.target===map&&e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)toggleMap()};
+// The bearing tool is off until it is chosen under Options. A page that embeds the
+// game remembers the choice, because a sandboxed frame has no storage.
+let bearings=document.body.classList.contains('bearings');
+try{bearings||=localStorage.getItem('fieldwork-bearings')==='1'}catch{}
+function setBearings(on){
+ bearings=on;document.body.classList.toggle('bearings',on);el('bearings').checked=on;
+ navigation.mode(false);
+}
+setBearings(bearings);
+el('bearings').onchange=e=>{
+ const on=e.target.checked;setBearings(on);
+ try{localStorage.setItem('fieldwork-bearings',on?'1':'0')}catch{}
+ if(parent!==window)parent.postMessage({type:'course-bearings',on},'*');
+};
 function toggleBearing(){
+ if(!bearings)return;
  const enter=!navigation.setting;
  showMap(enter,enter);
 }
@@ -478,8 +494,8 @@ function reset(){
  route.reset(x,z);trace.setAttribute('hidden','');el('legs').hidden=true;document.body.classList.remove('finished');
  clearTimeout(clickTimer);clickTimer=null;navigation.reset();keys.clear();touch.reset();msg.hidden=true;fitMap();
 }
-const touch=touchControls({field,pad:el('move'),knob:el('knob'),
- buttons:[[el('touch-map'),toggleMap],[el('touch-bearing'),toggleBearing]],
+const touch=touchControls({field,also:[[map,()=>{if(active&&!reading)toggleMap()}]],pad:el('move'),knob:el('knob'),
+ buttons:[[el('touch-bearing'),toggleBearing]],
  look:(dx,dy)=>{
   if(!active||reading)return;
   yaw+=dx*.004;pitch=clamp(pitch-dy*.004,-1.3,1.3);
@@ -541,6 +557,8 @@ window.oncontextmenu=e=>{if(active)e.preventDefault()};
 field.onclick=e=>{if(e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)handleClick()};
 function handleClick(){
  if(!active)return;
+ // Without bearings a click need not wait for a second one.
+ if(!bearings)return toggleMap();
  if(clickTimer){toggleBearing();return}
  clickTimer=setTimeout(()=>{clickTimer=null;toggleMap()},300);
 }

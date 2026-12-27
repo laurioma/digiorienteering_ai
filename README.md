@@ -138,19 +138,19 @@ On Android phones and tablets a run opens in full screen. iPhones allow this
 only for sites opened from the Home Screen: tap Share, then Add to Home Screen.
 
 On a phone or tablet, use the left thumb pad to move and drag the scenery
-with the right thumb to look. Map toggles the navigation sheet; drag it to
-pan, and pinch, double-tap or use + and - to zoom. Leg shows the way to the
-next control and keeps up with your progress. When you close it, the map
-stays small in the corner with the same view. Tap it to open it again. Bearing opens the north-up map: tap your
-estimated position, then your destination, and tap Bearing again to resume.
+with the right thumb to look. Tap the small map in the corner to open it and
+Close to shrink it again. Drag the open map to pan, and pinch, double-tap or use + and - to zoom. Leg shows the way to the
+next control and keeps up with your progress. The small map keeps
+the same view.
 Movement stops when opening the map; the timer continues. Exit returns to the
 maps without saving the run. Landscape provides more room. Touch
 controls do not require mouse capture. The editor remains desktop-first;
 real-device performance and offline installation are not yet verified.
 
 Left-click or M toggles the map. The compass stays visible during the run.
-Double-click or press B to set a bearing. The compass follows the mouse.
-Click your estimated position on the north-up map to pin its centre. Aim at
+The bearing tool is off until you turn it on under **Options** on the start
+panel. Then double-click, press B or tap Bearing to set a bearing. The compass
+follows the mouse. Click your estimated position on the north-up map to pin its centre. Aim at
 the destination and click again to set the bearing. Press B to resume.
 Drag the map to pan or scroll to zoom. L shows the current leg and 0 the whole
 map. When closed, it stays small in the corner

@@ -58,11 +58,22 @@ with sync_playwright() as pw:
         assert page.evaluate("innerWidth") == width
         box = page.locator("#start").bounding_box()
         assert box["y"] + box["height"] <= page.locator("#panel").bounding_box()["y"] + page.locator("#panel").bounding_box()["height"]
+        # The bearing tool is an option. Without it the small map has the corner to itself.
+        page.locator("#start").tap()
+        expect(page.locator("#touch-controls")).to_be_visible()
+        expect(page.locator("#touch-bearing")).to_be_hidden()
+        page.locator("#dial").tap()
+        expect(page.locator("#dial")).to_have_attribute("aria-label", "Compass")
+        box = page.locator("#map").bounding_box()
+        assert height - 14 < box["y"] + box["height"] < height and width - 14 < box["x"] + box["width"] < width, box
+        page.set_content(html)
+        page.locator("#options summary").tap()
+        page.locator("#bearings").tap()
         page.locator("#start").tap()
         expect(page.locator("#touch-controls")).to_be_visible()
         expect(page.locator("#track")).to_be_hidden()
         assert not page.evaluate("!!document.pointerLockElement")
-        for selector in ["#move", "#touch-map", "#touch-bearing"]:
+        for selector in ["#move", "#touch-bearing"]:
             box = page.locator(selector).bounding_box()
             assert 0 <= box["x"] and box["x"] + box["width"] <= width, selector
             assert 0 <= box["y"] and box["y"] + box["height"] <= height, selector
@@ -74,7 +85,7 @@ with sync_playwright() as pw:
         cdp.send("Input.dispatchTouchEvent", dict(type="touchEnd", touchPoints=[]))
         page.locator('#rose:not([transform="rotate(0)"])').wait_for()
         expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
-        page.locator("#touch-map").tap()
+        page.locator("#map").tap()
         expect(page.locator("#map")).to_be_visible()
         expect(page.locator("#track")).to_be_hidden()
         page.locator("#plus").tap()
@@ -97,7 +108,7 @@ with sync_playwright() as pw:
         page.touchscreen.tap(view["x"] + view["width"] * .6, view["y"] + view["height"] * .5)
         zoomed = shown()
         assert abs(zoomed["zoom"] / pinched["zoom"] - 2.2) < .01, zoomed
-        page.locator("#touch-map").tap()
+        page.locator("#close").tap()
         expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
         # In the corner it shows the same part, small and clear of the other controls.
         small, corner = page.locator("#map").bounding_box(), shown()
@@ -107,11 +118,20 @@ with sync_playwright() as pw:
             box = page.locator(selector).bounding_box()
             assert (box["x"] >= small["x"] + small["width"] or box["x"] + box["width"] <= small["x"] or
                     box["y"] >= small["y"] + small["height"] or box["y"] + box["height"] <= small["y"]), selector
+        # A drag that starts on it looks around instead of opening it.
+        before = page.locator("#rose").get_attribute("transform")
+        thumb = dict(x=small["x"] + small["width"] / 2, y=small["y"] + small["height"] / 2, id=3)
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchStart", touchPoints=[thumb]))
+        thumb["x"] -= 60
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchMove", touchPoints=[thumb]))
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchEnd", touchPoints=[]))
+        expect(page.locator("#rose")).not_to_have_attribute("transform", before)
+        expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
         page.touchscreen.tap(small["x"] + small["width"] / 2, small["y"] + small["height"] / 2)
         expect(page.locator("body")).to_have_class(re.compile("map-open"))
         page.locator("#close").tap()
         expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
-        page.locator("#touch-map").tap()
+        page.locator("#map").tap()
         assert shown() == zoomed
         page.set_viewport_size(dict(width=height, height=width))
         page.set_viewport_size(dict(width=width, height=height))
@@ -137,7 +157,7 @@ with sync_playwright() as pw:
         for label in ["Compass. Drag to set a bearing.", "Compass. Bearing "]:
             dial.tap()
             assert dial.get_attribute("aria-label").startswith(label), dial.get_attribute("aria-label")
-        assert page.locator("#touch-actions button").count() == 2
+        assert page.locator("#touch-actions button").count() == 1
         page.keyboard.press("r")
         page.locator('#rose[transform="rotate(0)"]').wait_for()
         pad = page.locator("#move").bounding_box()
@@ -192,6 +212,12 @@ with sync_playwright() as pw:
     context = browser.new_context(viewport=dict(width=1280, height=800))
     page = context.new_page()
     page.set_content(html)
+    page.locator("#start").click()
+    page.keyboard.press("b")
+    expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
+    page.set_content(html)
+    page.locator("#options summary").click()
+    page.locator("#bearings").check()
     page.locator("#start").click()
     expect(page.locator("#touch-controls")).to_be_hidden()
     page.keyboard.press("m")
