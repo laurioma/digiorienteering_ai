@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import re
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
@@ -72,7 +73,7 @@ with sync_playwright() as pw:
         cdp.send("Input.dispatchTouchEvent", dict(type="touchMove", touchPoints=[look]))
         cdp.send("Input.dispatchTouchEvent", dict(type="touchEnd", touchPoints=[]))
         page.locator('#rose:not([transform="rotate(0)"])').wait_for()
-        expect(page.locator("#map")).to_be_hidden()
+        expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
         page.locator("#touch-map").tap()
         expect(page.locator("#map")).to_be_visible()
         expect(page.locator("#track")).to_be_hidden()
@@ -97,7 +98,19 @@ with sync_playwright() as pw:
         zoomed = shown()
         assert abs(zoomed["zoom"] / pinched["zoom"] - 2.2) < .01, zoomed
         page.locator("#touch-map").tap()
-        expect(page.locator("#map")).to_be_hidden()
+        expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
+        # In the corner it shows the same part, small and clear of the other controls.
+        small, corner = page.locator("#map").bounding_box(), shown()
+        assert all(abs(corner[k] - zoomed[k]) < .005 for k in corner), (corner, zoomed)
+        assert small["width"] * small["height"] < .08 * width * height, small
+        for selector in ["#hud", "#move", "#touch-actions", "#compass"]:
+            box = page.locator(selector).bounding_box()
+            assert (box["x"] >= small["x"] + small["width"] or box["x"] + box["width"] <= small["x"] or
+                    box["y"] >= small["y"] + small["height"] or box["y"] + box["height"] <= small["y"]), selector
+        page.touchscreen.tap(small["x"] + small["width"] / 2, small["y"] + small["height"] / 2)
+        expect(page.locator("body")).to_have_class(re.compile("map-open"))
+        page.locator("#close").tap()
+        expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
         page.locator("#touch-map").tap()
         assert shown() == zoomed
         page.set_viewport_size(dict(width=height, height=width))
@@ -119,7 +132,7 @@ with sync_playwright() as pw:
         page.touchscreen.tap(left + side * .7, top + side * .45)
         expect(page.locator("#dial")).to_have_attribute("aria-label", "Compass. Bearing 090°")
         page.locator("#touch-bearing").tap()
-        expect(page.locator("#map")).to_be_hidden()
+        expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
         dial = page.locator("#dial")
         for label in ["Compass. Drag to set a bearing.", "Compass. Bearing "]:
             dial.tap()
@@ -189,7 +202,7 @@ with sync_playwright() as pw:
     page.keyboard.press("b")
     assert page.locator("body").evaluate("el => el.classList.contains('setting')")
     page.keyboard.press("b")
-    expect(page.locator("#map")).to_be_hidden()
+    expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
     page.keyboard.down("w")
     page.locator('#tag:has-text("COURSE COMPLETE")').wait_for()
     page.keyboard.up("w")

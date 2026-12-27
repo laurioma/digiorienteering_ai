@@ -69,6 +69,11 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .touch #msg{bottom:152px;max-width:94vw;white-space:normal}
 @media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;left:46%;width:min(65vw,110vh);max-height:calc(100dvh - 20px)}.touch.running #map img{max-height:calc(100dvh - 156px)}}
 @media(max-height:500px){.touch.embedded:not(.finished) aside{left:calc(84px + env(safe-area-inset-left))}.touch:not(.finished) aside{padding:12px 18px}.touch:not(.finished) h1{font-size:26px;margin:2px 0 4px}.touch:not(.finished) aside p{font-size:12.5px;line-height:1.35;margin:6px 0}.touch:not(.finished) #daylight legend{display:none}.touch:not(.finished) #start{padding:12px;margin-top:4px}}
+/* The closed map keeps its layout and is only scaled, so it shows the same part. */
+.running:not(.map-open) #map{top:calc(4vh + 58px);right:3vw;left:auto;transform:scale(.33);transform-origin:top right;overflow:hidden;cursor:pointer;touch-action:none;padding:10px}
+.running:not(.map-open) #map *{pointer-events:none}
+.running:not(.map-open) #map>b,.running:not(.map-open) #map-tools{display:none}
+.touch.running:not(.map-open) #map{top:calc(max(8px,env(safe-area-inset-top)) + 44px);right:max(8px,env(safe-area-inset-right))}
 #track{position:absolute;pointer-events:none}
 .track-outline{fill:none;stroke:white;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
 .track-line{fill:none;stroke:#e4002b;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
@@ -100,8 +105,8 @@ body.finished{overflow:auto}
 <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="leg" aria-pressed="false" title="Show the leg to the next control">Leg</button><button id="fit">Whole map</button>
 <button id="close" aria-label="Close map">×</button></div></div>
 <aside id="panel"><small id="tag">ORIENTEERING &nbsp; / &nbsp; FIELD TEST</small><h1 id="heading">Find your line</h1>
-<p id="intro"></p><div id="legs" aria-label="Your leg times" hidden></div><p class="desktop-help">Move with WASD or ↑ ↓. Move the mouse to look. Esc releases it. Run 50% faster on roads and paths, 15% faster on open ground. Left-click or M for the map. The compass stays visible. Double-click or B to set a bearing. Pass within 5 metres of each flag to punch automatically.</p>
-<p class="touch-help">Use the left thumb pad to move. Drag the scenery with your right thumb to look. Tap Map to read. Pinch or double-tap to zoom, or tap Leg to see the way to the next control. Tap Bearing then your estimated position and destination to set a direction. Tap Bearing again to resume. Flags punch automatically within 5 metres. Landscape gives more room.</p>
+<p id="intro"></p><div id="legs" aria-label="Your leg times" hidden></div><p class="desktop-help">Move with WASD or ↑ ↓. Move the mouse to look. Esc releases it. Run 50% faster on roads and paths, 15% faster on open ground. Left-click or M for the map. It stays small in the corner when closed. The compass stays visible. Double-click or B to set a bearing. Pass within 5 metres of each flag to punch automatically.</p>
+<p class="touch-help">Use the left thumb pad to move. Drag the scenery with your right thumb to look. Tap Map or the small map to read. Pinch or double-tap to zoom, or tap Leg to see the way to the next control. Tap Bearing then your estimated position and destination to set a direction. Tap Bearing again to resume. Flags punch automatically within 5 metres. Landscape gives more room.</p>
 <fieldset id="daylight"><legend>Time of day</legend><label><input type="radio" name="daylight" value="day" checked><span>☀ Day</span></label><label><input type="radio" name="daylight" value="night"><span>☾ Night</span></label></fieldset>
 <button id="start">Start course &nbsp; →</button></aside>
 <footer hidden>WASD / ↑↓ move · Left / M map · Double-click / B bearing · R restart</footer>

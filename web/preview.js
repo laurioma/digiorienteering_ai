@@ -375,9 +375,12 @@ function positionTrack(){
 const sight=mapView(),fingers=new Map();
 // following: keep showing the current leg, also after the next punch.
 let moved=false,following=false,tap=null;
+// reading: the map is open. Otherwise it stays in the corner during a run, scaled down
+// by CSS as a whole, so it shows exactly the part that was open.
+let reading=true;
 const sizes=()=>[{width:view.clientWidth,height:view.clientHeight},{width:sheet.naturalWidth,height:sheet.naturalHeight}];
 function positionMap(){
- if(map.hidden||!sheet.naturalWidth)return;
+ if(!sheet.naturalWidth)return;
  const t=sight.settle(...sizes());
  sheet.style.transform='translate('+t.x+'px,'+t.y+'px) scale('+t.zoom+')';
  navigation.layout();
@@ -405,14 +408,15 @@ function look(){
 function showMap(open,setting=false){
  clearTimeout(clickTimer);clickTimer=null;fingers.clear();tap=null;
  touch.reset();document.body.classList.toggle('map-open',open);
- map.hidden=!open;
+ reading=open;
  navigation.mode(setting);
  if(open){
   if(document.pointerLockElement)document.exitPointerLock();
   if(following)showLeg();else positionMap();
  }else look();
 }
-function toggleMap(){showMap(map.hidden)}
+function toggleMap(){showMap(!reading)}
+map.onclick=e=>{if(active&&!reading&&e.target===map)toggleMap()};
 function toggleBearing(){
  const enter=!navigation.setting;
  showMap(enter,enter);
@@ -477,12 +481,12 @@ function reset(){
 const touch=touchControls({field,pad:el('move'),knob:el('knob'),
  buttons:[[el('touch-map'),toggleMap],[el('touch-bearing'),toggleBearing]],
  look:(dx,dy)=>{
-  if(!active||!map.hidden)return;
+  if(!active||reading)return;
   yaw+=dx*.004;pitch=clamp(pitch-dy*.004,-1.3,1.3);
  }});
 reset();
 el('start').onclick=()=>{
- reset();active=true;panel.hidden=true;foot.hidden=false;map.hidden=true;
+ reset();active=true;panel.hidden=true;foot.hidden=false;reading=false;
  document.body.classList.remove('map-open');
  document.body.classList.add('running');look();
  if(parent!==window)parent.postMessage({type:'course-started',night:night.on},'*');
@@ -497,7 +501,7 @@ function punch(){
  if(++index===controls.length){
   route.add(x,z,ran(),true);
   clearTimeout(clickTimer);navigation.mode(false);document.exitPointerLock?.();
-  active=false;touch.reset();panel.hidden=false;foot.hidden=true;map.hidden=false;msg.hidden=true;fitMap();
+  active=false;touch.reset();panel.hidden=false;foot.hidden=true;reading=true;msg.hidden=true;fitMap();
   document.body.classList.remove('running');document.body.classList.add('finished');
   trace.setAttribute('viewBox','0 0 '+W+' '+H);
   for(const path of trace.querySelectorAll('path'))path.setAttribute('d',trackPath(route.points,H));
@@ -515,7 +519,7 @@ function punch(){
   }));el('legs').hidden=false;
   el('start').textContent='Run again →';el('next').textContent='Finished';
  }else{route.split(ran());until=performance.now()+1200;msg.textContent='Control '+index+' punched';
-  if(following&&!map.hidden)showLeg()}
+  if(following)showLeg()}
 }
 window.onkeydown=e=>{
  if(!active)return;
@@ -523,7 +527,7 @@ window.onkeydown=e=>{
  keys.add(e.code); if(e.repeat)return;
  if(e.code==='KeyM')toggleMap();
  if(e.code==='KeyB')toggleBearing();
- if(!map.hidden){
+ if(reading){
   if(e.key==='+'||e.key==='=')zoomMap(1.5);
   if(e.key==='-')zoomMap(1/1.5);
   if(e.key==='0')fitMap();
@@ -541,7 +545,7 @@ function handleClick(){
  clickTimer=setTimeout(()=>{clickTimer=null;toggleMap()},300);
 }
 field.onmousemove=e=>{
- if(e.sourceCapabilities?.firesTouchEvents||!active||!map.hidden||clickTimer)return;
+ if(e.sourceCapabilities?.firesTouchEvents||!active||reading||clickTimer)return;
  yaw+=e.movementX*.004;pitch=clamp(pitch-e.movementY*.004,-1.3,1.3);
 };
 function showNext(){
@@ -553,8 +557,8 @@ function advance(dt){
   const step=dt*speedKmh(surface(x,z))/3.6;
   const forward=keys.has('KeyW')||keys.has('ArrowUp');
   const backward=keys.has('KeyS')||keys.has('ArrowDown');
-  const a=forward-backward+(map.hidden?touch.forward:0);
-  const b=keys.has('KeyD')-keys.has('KeyA')+(map.hidden?touch.side:0);
+  const a=forward-backward+(reading?0:touch.forward);
+  const b=keys.has('KeyD')-keys.has('KeyA')+(reading?0:touch.side);
   yaw+=dt*1.7*(keys.has('ArrowRight')-keys.has('ArrowLeft'));
   if(a||b){
    const fromX=x,fromZ=z;
@@ -603,7 +607,7 @@ function frame(t){
  camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
  const pose=[x,z,yaw,pitch,innerWidth,innerHeight].join();
  if(frame.pose!==pose||stale){
-  const times=active&&map.hidden&&followed?meter.add(elapsed):null;
+  const times=active&&!reading&&followed?meter.add(elapsed):null;
   if(times)setLevel(adjustLevel(level.name,times));
   frame.pose=pose;frame.drawn=true;
   camera.updateMatrixWorld();

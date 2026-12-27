@@ -13,7 +13,7 @@ The first numbered flag is the first target.
 |---|---|---|
 | Running | Move mouse or use left/right arrows | Turn. Esc releases pointer lock. |
 | Running | WASD or up/down arrows | Move relative to heading |
-| Running or map open | Left-click or M | Toggle map. Drag pans and wheel zooms. |
+| Running or map open | Left-click or M | Open the map, or shrink it to the corner. Drag pans and wheel zooms. |
 | Map open | + and −, pinch or double-tap | Zoom. The view stays until the next run, also after closing the map or turning the phone. |
 | Map open | Leg or L | Show the current leg, and the next one after each punch. Zooming or dragging by hand ends this. |
 | Map open | Whole map or 0 | Show the whole sheet |
@@ -28,7 +28,9 @@ On touch screens a thumb pad moves and dragging the scenery turns. **Map**,
 **Bearing** and **Exit** replace the keys, and there is no restart button. Touch
 mode starts when touch is the main input, or at the first touch on other devices
 ([touch.mjs](../web/touch.mjs)). [mapview.mjs](../web/mapview.mjs) keeps the map
-view as a fraction of the sheet, so it survives closing the map and rotation.
+view as a fraction of the sheet, so it survives closing the map and rotation. The
+closed map stays in the top right corner at a third of its size. CSS scales the same
+element, so zoom and visible part are those of the open map.
 
 [preview.js](../web/preview.js) separates a single click from a double-click
 with a 300 ms delay. Movement pauses in bearing mode. The race clock keeps

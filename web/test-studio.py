@@ -79,7 +79,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     page.mouse.click(x+80,y)
     assert '090°' in dial.get_attribute('aria-label')
     page.keyboard.press('b')
-    preview.locator('#map').wait_for(state='hidden')
+    preview.locator('.running:not(.map-open) #map').wait_for()
     page.keyboard.down('ArrowRight')
     try:
         preview.locator('#rose:not([transform="rotate(0)"])').wait_for(timeout=4000)
@@ -87,7 +87,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
         page.keyboard.up('ArrowRight')
     assert '090°' in dial.get_attribute('aria-label')
     page.keyboard.press('m')
-    preview.locator('#map').wait_for()
+    preview.locator('.map-open #map').wait_for()
     page.click('#play')
     page.click('#course')
     for x,y in [(800,600),(900,400),(700,300)]:

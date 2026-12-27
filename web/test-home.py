@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     game.locator('#map').wait_for()
     assert game.locator('#compass').is_visible()
     page.keyboard.press('m')
-    game.locator('#map').wait_for(state='hidden')
+    game.locator('.running:not(.map-open) #map').wait_for()
     page.mouse.dblclick(690,400)
     game.locator('.setting #map').wait_for()
     page.click('#back')
