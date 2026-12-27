@@ -17,6 +17,7 @@ The first numbered flag is the first target.
 | Map open | + and −, pinch or double-tap | Zoom. The view stays until the next run, also after closing the map or turning the phone. |
 | Map open | Leg or L | Show the current leg, and the next one after each punch. Zooming or dragging by hand ends this. |
 | Map open | Whole map or 0 | Show the whole sheet |
+| Running | N, or the speaker button | Turn sound off or on. While the mouse is captured, use the key. |
 | Map open | Align to compass | On by default: up on the open and the small map is the heading. Off: north is up. The browser remembers it. |
 
 On touch screens a thumb pad moves and dragging the scenery turns. Tapping the small
@@ -116,6 +117,8 @@ start panel. It changes colours only: speeds, the haze and the size of tree crow
 stay the same, so results are comparable. An evening run counts as a day run.
 Wind, falling snow and leaves stop for players who ask for reduced motion, and the
 lowest quality level has no wind.
+[sound.mjs](../web/sound.mjs) synthesises wind, birds and footsteps, so sound adds no
+downloads. Steps follow the distance run and the ground class.
 Without surveyed trees, [woodland.mjs](../web/woodland.mjs) fills mapped forest with
 solid trees at the density measured in Nõmme. New maps also use measured tree
 heights and registered species, so gaps stay open and parks have trees. Courses

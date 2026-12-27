@@ -14,6 +14,7 @@ import {plants,groundCover} from './foliage.mjs';
 import {outdoors} from './sky.mjs';
 import {air,moodOf,seasons,seasonNow,setSeason,weathered} from './look.mjs';
 import {drift} from './drift.mjs';
+import {pacer,soundscape} from './sound.mjs';
 import {sunShadows} from './shadows.mjs';
 import {nightRun,reflective,readNight,saveNight} from './night.mjs';
 import {woodland} from './woodland.mjs';
@@ -426,6 +427,12 @@ function showMap(open){
  }else look();
 }
 function toggleMap(){showMap(!reading)}
+const sound=soundscape(),paced=pacer();
+let audible=true;
+function setAudible(on){
+ audible=on;sound.set(on&&active);
+ el('mute').textContent=on?'🔊':'🔇';el('mute').setAttribute('aria-label',on?'Turn sound off':'Turn sound on');
+}
 // Fingers are handled by touchControls.
 map.onclick=e=>{if(active&&!reading&&e.target===map&&e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)toggleMap()};
 // A page that embeds the game remembers the choice, because a sandboxed frame has no
@@ -454,6 +461,9 @@ function choice(name,apply){
   if(parent!==window)parent.postMessage({type:'course-option',name,value:list.value},'*');
  };
 }
+option('sound',true,setAudible);
+el('mute').onclick=()=>{el('sound').checked=!el('sound').checked;el('sound').onchange({target:el('sound')});if(!touch.enabled&&!reading)look()};
+document.addEventListener('visibilitychange',()=>sound.set(audible&&active&&!document.hidden));
 option('aligned',true,on=>{aligned=on;document.body.classList.toggle('aligned',on);if(active)following?showLeg():positionMap()});
 view.addEventListener('wheel',e=>{
  e.preventDefault();
@@ -525,7 +535,7 @@ reset();
 el('start').onclick=()=>{
  reset();active=true;panel.hidden=true;foot.hidden=false;reading=false;
  document.body.classList.remove('map-open');
- document.body.classList.add('running');look();
+ document.body.classList.add('running');look();sound.set(audible);
  if(parent!==window)parent.postMessage({type:'course-started',night:night.on},'*');
 };
 function distance(p){return Math.hypot(p.x-x,p.z-z)}
@@ -538,7 +548,7 @@ function punch(){
  if(++index===controls.length){
   route.add(x,z,ran(),true);
   document.exitPointerLock?.();
-  active=false;touch.reset();panel.hidden=false;foot.hidden=true;reading=true;msg.hidden=true;fitMap();
+  active=false;touch.reset();sound.punch(true);setTimeout(()=>{if(!active)sound.set(false)},1500);panel.hidden=false;foot.hidden=true;reading=true;msg.hidden=true;fitMap();
   document.body.classList.remove('running');document.body.classList.add('finished');
   trace.setAttribute('viewBox','0 0 '+W+' '+H);
   for(const path of trace.querySelectorAll('path'))path.setAttribute('d',trackPath(route.points,H));
@@ -555,7 +565,7 @@ function punch(){
    name.textContent=i===all.length-1?'Finish':i+1;leg.append(name,' '+precise(ms));return leg;
   }));el('legs').hidden=false;
   el('start').textContent='Run again →';el('next').textContent='Finished';
- }else{route.split(ran());until=performance.now()+1200;msg.textContent='Control '+index+' punched';
+ }else{sound.punch(false);route.split(ran());until=performance.now()+1200;msg.textContent='Control '+index+' punched';
   if(following)showLeg()}
 }
 window.onkeydown=e=>{
@@ -563,6 +573,7 @@ window.onkeydown=e=>{
  if(e.code.startsWith('Arrow'))e.preventDefault();
  keys.add(e.code); if(e.repeat)return;
  if(e.code==='KeyM')toggleMap();
+ if(e.code==='KeyN')el('mute').click();
  if(reading){
   if(e.key==='+'||e.key==='=')zoomMap(1.5);
   if(e.key==='-')zoomMap(1/1.5);
@@ -606,6 +617,7 @@ function advance(dt){
    }
    ({x,z}=limits.slide(fromX,fromZ,clamp(x,0,W),clamp(z,0,H)));
    route.add(x,z,ran());
+   if(paced(Math.hypot(x-fromX,z-fromZ),speedKmh(surface(x,z))))sound.step(surface(x,z)===4?4:Math.max(0,classAt(x,z)),air.snow.value);
   }
   if(inRange())punch();
 }
@@ -656,6 +668,7 @@ function frame(t){
   for(const {mesh,x:u,z:v,radius} of cells)mesh.visible=Math.hypot(u-x,v-z)<level.reach+radius;
   const building=terrainNear(x,z);
   flora.update(x,z,level);cover.update(x,z,level);
+  sound.update(t,{night:night.on,winter:air.snow.value>0});
   sky.update();night.update(x,z,level);flakes.update(!calm,night.on);
   stale=shadows.update(x,z,level,Math.min(.1,elapsed/1000))||building;
   // Start every shader at once, so the driver can build them side by side.
