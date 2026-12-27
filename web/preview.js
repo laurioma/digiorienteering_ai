@@ -5,6 +5,7 @@ import {architecture,waterways} from './structures.mjs';
 import {speedKmh,frameSteps} from './movement.mjs';
 import {touchControls} from './touch.mjs';
 import {track,trackPath} from './track.mjs';
+import {mapView} from './mapview.mjs';
 import {legs,clock as precise} from './splits.mjs';
 import {levels,chooseLevel,adjustLevel,frameMeter} from './quality.mjs';
 import {chunkGrid,chunkGeometry,jump,noise} from './terrain.mjs';
@@ -371,25 +372,27 @@ function positionTrack(){
   top:r.top-v.top+(r.height-h)/2+'px',width:w+'px',height:h+'px'});
 }
 // The sheet is independent of the runner's coordinates and heading.
-let zoom=1,panX=0,panY=0,pointer=null;
+const sight=mapView(),fingers=new Map();
+// following: keep showing the current leg, also after the next punch.
+let moved=false,following=false,tap=null;
+const sizes=()=>[{width:view.clientWidth,height:view.clientHeight},{width:sheet.naturalWidth,height:sheet.naturalHeight}];
 function positionMap(){
  if(map.hidden||!sheet.naturalWidth)return;
- const w=view.clientWidth,h=view.clientHeight;
- const fit=Math.min(w/sheet.naturalWidth,h/sheet.naturalHeight);
- const limitX=Math.max(0,(sheet.naturalWidth*fit*zoom-w)/2);
- const limitY=Math.max(0,(sheet.naturalHeight*fit*zoom-h)/2);
- panX=clamp(panX,-limitX,limitX);panY=clamp(panY,-limitY,limitY);
- sheet.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';
+ const t=sight.settle(...sizes());
+ sheet.style.transform='translate('+t.x+'px,'+t.y+'px) scale('+t.zoom+')';
  navigation.layout();
  positionTrack();
 }
+function follow(on){following=on;el('leg').setAttribute('aria-pressed',String(on))}
 function fitMap(){
- pointer=null;zoom=1;panX=panY=0;sheet.style.transform='';navigation.layout();positionTrack();
+ fingers.clear();follow(false);sight.fit();sheet.style.transform='';navigation.layout();positionTrack();
 }
 function zoomMap(factor,cx=0,cy=0){
- const next=clamp(zoom*factor,1,16),ratio=next/zoom;
- panX=cx+(panX-cx)*ratio;panY=cy+(panY-cy)*ratio;
- zoom=next;positionMap();
+ follow(false);sight.scale(factor,cx,cy,...sizes());positionMap();
+}
+function showLeg(){
+ const leg=[index?controls[index-1]:spawn,controls[index]].map(p=>({x:p.x/W,y:1-p.z/H}));
+ follow(true);sight.show(leg,140/Math.max(W,H),...sizes());positionMap();
 }
 const field=renderer.domElement;
 let clickTimer;
@@ -400,13 +403,13 @@ function look(){
  if(!document.pointerLockElement)field.requestPointerLock?.()?.catch(()=>{});
 }
 function showMap(open,setting=false){
- clearTimeout(clickTimer);clickTimer=null;pointer=null;
+ clearTimeout(clickTimer);clickTimer=null;fingers.clear();tap=null;
  touch.reset();document.body.classList.toggle('map-open',open);
  map.hidden=!open;
  navigation.mode(setting);
  if(open){
   if(document.pointerLockElement)document.exitPointerLock();
-  positionMap();
+  if(following)showLeg();else positionMap();
  }else look();
 }
 function toggleMap(){showMap(map.hidden)}
@@ -416,30 +419,48 @@ function toggleBearing(){
 }
 view.addEventListener('wheel',e=>{
  e.preventDefault();
- const r=view.getBoundingClientRect();
  zoomMap(Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1),-200,200)*.0025),
-         e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+         ...offset(e.clientX,e.clientY));
 },{passive:false});
+// Offset from the middle of the map window, where zooming is anchored.
+function offset(x,y){
+ const r=view.getBoundingClientRect();
+ return [x-r.left-r.width/2,y-r.top-r.height/2];
+}
+function pair(){
+ const [a,b]=fingers.values();
+ return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,apart:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+}
 view.onpointerdown=e=>{
- if(pointer||e.button!==0)return;
+ if(e.button!==0||fingers.size===2)return;
  view.setPointerCapture(e.pointerId);
- pointer={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX-panX,y:e.clientY-panY};
+ moved=fingers.size>0;
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});
 };
 view.onpointermove=e=>{
- if(pointer?.id!==e.pointerId)return;
- if(!pointer.moved&&Math.hypot(e.clientX-pointer.startX,e.clientY-pointer.startY)<4)return;
- pointer.moved=true;
- panX=e.clientX-pointer.x;panY=e.clientY-pointer.y;positionMap();
+ const finger=fingers.get(e.pointerId);
+ if(!finger)return;
+ if(!moved&&Math.hypot(e.clientX-finger.startX,e.clientY-finger.startY)<4)return;
+ const before=fingers.size===2?pair():{...finger};
+ moved=true;finger.x=e.clientX;finger.y=e.clientY;
+ const after=fingers.size===2?pair():finger;
+ sight.pan(after.x-before.x,after.y-before.y,...sizes());
+ zoomMap(fingers.size===2?after.apart/before.apart:1,...offset(after.x,after.y));
 };
 view.onpointerup=e=>{
- if(pointer?.id!==e.pointerId||pointer.moved)return;
+ if(!fingers.delete(e.pointerId)||moved)return;
  if(navigation.setting)navigation.pick(e);
  else if(e.pointerType!=='touch')handleClick();
+ else if(tap&&e.timeStamp-tap.time<320&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<30){
+  tap=null;
+  if(sight.zoom>=5)fitMap();else zoomMap(2.2,...offset(e.clientX,e.clientY));
+ }else tap={time:e.timeStamp,x:e.clientX,y:e.clientY};
 };
-view.onlostpointercapture=()=>pointer=null;
+view.onpointercancel=view.onlostpointercapture=e=>fingers.delete(e.pointerId);
 el('plus').onclick=()=>zoomMap(1.5);
 el('minus').onclick=()=>zoomMap(1/1.5);
 el('fit').onclick=fitMap;
+el('leg').onclick=()=>following?fitMap():showLeg();
 el('close').onclick=toggleMap;
 sheet.onload=positionMap;
 window.addEventListener('resize',positionMap);
@@ -492,7 +513,8 @@ function punch(){
    name.textContent=i===all.length-1?'Finish':i+1;leg.append(name,' '+precise(ms));return leg;
   }));el('legs').hidden=false;
   el('start').textContent='Run again →';el('next').textContent='Finished';
- }else{route.split(ran());until=performance.now()+1200;msg.textContent='Control '+index+' punched'}
+ }else{route.split(ran());until=performance.now()+1200;msg.textContent='Control '+index+' punched';
+  if(following&&!map.hidden)showLeg()}
 }
 window.onkeydown=e=>{
  if(!active)return;
@@ -500,10 +522,16 @@ window.onkeydown=e=>{
  keys.add(e.code); if(e.repeat)return;
  if(e.code==='KeyM')toggleMap();
  if(e.code==='KeyB')toggleBearing();
+ if(!map.hidden){
+  if(e.key==='+'||e.key==='=')zoomMap(1.5);
+  if(e.key==='-')zoomMap(1/1.5);
+  if(e.key==='0')fitMap();
+  if(e.code==='KeyL')el('leg').click();
+ }
  if(e.code==='KeyR'){reset();showMap(false)}
 };
 window.onkeyup=e=>keys.delete(e.code);
-window.onblur=()=>{keys.clear();pointer=null;clearTimeout(clickTimer);clickTimer=null};
+window.onblur=()=>{keys.clear();fingers.clear();clearTimeout(clickTimer);clickTimer=null};
 window.oncontextmenu=e=>{if(active)e.preventDefault()};
 field.onclick=e=>{if(e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)handleClick()};
 function handleClick(){

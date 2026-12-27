@@ -131,7 +131,9 @@ only for sites opened from the Home Screen: tap Share, then Add to Home Screen.
 
 On a phone or tablet, use the left thumb pad to move and drag the scenery
 with the right thumb to look. Map toggles the navigation sheet; drag it to
-pan and use +, - or Fit to zoom. Bearing opens the north-up map: tap your
+pan, and pinch, double-tap or use + and - to zoom. Leg shows the way to the
+next control and keeps up with your progress. The view stays when you close
+the map. Bearing opens the north-up map: tap your
 estimated position, then your destination, and tap Bearing again to resume.
 Movement stops when opening the map; the timer continues. Exit returns to the
 maps without saving the run. Landscape provides more room. Touch
@@ -142,7 +144,8 @@ Left-click or M toggles the map. The compass stays visible during the run.
 Double-click or press B to set a bearing. The compass follows the mouse.
 Click your estimated position on the north-up map to pin its centre. Aim at
 the destination and click again to set the bearing. Press B to resume.
-Drag the map to pan or scroll to zoom. Esc releases the mouse.
+Drag the map to pan or scroll to zoom. L shows the current leg and 0 the whole
+map. The view stays when you close the map. Esc releases the mouse.
 
 Use WASD or ↑/↓ to run at 35 km/h in forest, 40.25 km/h on open ground and 52.5 km/h on roads and paths. Vegetation and water slow you down. Turn with ←/→ or the mouse. Press M
 to read the map and R to restart. Controls and finish register automatically within 5 metres. The timer

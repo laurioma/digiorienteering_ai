@@ -81,7 +81,7 @@ export function compass(view){
    place(r.left+r.width/2,r.top+r.height/2);
   }
   const touch=document.body.classList.contains('touch');
-  hint.textContent=on?'1 · '+(touch?'Tap':'Click')+' your position on the map':'Drag to pan · '+(touch?'Tap Bearing':'B to set bearing');
+  hint.textContent=on?'1 · '+(touch?'Tap':'Click')+' your position on the map':touch?'Pinch or double-tap to zoom':'Drag to pan · Scroll to zoom · L for this leg';
   layout();
  }
  function pick(e){

@@ -14,6 +14,9 @@ The first numbered flag is the first target.
 | Running | Move mouse or use left/right arrows | Turn. Esc releases pointer lock. |
 | Running | WASD or up/down arrows | Move relative to heading |
 | Running or map open | Left-click or M | Toggle map. Drag pans and wheel zooms. |
+| Map open | + and −, pinch or double-tap | Zoom. The view stays until the next run, also after closing the map or turning the phone. |
+| Map open | Leg or L | Show the current leg, and the next one after each punch. Zooming or dragging by hand ends this. |
+| Map open | Whole map or 0 | Show the whole sheet |
 | Running or map open | Double-click or B | Enter bearing mode with the north-up map visible |
 | Choosing origin | Move mouse, then click | Compass follows the pointer, then pins to the estimated position |
 | Choosing destination | Aim and click again | Preview the direction, then retain the selected azimuth |

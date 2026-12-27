@@ -80,6 +80,36 @@ with sync_playwright() as pw:
         expect(page.locator("#sheet")).to_have_attribute(
             "style", "transform: translate(0px, 0px) scale(1.5);")
         page.locator("#fit").tap()
+        # Pinch with two fingers, then double-tap. The view must survive closing the map.
+        view = page.locator("#map-view").bounding_box()
+        shown = lambda: page.evaluate("""()=>{const s=document.querySelector('#sheet').getBoundingClientRect(),v=document.querySelector('#map-view').getBoundingClientRect(),
+            side=Math.min(s.width,s.height);return {zoom:+document.querySelector('#sheet').style.transform.match(/scale\\((.*)\\)/)[1],
+            x:(v.x+v.width/2-s.x-(s.width-side)/2)/side,y:(v.y+v.height/2-s.y-(s.height-side)/2)/side}}""")
+        fingers = lambda gap: [point(view, dx=-gap, dy=20, identity=1), point(view, dx=gap, dy=20, identity=2)]
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchStart", touchPoints=fingers(25)))
+        for gap in (35, 50, 75):
+            cdp.send("Input.dispatchTouchEvent", dict(type="touchMove", touchPoints=fingers(gap)))
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchEnd", touchPoints=[]))
+        pinched = shown()
+        assert 2.6 < pinched["zoom"] < 3.4, pinched
+        page.touchscreen.tap(view["x"] + view["width"] * .6, view["y"] + view["height"] * .5)
+        page.touchscreen.tap(view["x"] + view["width"] * .6, view["y"] + view["height"] * .5)
+        zoomed = shown()
+        assert abs(zoomed["zoom"] / pinched["zoom"] - 2.2) < .01, zoomed
+        page.locator("#touch-map").tap()
+        expect(page.locator("#map")).to_be_hidden()
+        page.locator("#touch-map").tap()
+        assert shown() == zoomed
+        page.set_viewport_size(dict(width=height, height=width))
+        page.set_viewport_size(dict(width=width, height=height))
+        page.wait_for_timeout(200)
+        turned = shown()
+        assert all(abs(turned[k] - zoomed[k]) < .02 for k in turned), (turned, zoomed)
+        # The leg runs from (50, 50) to (50, 70) on a 100 m sheet.
+        page.locator("#leg").tap()
+        expect(page.locator("#leg")).to_have_attribute("aria-pressed", "true")
+        page.locator("#fit").tap()
+        expect(page.locator("#leg")).to_have_attribute("aria-pressed", "false")
         page.locator("#touch-bearing").tap()
         sheet = page.locator("#sheet").bounding_box()
         side = min(sheet["width"], sheet["height"])
@@ -153,6 +183,9 @@ with sync_playwright() as pw:
     expect(page.locator("#touch-controls")).to_be_hidden()
     page.keyboard.press("m")
     expect(page.locator("#map")).to_be_visible()
+    page.keyboard.press("+")
+    expect(page.locator("#sheet")).to_have_attribute("style", "transform: translate(0px, 0px) scale(1.5);")
+    page.keyboard.press("0")
     page.keyboard.press("b")
     assert page.locator("body").evaluate("el => el.classList.contains('setting')")
     page.keyboard.press("b")
