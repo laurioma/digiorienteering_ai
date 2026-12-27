@@ -11,6 +11,7 @@ import {showAreaMap} from './area-map.mjs';
 import {routeChecker} from './route.mjs';
 import {inEstonia,liveSurvey,addLandforms} from './live.mjs';
 import {progressView} from './progress.mjs';
+import {showVersion} from './version.mjs';
 
 const $=id=>document.getElementById(id);
 const nommeSurvey=JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(NOMME_SURVEY),c=>c.charCodeAt(0)))));
@@ -304,5 +305,6 @@ for(const id of ['browser','unity','session'])$(id).onclick=()=>generate(id);
 addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.data?.type==='course-exit')hideGame()});
 document.addEventListener('click',e=>{if(!e.target.closest('#export,#exportMenu'))$('exportMenu').hidden=true});
 
+showVersion($('version'));
 new ResizeObserver(fit).observe($('board'));
 install(demo,sample,undefined,nommeSurvey);

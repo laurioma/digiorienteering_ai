@@ -117,6 +117,7 @@ def hung_backend(browser, html):
     page.wait_for_selector('iframe')
     s.release()
     expect(page.locator('.card')).to_have_count(2)
+    expect(page.locator('#version a')).to_have_text('0123456')
     page.frames[1].evaluate("parent.postMessage({type:'course-finished',elapsed:61234,night:true},'*')")
     expect(page.locator('#finish')).to_have_text('Your time · 1:01.234 · ☾ Night')
     s.name('Mine')
@@ -400,7 +401,7 @@ with tempfile.TemporaryDirectory(dir=root / 'Builds') as folder, sync_playwright
     home = Path(folder) / 'Home.html'
     subprocess.run(['node', 'package-studio.mjs'], cwd=root / 'web', check=True,
                    env={**os.environ, 'SUPABASE_URL': 'https://backend.test',
-                        'SUPABASE_PUBLISHABLE_KEY': 'test', 'HOME_FILE': str(home)})
+                        'SUPABASE_PUBLISHABLE_KEY': 'test', 'GITHUB_SHA': '0123456789abcdef', 'HOME_FILE': str(home)})
     html = home.read_text(encoding='utf8')
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),
                                  args=['--enable-unsafe-swiftshader'])

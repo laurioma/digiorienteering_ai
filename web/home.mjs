@@ -2,6 +2,7 @@ import {createClient} from '@supabase/supabase-js';
 import {hostedSurvey} from './keskus.mjs';
 import {listMaps,saveMap,removeMap,unpack} from './library.mjs';
 import {trackPath} from './track.mjs';
+import {showVersion} from './version.mjs';
 import {clock,gap,extra,details,compare} from './splits.mjs';
 
 const $=id=>document.getElementById(id);
@@ -372,4 +373,5 @@ async function init(){
   if(user&&returned&&attempt===returned&&selected?.id===returned.id)await submit();
   if(user&&publish&&selected?.id===publish&&selected.created)$('publish').click();
 }
+showVersion($('version'));
 init().catch(error);

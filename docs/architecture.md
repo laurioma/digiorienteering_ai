@@ -55,6 +55,8 @@ sessions are ignored.
 [package-studio.mjs](../web/package-studio.mjs) embeds the game template,
 libraries and demo into the studio and homepage builds. Edit source modules
 and templates, then regenerate tracked outputs. Do not hand-edit bundles.
+The homepage and Fieldwork show their version at the bottom: the published
+commit and date, or "local build".
 
 | URL under the site root | Build artifact |
 |---|---|

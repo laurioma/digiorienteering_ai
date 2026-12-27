@@ -40,7 +40,7 @@ dialog input[type=number]{width:118px}
 #bar{width:100%;height:12px;margin-top:10px;accent-color:#1b6654}#steps{list-style:none;margin:6px 0 0;padding:0;font-size:13px}
 #steps li{display:flex;justify-content:space-between;padding:2px 0;color:#597169}#steps .working{color:#123a32;font-weight:600}#steps .done span:before{content:'✓ '}#steps .failed span{color:#ae3d1a}
 a{color:inherit}#source{font-size:13px;font-weight:600}
-#attribution{font-size:11px}
+#attribution{font-size:11px}#version{margin-left:14px}
 @media(max-width:850px){header{flex-wrap:wrap;height:auto;padding:8px}header b{display:none}}
 </style></head>
 <body>
@@ -95,6 +95,6 @@ a{color:inherit}#source{font-size:13px;font-weight:600}
 <div class="group push"><button id="minus" aria-label="Zoom out">−</button><span id="zoom">100%</span><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
 </div>
 <div id="stage"><div id="board"><canvas id="canvas"></canvas><div id="tip"></div></div><iframe hidden title="Three.js course preview" id="game"></iframe></div>
-<footer><span id="status" role="status">Preparing map…</span><span class="push" id="detail">North up &nbsp; · &nbsp; Flat terrain</span></footer>
+<footer><span id="status" role="status">Preparing map…</span><span class="push" id="detail">North up &nbsp; · &nbsp; Flat terrain</span><span id="version"></span></footer>
 </article></main>
 <script type="module">__STUDIO__</script></body></html>
