@@ -376,17 +376,19 @@ const sight=mapView(),fingers=new Map();
 // following: keep showing the current leg, also after the next punch.
 let moved=false,following=false,tap=null;
 // aligned: turn the map so that up is the runner's heading. The result is north up.
-let aligned=false,turned=null;
+let aligned=true,turned=null;
 const turnNow=()=>aligned&&active?-yaw:null;
 // reading: the map is open. Otherwise it stays in the corner during a run, scaled down
 // by CSS as a whole, so it shows exactly the part that was open.
 let reading=true;
 const sizes=()=>[{width:view.clientWidth,height:view.clientHeight},{width:sheet.naturalWidth,height:sheet.naturalHeight}];
 function positionMap(){
- if(!sheet.naturalWidth)return;
+ // Narrow phones hide the map before the start. Without a size there is no position.
+ if(!sheet.naturalWidth||!view.clientWidth)return;
  turned=turnNow();sight.turn(turned);
  const t=sight.settle(...sizes()),turn=turned===null?'':'rotate('+turned+'rad) ';
- el('north').style.transform=turn;
+ const out=sight.overhang();
+ view.style.overflow=out?'visible':'';view.style.clipPath=out?'inset('+-100*out+'%)':'';
  sheet.style.transform=turn+'translate('+t.x+'px,'+t.y+'px) scale('+t.zoom+')';
  positionTrack();
 }
@@ -424,10 +426,10 @@ function toggleMap(){showMap(!reading)}
 map.onclick=e=>{if(active&&!reading&&e.target===map&&e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)toggleMap()};
 // A page that embeds the game remembers the choice, because a sandboxed frame has no
 // storage.
-function option(name,apply){
- let on=document.body.classList.contains(name);
- try{on||=localStorage.getItem('fieldwork-'+name)==='1'}catch{}
- function set(value){document.body.classList.toggle(name,value);el(name).checked=value;apply(value)}
+function option(name,on,apply){
+ const given=document.body.dataset[name];
+ try{on=(given||localStorage.getItem('fieldwork-'+name)||(on?'1':'0'))==='1'}catch{on=given?given==='1':on}
+ function set(value){el(name).checked=value;apply(value)}
  set(on);
  el(name).onchange=e=>{
   const on=e.target.checked;set(on);
@@ -435,7 +437,7 @@ function option(name,apply){
   if(parent!==window)parent.postMessage({type:'course-option',name,on},'*');
  };
 }
-option('aligned',on=>{aligned=on;if(active)following?showLeg():positionMap()});
+option('aligned',true,on=>{aligned=on;document.body.classList.toggle('aligned',on);if(active)following?showLeg():positionMap()});
 view.addEventListener('wheel',e=>{
  e.preventDefault();
  zoomMap(Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1),-200,200)*.0025),

@@ -66,7 +66,7 @@ for the release checklist.
 - [x] Phone or computer shown for each time, with leaderboards for
   each and for day or night.
 - [x] The closed map stays small in the corner with the same zoom and view. On touch
-  screens a tap opens it. It can turn with the runner.
+  screens a tap opens it. It turns with the runner unless that is switched off.
 - [x] Touch controls, full screen on Android, an Exit button, and a map that zooms
   by pinch, double-tap or to the current leg and keeps its view.
 - [x] Run analysis: place and time behind at every control, slowest legs against your

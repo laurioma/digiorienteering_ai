@@ -50,3 +50,13 @@ test('a turned sheet follows the fingers and its corners can be reached',()=>{
  assert.ok(Math.hypot(.2,.2)*100*t.zoom<75);
  m.turn(null);t=m.settle(view,sheet);assert.ok(Math.abs(t.x)<=(t.zoom-1)*50);
 });
+test('a turned sheet keeps its size and its corners have room beside the window',()=>{
+ const m=mapView(),view={width:100,height:100};
+ assert.equal(m.overhang(),0);
+ for(const degrees of [0,20,45,90,200]){
+  const a=degrees*Math.PI/180;m.turn(a);m.fit();
+  assert.equal(m.settle(view,view).zoom,1);
+  assert.ok(1+2*m.overhang()>=Math.abs(Math.cos(a))+Math.abs(Math.sin(a))-1e-9);
+ }
+ m.scale(1.5,0,0,view,view);assert.equal(m.overhang(),0);
+});

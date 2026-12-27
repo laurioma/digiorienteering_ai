@@ -17,7 +17,7 @@ The first numbered flag is the first target.
 | Map open | + and −, pinch or double-tap | Zoom. The view stays until the next run, also after closing the map or turning the phone. |
 | Map open | Leg or L | Show the current leg, and the next one after each punch. Zooming or dragging by hand ends this. |
 | Map open | Whole map or 0 | Show the whole sheet |
-| Map open | Align to compass | Turn the open and the small map so that up is the heading. The browser remembers it. |
+| Map open | Align to compass | On by default: up on the open and the small map is the heading. Off: north is up. The browser remembers it. |
 
 On touch screens a thumb pad moves and dragging the scenery turns. Tapping the small
 map, **Close** and **Exit** replace the keys. There is
@@ -34,8 +34,9 @@ The race clock keeps running while the map is open. The compass
 ([compass.js](../web/compass.js)) shows the heading and remains visible during the
 run, including map reading.
 
-An aligned map turns around the middle of its window, so the corners of the whole
-sheet can leave it. They can be dragged into view. The result is always north
+An aligned map turns around the middle of its window. It keeps
+its size at every angle. Near the smallest zoom its corners stand out of the window,
+and on narrow screens they can pass the edge. Dragging brings them back. The result is always north
 up.
 
 ## Movement and punching

@@ -408,7 +408,7 @@ $('run').onclick=async()=>{
     if(!/^[a-zA-Z0-9+/]+=*$/.test(image))throw Error('Invalid map image');
     frame=document.createElement('iframe');frame.title=m.name;
     frame.setAttribute('sandbox','allow-scripts allow-pointer-lock');
-    frame.srcdoc=GAME_TEMPLATE.replace('<body>','<body class="'+gameOptions.filter(name=>localStorage.getItem(name)==='1').join(' ')+'">').replace('__PNG__',()=>image).replace('__WORLD__',()=>JSON.stringify(world).replaceAll('<','\\u003c'));
+    frame.srcdoc=GAME_TEMPLATE.replace('<body>','<body'+gameOptions.map(name=>{const on=localStorage.getItem(name);return on?' data-'+name+'="'+(on==='1'?1:0)+'"':''}).join('')+'>').replace('__PNG__',()=>image).replace('__WORLD__',()=>JSON.stringify(world).replaceAll('<','\\u003c'));
     running=m;runningMap=sheetOf({image,world});
     $('game').append(frame);$('game').hidden=false;
   }catch(e){error(e)}finally{

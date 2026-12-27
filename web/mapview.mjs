@@ -10,7 +10,7 @@ export function mapView(limit=16){
   }
   function settle(view,sheet){
     const b=base(view,sheet);
-    // A turned sheet leaves the window at its corners, so every point may reach the middle.
+    // Every point of a turned sheet may reach the middle, or its corners could not be read.
     const room=(full,part)=>angle===null?Math.max(0,(1-part/(full*zoom))/2):.5;
     cx=clamp(cx,.5-room(b.width,view.width),.5+room(b.width,view.width));
     cy=clamp(cy,.5-room(b.height,view.height),.5+room(b.height,view.height));
@@ -44,6 +44,11 @@ export function mapView(limit=16){
     [cx,cy]=box.map(([a,b])=>(a+b)/2);
     return settle(view,sheet);
   }
+  // How far the corners of a turned sheet may stand out of the window, as a fraction of
+  // it. Enough for any angle at zoom 1, and nothing once the sheet covers the window.
+  function overhang(){
+    return angle===null?0:Math.max(0,(Math.SQRT2-zoom)/2);
+  }
   function fit(){zoom=1;cx=cy=.5}
-  return {settle,turn,pan,scale,show,fit,get zoom(){return zoom}};
+  return {settle,overhang,turn,pan,scale,show,fit,get zoom(){return zoom}};
 }

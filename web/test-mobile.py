@@ -62,6 +62,8 @@ with sync_playwright() as pw:
         expect(page.locator("#touch-controls")).to_be_visible()
         expect(page.locator("#track")).to_be_hidden()
         assert not page.evaluate("!!document.pointerLockElement")
+        # The checks below need north up. Turning with the runner is the default.
+        page.locator("#aligned").evaluate("box=>box.click()")
         box = page.locator("#map").bounding_box()
         assert height - 14 < box["y"] + box["height"] < height and width - 14 < box["x"] + box["width"] < width, box
         for selector in ["#move", "#compass"]:
@@ -150,8 +152,10 @@ with sync_playwright() as pw:
         # An aligned map turns against the heading, like the compass rose, open or small.
         turn = lambda: page.evaluate("""()=>{const m=new DOMMatrix(getComputedStyle(document.querySelector('#sheet')).transform);
             return [Math.round(Math.atan2(m.b,m.a)*180/Math.PI),((-document.querySelector('#rose').getAttribute('transform').match(/-?\\d+/)[0]+540)%360)-180]}""")
-        page.locator("#map-notes label").tap()
+        expect(page.locator("#aligned")).to_be_checked()
         page.locator("#close").tap()
+        scale = lambda: page.evaluate("()=>{const m=new DOMMatrix(getComputedStyle(document.querySelector('#sheet')).transform);return Math.hypot(m.a,m.b)}")
+        assert abs(scale() - 1) < .001, scale()
         assert turn() == [0, 0], turn()
         look = dict(x=width * .6, y=height * .4, id=4)
         cdp.send("Input.dispatchTouchEvent", dict(type="touchStart", touchPoints=[look]))
@@ -161,6 +165,10 @@ with sync_playwright() as pw:
         page.locator('#rose:not([transform="rotate(0)"])').wait_for()
         page.wait_for_timeout(100)
         assert turn()[0] == -turn()[1] and turn()[1] > 15, turn()
+        assert abs(scale() - 1) < .001, scale()
+        # The turned small map stays on the screen and clear of the thumb pad.
+        box, pad = page.locator("#sheet").bounding_box(), page.locator("#move").bounding_box()
+        assert box["x"] + box["width"] <= width and box["y"] + box["height"] <= height and box["x"] > pad["x"] + pad["width"], box
         page.locator("#map").tap()
         assert turn()[0] == -turn()[1] < -15, turn()
         page.locator("#map-notes label").tap()
@@ -224,6 +232,7 @@ with sync_playwright() as pw:
     expect(page.locator("#touch-controls")).to_be_hidden()
     page.keyboard.press("m")
     expect(page.locator("#map")).to_be_visible()
+    page.locator("#aligned").uncheck()
     page.keyboard.press("+")
     expect(page.locator("#sheet")).to_have_attribute("style", "transform: translate(0px, 0px) scale(1.5);")
     page.keyboard.press("0")

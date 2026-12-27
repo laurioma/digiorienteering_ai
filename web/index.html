@@ -14,22 +14,23 @@ button{color:#142e23;cursor:pointer;background:#d8f78e;border:0;border-radius:9p
 #daylight{display:flex;gap:6px;border:0;margin:0 0 4px;padding:0}#daylight legend{font-size:12px;color:#e3eadf;margin-bottom:5px;padding:0}#daylight label{flex:1;position:relative;cursor:pointer}#daylight input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 #daylight span{display:block;min-height:44px;padding:11px;border:1px solid #ffffff40;border-radius:9px;text-align:center;font-size:15px;font-weight:650}#daylight input:checked+span{background:#ffffff24;border-color:#d8f78e;color:#d8f78e}#daylight input:focus-visible+span{outline:3px solid #fff}
 footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#msg{bottom:15vh;background:#f8feeb;color:#172e28;font-weight:650}
-#map{right:4vw;top:50%;transform:translateY(-47%) rotate(2deg);--wide:calc(min(47vw,72vh) - 24px);--cap:65vh;background:#fffdf1;color:#122821;border-radius:4px;padding:12px;box-shadow:0 15px 30px #17281b4d}
+#map{right:4vw;top:50%;transform:translateY(-47%) rotate(2deg);--wide:calc(min(47vw,72vh) - 24px);--cap:65vh}
 /* The window is as large as fits in --wide and --cap. The other rows follow its width. */
 #map-view{width:min(var(--wide),calc(var(--cap)*var(--ratio,1)))}
 #map>b,#map-tools{width:0;min-width:100%}
 #map img{display:block;width:100%;height:auto}
-#map b{display:flex;justify-content:space-between;align-items:center;padding:5px;font-size:13px}
-#map-view{overflow:hidden;background:white;touch-action:none;user-select:none}
+#map>b{display:none}.finished #map>b{display:flex;justify-content:space-between;align-items:center;padding:5px;font-size:13px}
+#map-view{overflow:hidden;border-radius:4px;touch-action:none;user-select:none}
 #map-tools{display:none}
-.running #map{pointer-events:auto;transform:translateY(-50%);--wide:calc(min(92vw,86vh) - 16px);--cap:min(62vh,calc(100vh - 174px));padding:8px;z-index:1}
+.running #map{pointer-events:auto;transform:translateY(-50%);--wide:calc(min(92vw,86vh) - 16px);--cap:min(62vh,calc(100vh - 174px));z-index:1}
 .running #map-view{cursor:grab}
 .running #map-view:active{cursor:grabbing}
-.running #map-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px;font-size:12px}
+.running #map-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0 0;font-size:12px}
 #map-notes{flex:1 0 100%;display:flex;align-items:center;gap:10px}
 #map-notes span{flex:1;display:flex;align-items:center;min-height:32px;line-height:16px}
-#map-notes label{display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:650}#map-notes input{width:18px;height:18px;margin:0;accent-color:#13644e}
-#north{display:inline-block;font-style:normal}.finished #map-notes label{display:none}
+#map-notes label,.running #mapHint{background:#102e27ed;color:#fffdf0;border-radius:9px;padding:4px 11px}
+#map-notes label{display:flex;align-items:center;gap:7px;min-height:32px;cursor:pointer;font-weight:650}#map-notes input{width:18px;height:18px;margin:0;accent-color:#d8f78e}
+.finished #map-notes label{display:none}
 #map-tools button{margin:0;padding:5px 9px;width:auto;min-width:32px;background:#e4eed0;font-size:14px}
 #map-tools button:hover,#leg[aria-pressed=true]{background:#d8f78e}
 [hidden]{display:none!important}
@@ -57,18 +58,24 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .touch #map-tools{flex-wrap:wrap}
 .touch #map-notes label{min-height:44px}
 .touch #map-tools button{min-width:44px;min-height:44px}
-.touch.running #map{left:50%;right:auto;top:max(52px,env(safe-area-inset-top));transform:translateX(-50%);--wide:calc(min(94vw,86vh) - 16px);--cap:calc(100dvh - 280px);max-height:calc(100dvh - 150px);overflow:auto}
+.touch.running #map{left:50%;right:auto;top:max(52px,env(safe-area-inset-top));transform:translateX(-50%);--wide:calc(min(94vw,86vh) - 16px);--cap:calc(100dvh - 280px);max-height:calc(100dvh - 150px)}
 .touch aside{top:60px;bottom:auto;max-width:min(410px,92vw);max-height:calc(100dvh - 76px);overflow:auto}
 .touch #msg{bottom:225px;max-width:94vw;white-space:normal}
 @media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;left:calc(max(16px,env(safe-area-inset-left)) + 76px);transform:none;--wide:calc(100vw - 260px);--cap:calc(100dvh - 32px);max-height:none}
-.touch.running.map-open #map{display:flex;align-items:flex-end;gap:8px}.touch.running.map-open #map>b,.touch.running.map-open #mapHint{display:none}.touch.running.map-open #map-tools{width:104px;min-width:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:0}.touch.running.map-open #map-notes{flex:none;flex-direction:column;align-items:stretch;gap:0}}
+.touch.running.map-open #map{display:flex;align-items:flex-end;gap:8px}.touch.running.map-open #mapHint{display:none}.touch.running.map-open #map-tools{width:104px;min-width:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:0}.touch.running.map-open #map-notes{flex:none;flex-direction:column;align-items:stretch;gap:0}}
 @media(max-height:500px){.touch.embedded:not(.finished) aside{left:calc(84px + env(safe-area-inset-left))}.touch:not(.finished) aside{padding:12px 18px}.touch:not(.finished) h1{font-size:26px;margin:2px 0 4px}.touch:not(.finished) aside p{font-size:12.5px;line-height:1.35;margin:6px 0}.touch:not(.finished) #daylight legend{display:none}.touch:not(.finished) #start{padding:12px;margin-top:4px}}
 /* The closed map keeps its layout and is only scaled, so it shows the same part. */
-.running:not(.map-open) #map{top:auto;bottom:4vh;right:3vw;left:auto;transform:scale(.33);transform-origin:bottom right;overflow:hidden;cursor:pointer;touch-action:none;padding:10px}
+.running:not(.map-open) #map{top:auto;bottom:4vh;right:3vw;left:auto;transform:scale(.33);transform-origin:bottom right;overflow:visible;cursor:pointer;touch-action:none}
 .running:not(.map-open) #map *{pointer-events:none}
-.running:not(.map-open) #map>b,.running:not(.map-open) #map-tools{display:none}
+.running:not(.map-open) #map-tools{display:none}
 .touch.running:not(.map-open) #map{top:auto;bottom:max(12px,env(safe-area-inset-bottom));left:auto;right:max(12px,env(safe-area-inset-right));transform:scale(.4)}
 @media(max-width:850px){body:not(.touch).running:not(.map-open) #map{bottom:calc(4vh + 56px)}}
+/* Room for the corners of a turned map, which stand out by up to a fifth of its size. */
+.running #map-tools{position:relative;z-index:1}.running #hud{z-index:2}
+.aligned.running:not(.touch).map-open #map{right:max(4vw,13vh)}
+.aligned.running:not(.touch):not(.map-open) #map{right:max(3vw,36px);margin-bottom:12px}
+.aligned.touch.running:not(.map-open) #map{right:max(32px,env(safe-area-inset-right));bottom:max(32px,env(safe-area-inset-bottom))}
+@media(min-height:740px){.aligned.touch.running.map-open #map{top:max(100px,env(safe-area-inset-top))}}
 #track{position:absolute;pointer-events:none}
 .track-outline{fill:none;stroke:white;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
 .track-line{fill:none;stroke:#e4002b;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
@@ -90,7 +97,7 @@ body.finished{overflow:auto}
 <g id="rose"><path d="M0 -40L7 0H-7Z" fill="#ff4939"/><path d="M0 40L7 0H-7Z" fill="white"/></g>
 <circle r="5" fill="#172f29" stroke="#eee"/>
 <path d="M-6 -80H6L0 -69Z" fill="white"/></svg></div>
-<div id="map"><b><span id="title"></span><span><em id="north">↑</em> N</span></b>
+<div id="map"><b><span id="title"></span><span>↑ N</span></b>
 <div id="map-view"><img id="sheet" draggable="false" alt="Orienteering course map" src="data:image/png;base64,__PNG__">
 <svg id="track" hidden aria-label="Your completed track"><path class="track-outline" vector-effect="non-scaling-stroke"/><path class="track-line" vector-effect="non-scaling-stroke"/></svg></div>
 <b><span id="scale"></span><span id="contours"></span></b>

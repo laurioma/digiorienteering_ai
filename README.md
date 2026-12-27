@@ -141,8 +141,8 @@ On a phone or tablet, use the left thumb pad to move and drag the scenery
 with the right thumb to look. Tap the small map in the corner to open it and
 Close to shrink it again. Drag the open map to pan, and pinch, double-tap or use + and - to zoom. Leg shows the way to the
 next control and keeps up with your progress. The small map keeps
-the same view. Tick **Align to compass** on the open map to turn both maps the way
-you are facing.
+the same view. Both maps turn so that up is the way
+you are facing. Clear **Align to compass** on the open map to keep north up.
 Movement stops when opening the map; the timer continues. Exit returns to the
 maps without saving the run. Landscape provides more room. Touch
 controls do not require mouse capture. The editor remains desktop-first;
