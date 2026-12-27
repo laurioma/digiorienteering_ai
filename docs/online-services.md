@@ -7,8 +7,9 @@
 Checked on 27 December 2026: Google sign-in is enabled and the current
 [courses-owner.sql](../deploy/courses-owner.sql) is installed. Courses have been
 published and unpublished, and a time has been saved, on the live site. Guests
-can read courses, scores and leg times, and their writes are refused. Saving leg
-times, day or night labels and nickname changes were tested with a mock only.
+can read courses, scores and leg times, and their writes are refused. Anonymous
+sign-in is on. Saved times have leg times, day or night, and phone or computer. Name
+changes were tested with a mock only.
 
 ## User flow
 
@@ -188,5 +189,6 @@ player completed a run legitimately.
 | Only own legs are shown | Run the current `courses-owner.sql`. Other runners appear after they save a faster time. |
 | No **Unpublish** or **Change name** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |
 | No **Admin** button | Run `courses-owner.sql`, [add your account](privacy.md#reading-the-statistics), sign in and reload. |
+| No weather list on the admin page | Run the current `courses-owner.sql`. |
 | The route of this run is not available | Run the current `courses-owner.sql`. Runs saved without a track have no route. |
 | No times yet | A successful leaderboard query returned no scores for that course. |

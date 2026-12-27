@@ -46,8 +46,8 @@ API. Standalone pages try Overpass directly, subject to browser and service rest
    fences and water that stop the runner. A control nobody can punch blocks
    saving. One inside a building, in deep water or behind a fence gives a warning.
 4. **Season in 3D** sets how the map looks to everyone who runs it, or lets it follow
-   the calendar. **Weather in 3D** makes it sunny or cloudy. **Run 3D** opens the browser preview. Press M for the navigation map.
-   The START flag marks the departure area and requires no punch.
+   the calendar. **Weather in 3D** makes it sunny or cloudy. **Run 3D** opens the
+   browser preview. Press M for the navigation map. The START flag marks the departure area and requires no punch.
    Flags can stand up to 3.2 m beside an obstacle. The 5 m punch radius
    remains centred on the mapped point.
 5. Export a standalone game, a Unity ZIP (Map.png and World.json) or an editable
@@ -62,7 +62,8 @@ API. Standalone pages try Overpass directly, subject to browser and service rest
 
 Loading an area anywhere in Estonia downloads ground heights and national map
 data straight from the services of Maa- ja Ruumiamet, about 5 MB for 1 km. A bar
-shows the progress. Forest there gets trees at typical, not real, positions.
+shows the progress. Species, age and density of forest stands, and springs, come from the
+environment registers. Forest there gets trees at typical, not real, positions.
 Two prepared sources add surveyed trees and detailed buildings: central Nõmme
 on the live site, and Harku to Nõmme (59.366–59.400 N, 24.560–24.706 E) on a
 local server with the cache below. Outside Estonia maps use OSM alone.
@@ -102,6 +103,7 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
   Missing models use extrusions. Fences, walls, rock piles, stones, chimneys,
   masts and towers use simplified shapes. See [collision rules](docs/gameplay.md).
   Overlapping sources are matched approximately. Survey years can differ.
+- Forest register (metsaregister) and springs (EELIS) © Kliimaministeerium, CC BY 4.0.
 - DTM, Geo3D and ETAK © Maa- ja Ruumiamet. Sample extracted 26 December 2026.
   The Three.js preview and standalone browser game render the survey layers.
   The Unity ZIP carries the world data. Its existing renderer does not implement
@@ -154,8 +156,10 @@ Drag the map to pan or scroll to zoom. L shows the current leg and 0 the whole
 map. When closed, it stays small in the corner
 with the same view. Esc releases the mouse.
 
-Use WASD or ↑/↓ to run at 35 km/h in forest, 40.25 km/h on open ground and 52.5 km/h on roads and paths. Vegetation and water slow you down. Turn with ←/→ or the mouse. Press M
-to read the map. Controls and finish register automatically within 5 metres. The timer
+Use WASD or ↑/↓ to run at 35 km/h in forest, 40.25 km/h on open ground and 52.5 km/h on roads and paths. Vegetation and water slow you down.
+On newer maps trees turn you a little when you bump into them, big ones also slow you, and
+fallen trunks in dense forest have to be run round. They are not on the map, so check the
+compass. Turn with ←/→ or the mouse. Press M to read the map. Controls and finish register automatically within 5 metres. The timer
 includes map reading. The map hides your location.
 
 ### Browser map detail
@@ -164,8 +168,9 @@ New areas include mapped street furniture, gates, power infrastructure,
 hedges, water channels and cliffs. Roads use surface tags with road-class
 fallbacks. Surveyed building shapes take precedence. Window placements,
 fallback roofs, cliff geometry and undergrowth are illustrative.
-Older saved courses retain the OSM data captured when they were created.
-Load the area again to fetch newly supported features.
+Older saved courses retain the map data and rules captured when they were created.
+Load the area again to get newly supported features, such as denser forest and fallen
+trees. This replaces the course, so note where the controls were.
 
 The browser blocks buildings, fences and cliffs at least 1.2 m high, and
 water polygons and large river channels. Mapped gates leave gaps. Road

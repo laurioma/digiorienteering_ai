@@ -35,6 +35,8 @@ flowchart LR
 | Merge sources, draw features and place the route | [layers.mjs](../web/layers.mjs), [world.mjs](../web/world.mjs), [course.mjs](../web/course.mjs) |
 | Draw the paper map | [paper.mjs](../web/paper.mjs), [symbols.mjs](../web/symbols.mjs), [relief.mjs](../web/relief.mjs) |
 | Render the world and process player input | [preview.js](../web/preview.js), [gameplay design](gameplay.md) |
+| Speeds, trees, fallen trunks and barriers | [movement.mjs](../web/movement.mjs), [woodland.mjs](../web/woodland.mjs), [fallen.mjs](../web/fallen.mjs), [barriers.mjs](../web/barriers.mjs) |
+| Seasons, weather, sky, light and sound | [look.mjs](../web/look.mjs), [sky.mjs](../web/sky.mjs), [night.mjs](../web/night.mjs), [sound.mjs](../web/sound.mjs) |
 | Record the track, compare leg times | [track.mjs](../web/track.mjs), [splits.mjs](../web/splits.mjs), [review.mjs](../web/review.mjs) |
 | Local HTTP routes and optional Python queries | [serve.mjs](../web/serve.mjs), [estonia.py](../tools/estonia.py) |
 | Database access and deployment | [courses.sql](../deploy/courses.sql), [hosting guide](../deploy/README.md) |
@@ -44,7 +46,7 @@ flowchart LR
 | Action | Result | Best use |
 |---|---|---|
 | Save map | Compressed world and navigation image plus thumbnail and course metadata in this browser | Play again locally |
-| Export session | Version 2 JSON with area, extract, survey, survey choice and course | Resume editing or transfer between devices |
+| Export session | Version 2 JSON with area, extract, survey, survey choice, course, season and weather | Resume editing or transfer between devices |
 | Export browser game | Standalone HTML with a bundled runner, world and navigation sheet | Play a fixed course offline |
 | Export Unity ZIP | Map.png and World.json | Load into the separate Unity client |
 | Publish map | Public playable snapshot with a stable course ID | Share a course and its leaderboard |
@@ -58,7 +60,7 @@ sessions are ignored.
 
 `npm --prefix web run studio` bundles the runner into `web/preview.bundle.js`.
 [package-studio.mjs](../web/package-studio.mjs) embeds the game template,
-libraries and demo into the studio and homepage builds. Edit source modules
+libraries and Nõmme sample into the studio and homepage builds. Edit source modules
 and templates, then regenerate tracked outputs. Do not hand-edit bundles.
 The homepage and Fieldwork show their version at the bottom: the published
 commit and date, or "local build".
@@ -72,8 +74,8 @@ commit and date, or "local build".
 | `/play/` | Legacy redirect to the homepage on Pages |
 
 The hosted site runs without a Node or Python server. The local server adds
-OSM proxying and extraction from the prepared survey files. Keep paths relative so Pages works under
-`/digiorienteering_ai/`. The standalone editor includes the demo and supports
+OSM proxying and extraction from the prepared survey files. Keep paths relative so the
+site also works below a folder. The standalone editor includes the sample and supports
 exports. Saving to the map browser requires an HTTP or HTTPS origin.
 
 See [map generation](map-generation.md) and [online services](online-services.md)
