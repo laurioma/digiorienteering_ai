@@ -14,24 +14,27 @@ button{color:#142e23;cursor:pointer;background:#d8f78e;border:0;border-radius:9p
 #daylight{display:flex;gap:6px;border:0;margin:0 0 4px;padding:0}#daylight legend{font-size:12px;color:#e3eadf;margin-bottom:5px;padding:0}#daylight label{flex:1;position:relative;cursor:pointer}#daylight input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 #daylight span{display:block;min-height:44px;padding:11px;border:1px solid #ffffff40;border-radius:9px;text-align:center;font-size:15px;font-weight:650}#daylight input:checked+span{background:#ffffff24;border-color:#d8f78e;color:#d8f78e}#daylight input:focus-visible+span{outline:3px solid #fff}
 footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#msg{bottom:15vh;background:#f8feeb;color:#172e28;font-weight:650}
-#map{right:4vw;top:50%;transform:translateY(-47%) rotate(2deg);width:min(47vw,72vh);background:#fffdf1;color:#122821;border-radius:4px;padding:12px;box-shadow:0 15px 30px #17281b4d}
-#map img{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain}
+#map{right:4vw;top:50%;transform:translateY(-47%) rotate(2deg);--wide:calc(min(47vw,72vh) - 24px);--cap:65vh;background:#fffdf1;color:#122821;border-radius:4px;padding:12px;box-shadow:0 15px 30px #17281b4d}
+/* The window is as large as fits in --wide and --cap. The other rows follow its width. */
+#map-view{width:min(var(--wide),calc(var(--cap)*var(--ratio,1)))}
+#map>b,#map-tools{width:0;min-width:100%}
+#map img{display:block;width:100%;height:auto}
 #map b{display:flex;justify-content:space-between;align-items:center;padding:5px;font-size:13px}
 #map-view{overflow:hidden;background:white;touch-action:none;user-select:none}
 #map-tools{display:none}
-.running #map{pointer-events:auto;transform:translateY(-50%);width:min(92vw,86vh);padding:8px;z-index:1}
-.running #map img{max-height:min(65vh,calc(100vh - 138px))}
+.running #map{pointer-events:auto;transform:translateY(-50%);--wide:calc(min(92vw,86vh) - 16px);--cap:min(65vh,calc(100vh - 138px));padding:8px;z-index:1}
 .running #map-view{cursor:grab}
 .running #map-view:active{cursor:grabbing}
-.running #map-tools{display:flex;align-items:center;gap:6px;padding:4px;font-size:12px}
-#map-tools span{flex:1}
+.running #map-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px;font-size:12px}
+/* Room for two lines, so a longer hint does not move the map while a bearing is set. */
+#map-tools span{flex:1 1 120px;display:flex;align-items:center;min-height:32px;line-height:16px}
 #map-tools button{margin:0;padding:5px 9px;width:auto;min-width:32px;background:#e4eed0;font-size:14px}
 #map-tools button:hover,#leg[aria-pressed=true]{background:#d8f78e}
 [hidden],body:not(.bearings) .bearing-only,body:not(.bearings) #touch-actions{display:none!important}
 body:not(.bearings) #dial{cursor:default}
 #options{margin-top:12px;font-size:14px;color:#e3eadf}#options summary{cursor:pointer;padding:4px 0}#options label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}#options input{width:20px;height:20px;margin:0;flex:none}
-@media(max-width:850px){#map{width:min(68vw,61vh)}aside{left:4vw;bottom:4vh;padding:18px;max-width:42vw}header,#hud,footer{font-size:12px;gap:6px;padding:10px}aside p{font-size:13px}body:not(.running) #map{width:44vw}footer{max-width:96vw;white-space:normal}}
-@media(max-width:580px){header{display:none}aside{max-width:92vw}body:not(.running) #map{display:none}#map{width:92vw}}
+@media(max-width:850px){#map{--wide:calc(min(68vw,61vh) - 24px)}aside{left:4vw;bottom:4vh;padding:18px;max-width:42vw}header,#hud,footer{font-size:12px;gap:6px;padding:10px}aside p{font-size:13px}body:not(.running) #map{--wide:calc(44vw - 24px)}footer{max-width:96vw;white-space:normal}}
+@media(max-width:580px){header{display:none}aside{max-width:92vw}body:not(.running) #map{display:none}#map{--wide:calc(92vw - 24px)}}
 #compass{position:fixed;left:2vw;top:15vh;width:clamp(115px,19vh,166px);z-index:2;display:none;filter:drop-shadow(0 3px 6px #0005)}
 .running #compass{display:block}
 #dial{display:block;width:100%;touch-action:none;cursor:crosshair;font:bold 12px system-ui}
@@ -65,11 +68,11 @@ body:not(.bearings) #dial{cursor:default}
 .touch #map-tools{flex-wrap:wrap}
 .touch #map-tools span{flex-basis:100%}
 .touch #map-tools button{min-width:44px;min-height:44px}
-.touch.running #map{left:50%;right:auto;top:max(52px,env(safe-area-inset-top));transform:translateX(-50%);width:min(94vw,86vh);max-height:calc(100dvh - 150px);overflow:auto}
-.touch.running #map img{max-height:calc(100dvh - 280px)}
+.touch.running #map{left:50%;right:auto;top:max(52px,env(safe-area-inset-top));transform:translateX(-50%);--wide:calc(min(94vw,86vh) - 16px);--cap:calc(100dvh - 280px);max-height:calc(100dvh - 150px);overflow:auto}
 .touch aside{top:60px;bottom:auto;max-width:min(410px,92vw);max-height:calc(100dvh - 76px);overflow:auto}
 .touch #msg{bottom:200px;max-width:94vw;white-space:normal}
-@media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;left:46%;width:min(65vw,110vh);max-height:calc(100dvh - 20px)}.touch.running #map img{max-height:calc(100dvh - 156px)}}
+@media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;left:calc(max(16px,env(safe-area-inset-left)) + 76px);transform:none;--wide:calc(100vw - 260px);--cap:calc(100dvh - 32px);max-height:none}
+.touch.running.map-open #map{display:flex;align-items:flex-end;gap:8px}.touch.running.map-open #map>b,.touch.running.map-open:not(.setting) #mapHint{display:none}.touch.running.map-open #map-tools{width:104px;min-width:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:0}.touch.running.map-open #map-tools span{flex:none}}
 @media(max-height:500px){.touch.embedded:not(.finished) aside{left:calc(84px + env(safe-area-inset-left))}.touch:not(.finished) aside{padding:12px 18px}.touch:not(.finished) h1{font-size:26px;margin:2px 0 4px}.touch:not(.finished) aside p{font-size:12.5px;line-height:1.35;margin:6px 0}.touch:not(.finished) #daylight legend{display:none}.touch:not(.finished) #start{padding:12px;margin-top:4px}}
 /* The closed map keeps its layout and is only scaled, so it shows the same part. */
 .running:not(.map-open) #map{top:auto;bottom:4vh;right:3vw;left:auto;transform:scale(.33);transform-origin:bottom right;overflow:hidden;cursor:pointer;touch-action:none;padding:10px}
@@ -85,9 +88,8 @@ body.finished{overflow:auto}
 .finished>canvas,.finished header,.finished #hud,.finished .desktop-help,.finished .touch-help{display:none}
 .finished #panel{position:relative;left:auto;top:auto;bottom:auto;margin:12px auto;padding:16px;width:min(750px,94vw);max-width:none;max-height:none}
 .finished h1{font-size:28px;margin:4px 0}
-.finished #map{display:block!important;position:relative;left:auto;right:auto;top:auto;margin:12px auto;transform:none;width:min(750px,94vw);pointer-events:auto}
-.finished #map img{max-height:calc(100dvh - 280px);min-height:120px}
-.finished #map-tools{display:flex;gap:6px}
+.finished #map{display:block!important;position:relative;left:auto;right:auto;top:auto;margin:12px auto;transform:none;width:fit-content;--wide:calc(min(750px,94vw) - 24px);--cap:max(120px,calc(100dvh - 280px));pointer-events:auto}
+.finished #map-tools{display:flex;flex-wrap:wrap;gap:6px}
 .finished #close,.finished #leg{display:none}
 #legs{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 14px;font-size:14px}#legs b{color:#d8f78e}
 </style>
@@ -114,7 +116,7 @@ body.finished{overflow:auto}
 <fieldset id="daylight"><legend>Time of day</legend><label><input type="radio" name="daylight" value="day" checked><span>☀ Day</span></label><label><input type="radio" name="daylight" value="night"><span>☾ Night</span></label></fieldset>
 <button id="start">Start course &nbsp; →</button>
 <details id="options"><summary>Options</summary><label><input type="checkbox" id="bearings"> Bearing tool. Measure a direction on the map and follow it on the compass.</label></details></aside>
-<footer hidden>WASD / ↑↓ move · Left / M map<span class="bearing-only">&nbsp;· Double-click / B bearing</span> · R restart</footer>
+<footer hidden>WASD / ↑↓ move · Left / M map<span class="bearing-only">&nbsp;· Double-click / B bearing</span></footer>
 <div id="msg" hidden></div>
 <button id="exit">Exit</button>
 <div id="touch-controls"><div id="move" role="group" aria-label="Movement thumb pad"><div id="knob"></div></div>

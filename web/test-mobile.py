@@ -158,7 +158,20 @@ with sync_playwright() as pw:
             dial.tap()
             assert dial.get_attribute("aria-label").startswith(label), dial.get_attribute("aria-label")
         assert page.locator("#touch-actions button").count() == 1
-        page.keyboard.press("r")
+        # The map window has the shape of the sheet: no bars, open or small.
+        def bars():
+            page.locator("body").evaluate("document.fonts.ready")
+            sheet, window = page.locator("#sheet").bounding_box(), page.locator("#map-view").bounding_box()
+            return abs(sheet["width"] - window["width"]) + abs(sheet["height"] - window["height"]) + abs(sheet["width"] - sheet["height"])
+        page.set_content(html)
+        page.locator("#start").tap()
+        assert bars() < 2
+        page.locator("#map").tap()
+        assert bars() < 2
+        for button in page.locator("#map-tools button").all():
+            box = button.bounding_box()
+            assert box["y"] + box["height"] <= height and box["x"] + box["width"] <= width and box["height"] >= 44, box
+        page.locator("#close").tap()
         page.locator('#rose[transform="rotate(0)"]').wait_for()
         pad = page.locator("#move").bounding_box()
         stick = point(pad, dy=-pad["width"] * .32)
@@ -253,12 +266,15 @@ with sync_playwright() as pw:
     game = page.frames[1]
     game.locator("#start").click()
     page.keyboard.down("w")
-    page.wait_for_timeout(700)
+    page.wait_for_timeout(300)
     page.keyboard.press("r")
-    # A restart must forget the first attempt. The blocked frame then punches two controls at once.
-    game.evaluate("()=>{const t=performance.now();while(performance.now()-t<400);}")
+    page.wait_for_function("got.some(m=>m.type==='course-finished')")
     page.keyboard.up("w")
+    # Running again must forget the first attempt. The blocked frame then punches two controls at once.
+    page.evaluate("got=[]")
+    game.locator("#start").click()
     page.keyboard.down("w")
+    game.evaluate("()=>{const t=performance.now();while(performance.now()-t<400);}")
     page.wait_for_function("got.some(m=>m.type==='course-finished')")
     page.keyboard.up("w")
     run = page.evaluate("got.find(m=>m.type==='course-finished')")

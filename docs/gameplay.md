@@ -22,15 +22,14 @@ The first numbered flag is the first target.
 | Choosing destination | Aim and click again | Preview the direction, then retain the selected azimuth |
 | Bearing set | Click another point or press B | Start another measurement or resume with the bearing retained |
 | Running | Drag the compass, or click its centre | Set a bearing, or lock the current heading and clear it again |
-| Active course | R | Restart at the spawn and clear progress, timer and bearing |
 
 The bearing tool is off by default. **Options** on the start panel turns it on, and
 the browser remembers it. Until then the bearing rows above do nothing, the compass
 only shows the heading, and a click opens the map at once.
 
 On touch screens a thumb pad moves and dragging the scenery turns. Tapping the small
-map, **Close**, **Bearing** and **Exit** replace the keys, and there is no restart
-button. Touch
+map, **Close**, **Bearing** and **Exit** replace the keys. There is
+no restart during a run. **Run again** appears after the finish. Touch
 mode starts when touch is the main input, or at the first touch on other devices
 ([touch.mjs](../web/touch.mjs)). [mapview.mjs](../web/mapview.mjs) keeps the map
 view as a fraction of the sheet, so it survives closing the map and rotation. The
@@ -84,7 +83,7 @@ the time, leg times, distance and track to the [map browser](online-services.md)
 The last one is the finish time. Controls punched in the same slow frame are
 placed 1 ms apart. The distance adds up every movement step after collisions.
 The track keeps up to 8192 points, each with its time, and drops every second
-point when it is full. Restarting clears all of it.
+point when it is full. Running again clears all of it.
 
 The finish screen shows the leg times and distance. The map browser also
 [compares them](online-services.md#comparing-legs) with other runners.

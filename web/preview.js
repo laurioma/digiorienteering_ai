@@ -482,7 +482,12 @@ el('minus').onclick=()=>zoomMap(1/1.5);
 el('fit').onclick=fitMap;
 el('leg').onclick=()=>following?fitMap():showLeg();
 el('close').onclick=toggleMap;
-sheet.onload=positionMap;
+// The map window takes the shape of the sheet, so no empty bars remain beside it.
+function shapeMap(){
+ if(!sheet.naturalWidth)return;
+ map.style.setProperty('--ratio',sheet.naturalWidth/sheet.naturalHeight);positionMap();
+}
+sheet.onload=shapeMap;shapeMap();
 window.addEventListener('resize',positionMap);
 el('title').textContent=el('place').textContent=world.name;
 document.title=world.name+' · Orienteering';
@@ -549,7 +554,6 @@ window.onkeydown=e=>{
   if(e.key==='0')fitMap();
   if(e.code==='KeyL')el('leg').click();
  }
- if(e.code==='KeyR'){reset();showMap(false)}
 };
 window.onkeyup=e=>keys.delete(e.code);
 window.onblur=()=>{keys.clear();fingers.clear();clearTimeout(clickTimer);clickTimer=null};

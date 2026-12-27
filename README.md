@@ -128,7 +128,7 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
 
 After finishing, your actual track appears in red on the course map, both
 in standalone games and the map browser's result. It stays hidden during
-the run and clears on restart. Saving a leaderboard time also stores your leg
+the run and clears when you run again. Saving a leaderboard time also stores your leg
 times, distance and timed track. Others can see them.
 **Analyse the run on the map** shows your place and time behind
 the winner at each control, your slowest legs, and your route beside
@@ -157,7 +157,7 @@ map. When closed, it stays small in the corner
 with the same view. Esc releases the mouse.
 
 Use WASD or ↑/↓ to run at 35 km/h in forest, 40.25 km/h on open ground and 52.5 km/h on roads and paths. Vegetation and water slow you down. Turn with ←/→ or the mouse. Press M
-to read the map and R to restart. Controls and finish register automatically within 5 metres. The timer
+to read the map. Controls and finish register automatically within 5 metres. The timer
 includes map reading. The north-up map hides your location.
 
 ### Browser map detail
