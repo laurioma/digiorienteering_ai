@@ -39,7 +39,8 @@ changes were tested with a mock only.
    Google names and emails are not required as leaderboard labels.
 6. **Change name** updates the player's name on every board. The browser
    remembers the new name.
-7. **Update map** appears on the owner's public courses. It opens Fieldwork, downloads
+7. **Update map** appears on the owner's public courses that were made with older rules
+   than new maps get ([gameplay](gameplay.md#movement-and-punching)). It opens Fieldwork, downloads
    the same area again and puts the course, season and weather back. Saving makes a
    private map to try. **Replace published map** then puts it in the place of the public
    one, which keeps its link, order and times.

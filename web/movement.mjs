@@ -10,6 +10,8 @@ export function speedKmh(surface){
   const boost=surface===5?1.5:surface===1?1.15:1;
   return 35*factor*boost;
 }
+// What new maps get. Published maps with a lower number are offered an update.
+export const latestRules=3;
 // Worlds made with rules 2 have trees that matter. Running into a grown tree or a boulder
 // slows the runner and turns the heading to the side on which they pass, so holding one
 // direction no longer leads to a flag. Trees under 9 m turn the runner less and do not

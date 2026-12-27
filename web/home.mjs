@@ -2,6 +2,7 @@ import {createClient} from '@supabase/supabase-js';
 import {listMaps,saveMap,removeMap,pack,unpack,updateKey} from './library.mjs';
 import {trackPath,readTrack} from './track.mjs';
 import {showReview} from './review.mjs';
+import {latestRules} from './movement.mjs';
 import {showVersion} from './version.mjs';
 import {count} from './usage.mjs';
 import {clock,gap,extra,details,compare} from './splits.mjs';
@@ -71,9 +72,25 @@ function showActions(){
   $('actions').hidden=!m?.created&&!owned;
   $('publish').hidden=!db||!m?.created;
   $('publish').textContent=m&&replaced(m)?'Replace published map':'Publish map';
-  $('update').hidden=!owned||!m.version;
+  $('update').hidden=!owned||!outdated(m);
   $('remove').hidden=!m?.created;
   $('unpublish').hidden=!owned;
+}
+// The rules number is inside the map, so an owner's browser downloads each version once to see it.
+const rulesKey=m=>'rules:'+base+':'+m.id+':'+m.version;
+const checking=new Set();
+function outdated(m){
+  if(!m.version)return false;
+  const key=rulesKey(m),known=localStorage.getItem(key);
+  if(known!==null)return Number(known)<latestRules;
+  if(!checking.has(key)){
+    checking.add(key);
+    coursePayload(m).then(payload=>{
+      localStorage.setItem(key,unpack(payload).world.rules||0);
+      if(selected===m)showActions();
+    }).catch(e=>console.warn('Could not check for an update:',e)).finally(()=>checking.delete(key));
+  }
+  return false;
 }
 // Keep this course selected even if the filters no longer match it.
 function reveal(id){
@@ -362,6 +379,7 @@ async function replace(m){
     const {name,distance,controls,thumb}=m,version=next.world.version=old.version+1;
     await rpc('replace_course',{course:old.id,title:name,metres:distance,flags:controls,preview:thumb,content:btoa(pack(next)),version,moved});
     Object.assign(old,{name,distance,controls,thumb,version,season:null,weather:null});
+    try{localStorage.setItem(rulesKey(old),next.world.rules||0)}catch{}
     maps=maps.filter(v=>v!==m);
     if([m.id,old.id].includes(attempt?.id))attempt=null;
     runs=null;reveal(old.id);

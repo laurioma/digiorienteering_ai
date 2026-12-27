@@ -224,6 +224,11 @@ def updating(browser, html):
     s.scores = [dict(runner='Mari', elapsed=60000, night=True, device='phone')]
     page.goto(site)
     s.name('Forest')
+    # The older rules inside the map offer an update. The map is downloaded once to see them.
+    expect(page.locator('#update')).to_be_visible()
+    page.reload()
+    expect(page.locator('#update')).to_be_visible()
+    assert s.named('course_data') == [dict(course=forest)]
     # Fieldwork gets the area, the course and what an administrator chose.
     page.click('#update')
     page.wait_for_url('**/studio/?update=' + forest)
@@ -257,8 +262,17 @@ def updating(browser, html):
     assert new['rules'] == 3 and new['version'] == 2 and not s.named('publish_course')
     # The times stay on the one leaderboard. A run on the new version says so to the database only.
     expect(page.locator('#board')).to_have_text('1.Mari☾ Night · 📱 Phone1:00.000')
+    # With the present rules there is nothing to update.
     payload = sent['content']
-    page.reload()
+    expect(page.locator('#unpublish')).to_be_visible()
+    expect(page.locator('#update')).to_be_hidden()
+    for known in True, False:
+        if not known:
+            page.evaluate("localStorage.removeItem(Object.keys(localStorage).find(k=>k.startsWith('rules:')&&k.endsWith(':2')))")
+        page.reload()
+        expect(page.locator('#unpublish')).to_be_visible()
+        page.wait_for_timeout(300)
+        expect(page.locator('#update')).to_be_hidden()
     expect(page.locator('.card')).to_have_count(2)
     page.evaluate("localStorage.setItem('runner-name:/','Jaan')")
     finish(page, elapsed=61234, night=False)
