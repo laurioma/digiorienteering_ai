@@ -18,6 +18,7 @@ import {pacer,soundscape} from './sound.mjs';
 import {sunShadows} from './shadows.mjs';
 import {nightRun,reflective,readNight,saveNight} from './night.mjs';
 import {woodland} from './woodland.mjs';
+import {fallen,trunks} from './fallen.mjs';
 import * as T from 'three';
 const el=id=>document.getElementById(id);
 const world=JSON.parse(el('data').textContent),{width:W,height:H,controls,features,spawn,elevation:g,land}=world;
@@ -173,6 +174,20 @@ function buildingModel(faces){
 const facade=weathered(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'facade',.95);
 const limits=barriers(world);
 const housing=architecture({add,box,at,scene});
+const lying=world.rules>=3?fallen(world,{blocked:limits.blocked,at}):[],pastTrunks=trunks(lying);
+const spike=new T.CylinderGeometry(.35,1,1,5);
+for(const s of lying){
+ const {x,z,dx,dz,length:n,r,conifer}=s,y0=at(x,z),y1=at(x+dx,z+dz),turn=Math.atan2(dz,dx);
+ const bark=new T.Color(conifer?0x5d4634:0x8d877a).multiplyScalar(.8+.35*s.shade),lean=Math.atan2(y1-y0,n);
+ add('fallen',log,x+dx/2,(y0+y1)/2+r*.85,z+dz/2,r,n,r,bark,turn,lean-Math.PI/2);
+ // The roots came up with a plate of soil.
+ add('roots',rock,x,y0+r*1.5,z,.3,r*3.1,r*3.4,0x4a3a2b,turn,.25);
+ // Dead branches stand up from the upper half.
+ for(let i=0;i<7;i++){
+  const t=.35+.09*i,side=i%2?1:-1,h=.5+.9*noise(x+i,z,57),u=x+dx*t-dz/n*side*.16,v=z+dz*t+dx/n*side*.16;
+  add('stubs',spike,u,y0+(y1-y0)*t+r*1.3+h*.4,v,.045,h,.045,bark,turn+side*.9,side*(.5+.6*noise(x,z+i,58)));
+ }
+}
 waterways({world,scene,at,add,rock});
 for(const building of world.buildings||[]){
  const p=building.points;
@@ -369,7 +384,7 @@ const keys=new Set(),panel=el('panel'),map=el('map'),msg=el('msg'),foot=document
 let x,z,yaw,pitch,index,start,last,active=false,until=0;
 // slowed: seconds left after a bump. twist: turn still to come. struck: the last tree hit.
 const firm=world.rules>=2;
-let slowed=0,twist=0,struck=null,brushing=false;
+let slowed=0,twist=0,struck=null,brushing=false,held=null,warned=false;
 const view=el('map-view'),sheet=el('sheet');
 const route=track(),trace=el('track');
 const showHeading=compass();
@@ -512,9 +527,9 @@ el('title').textContent=el('place').textContent=world.name;
 document.title=world.name+' · Orienteering';
 el('scale').textContent=Math.round(W)+' × '+Math.round(H)+' m';
 el('contours').textContent=world.interval?world.interval+' m contours':g?'Height grid':'Flat preview';
-el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.'+(world.rules>=2?' Big trees slow you down and turn you a little, so check the compass.':'');
+el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.'+(world.rules>=2?' Big trees slow you down and turn you a little, so check the compass.':'')+(lying.length?' Fallen trees in dense forest are not on the map. Go round them.':'');
 function reset(){
- x=spawn.x;z=spawn.z; yaw=0;slowed=twist=0;struck=null;brushing=false;pitch=-.056;index=0;start=performance.now();last=start;until=0;
+ x=spawn.x;z=spawn.z; yaw=0;slowed=twist=0;struck=held=null;brushing=warned=false;pitch=-.056;index=0;start=performance.now();last=start;until=0;
  route.reset(x,z);trace.setAttribute('hidden','');el('legs').hidden=true;document.body.classList.remove('finished');
  keys.clear();touch.reset();msg.hidden=true;fitMap();
 }
@@ -614,6 +629,15 @@ function advance(dt){
       if(hit){struck=p;slowed=hit.seconds;if(a>0)twist+=hit.turn;sound.bump()}
       x=p.x+(x-p.x)*r/d;z=p.z+(z-p.z)*r/d}
     }
+   }
+   if(lying.length){
+    const way=pastTrunks(fromX,fromZ,x,z,Math.abs(b)>.3);
+    x=way.x;z=way.z;
+    if(way.stopped&&way.stopped!==held){
+     sound.bump();
+     if(!warned){warned=true;until=performance.now()+2200;msg.textContent='A fallen tree. Go round it.'}
+    }
+    held=way.stopped;
    }
    ({x,z}=limits.slide(fromX,fromZ,clamp(x,0,W),clamp(z,0,H)));
    route.add(x,z,ran());

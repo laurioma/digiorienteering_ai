@@ -52,7 +52,13 @@ to 4° to the side on which they pass. In a simulated pine forest near Harku a r
 who held the key hit a flag 200 m away every time before and in about a quarter of the
 runs now. Slowing alone did not change that. Older worlds keep their rules, so their
 times stay comparable. Lower trees do not turn the runner, but pushing through their
-branches takes 45% of the speed. Raise the number when a change makes times incomparable.
+branches takes 45% of the speed. `rules: 3` adds trunks lying on the ground
+([fallen.mjs](../web/fallen.mjs)) where there is less than 11 m² for each tree, and in
+mapped scrub. They are 5 to 14 m long and stop a runner who meets them. Someone within
+about 32° of the trunk, or who also holds a sideways key, slips along it. They keep away
+from paths, flags, water and buildings, leave 2.6 m between each other and are not on
+the map. In 200 random legs of 220 m near Harku, holding one key got through 50 times
+instead of 150. A runner who steps aside lost 3 s on average. Raise the number when a change makes times incomparable.
 
 [movement.mjs](../web/movement.mjs) uses a base speed of 35 km/h. Direction is
 normalized so diagonal movement is no faster. There is no walking.

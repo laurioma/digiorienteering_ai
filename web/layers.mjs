@@ -118,7 +118,7 @@ export function compose(area,layers){
     for(const p of rocks)features.push({kind:'point',symbol:p.kind==='Kivihunnik'?204000:206000,height:p.height,points:[place(p)]});
     const {values,deep}=landGrid(labels,water,size);
     // rules: how trees stop the runner, see movement.mjs. Older worlds have none.
-    return {rules:2,name:'Fieldwork · '+area.lat.toFixed(5)+', '+area.lon.toFixed(5),width:area.metres,height:area.metres,
+    return {rules:3,name:'Fieldwork · '+area.lat.toFixed(5)+', '+area.lon.toFixed(5),width:area.metres,height:area.metres,
       sources:layers.map(l=>l.source),credits:layers.map(l=>l.credit).join(' · '),centre:area,
       spawn:point(course[0]),controls:course.slice(1).map(point),features,
       fixtures:fixtures.map(p=>({...place(p),kind:p.kind})),
