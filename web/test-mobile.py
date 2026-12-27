@@ -238,6 +238,7 @@ with sync_playwright() as pw:
     run = page.evaluate("got.find(m=>m.type==='course-finished')")
     marks = run["splits"]
     assert len(marks) == 3 and marks[-1] == run["elapsed"], run
+    assert run["device"] == "computer", run
     assert 0 < marks[0] < marks[1] < marks[2], marks
     assert 15 <= run["distance"] <= 17, run["distance"]
     times = [p["t"] for p in run["track"]]

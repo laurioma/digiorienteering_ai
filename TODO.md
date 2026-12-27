@@ -47,7 +47,6 @@ for the release checklist.
 - [ ] Profile terrain tiles, foliage, windows and water geometry before
   tuning distance culling, instancing or level of detail.
 - [ ] Test speed, heat, starting quality level and night brightness on real phones.
-- [ ] Decide whether night runs need their own leaderboard.
 - [ ] Make the purple course easier to see over housing on 2 km maps.
 - [ ] Rebuild and test the Unity 6 client separately. Document remaining
   differences in rendering, collision handling and navigation controls.
@@ -62,6 +61,8 @@ for the release checklist.
   symbols, ground textures, varied trees, shadows, quality levels and night runs.
 - [x] Split times, distance and leg comparison with the winner. Tracks are
   public unless the runner hides them. Unpublishing, nickname changes and publishing limits.
+- [x] Phone or computer shown for each time, with leaderboards for
+  each and for day or night.
 - [x] The closed map stays small in the corner with the same zoom and view.
 - [x] Touch controls, full screen on Android, an Exit button, and a map that zooms
   by pinch, double-tap or to the current leg and keeps its view.

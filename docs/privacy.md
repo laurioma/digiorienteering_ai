@@ -29,12 +29,13 @@ builds and exported games never count anything.
 
 Signing in with Google creates an account in Supabase with the e-mail address
 and the profile details Google provides. A finish while signed in is saved
-automatically: nickname, time, day or night, leg times, distance and the track
+automatically: nickname, time, phone or computer, day or night, leg times, distance and the track
 run on the virtual map. Everyone can see all of these. Only the best run on
-each course is kept.
+each course is kept, separately for phone and
+computer and for day and night.
 
-A switch under the leg times hides the track of that run and of the runs saved
-after it. Tracks saved before 27 December 2026, when sharing began, stay hidden
+A switch under the leg times hides the tracks on that course and of the runs
+saved after it. Tracks saved before 27 December 2026, when sharing began, stay hidden
 until their runner turns the switch on.
 
 A published course is public until its owner unpublishes it, which also deletes

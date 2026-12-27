@@ -79,26 +79,44 @@ function reveal(id){
 }
 // Times saved before the database recorded this have no label.
 const daylight=night=>night===true?'☾ Night':night===false?'☀ Day':'';
+const machine=device=>({phone:'📱 Phone',computer:'💻 Computer'})[device]||'';
+// The chosen leaderboard: device and light, each empty for all.
+let board='/';
+const wantedDevice=()=>board.split('/')[0],wantedLight=()=>board.split('/')[1];
+const fits=a=>(!wantedDevice()||a.device===wantedDevice())&&(!wantedLight()||a.night===(wantedLight()==='night'));
+const asked=m=>({course:m.id,...wantedDevice()&&{on_device:wantedDevice()},...wantedLight()&&{at_night:wantedLight()==='night'}});
+const conditions=(device,night)=>[device&&'on a '+device,night===true?'at night':night===false?'by day':''].filter(Boolean).join(' ');
+$('device').onchange=$('light').onchange=()=>{
+  board=$('device').value+'/'+$('light').value;
+  if(selected){showResult();leaderboard(selected).catch(error)}
+};
 async function leaderboard(m,again){
   loadRuns(m,again).catch(error);
   $('board').replaceChildren();
   $('message').textContent=m.created?'Private course. Publish to enable shared scores.':!db?'Online scores are currently unavailable.':'Loading times…';
+  $('device').hidden=$('light').hidden=!!m.created||!db;
   if(m.created||!db)return;
-  const rows=await rpc('course_scores',{course:m.id});
-  if(m!==selected)return;
-  fastest={id:m.id,elapsed:rows[0]?.elapsed};showSplits();
-  $('message').textContent=rows.length?'Fastest 50 runners':'No times yet. Be the first to finish.';
+  const on=board;
+  let rows;
+  try{rows=await rpc('course_scores',asked(m))}catch(e){
+    if(on==='/'||e.code!=='PGRST202')throw e;
+    if(m===selected&&on===board)$('message').textContent='Separate times are not available yet.';
+    return;
+  }
+  if(m!==selected||on!==board)return;
+  fastest={id:m.id,board,elapsed:rows[0]?.elapsed};showSplits();
+  $('message').textContent=rows.length?'Fastest 50 runners':['No times',conditions(wantedDevice(),wantedLight()?wantedLight()==='night':null),'yet. Be the first to finish.'].filter(Boolean).join(' ');
   $('board').replaceChildren(...rows.map((r,i)=>{
     const row=element('div',i+1+'.');
-    row.append(element('span',r.runner),element('small',daylight(r.night)),element('time',time(r.elapsed)));return row;
+    row.append(element('span',r.runner),element('small',[daylight(r.night),machine(r.device)].filter(Boolean).join(' · ')),element('time',time(r.elapsed)));return row;
   }));
 }
 // Only fetched when there is a run to compare.
 async function loadRuns(m,again){
-  if(m.created||!db||!user&&attempt?.id!==m.id||!again&&runs?.id===m.id)return;
-  const before=runs,next=runs={id:m.id,rows:before?.id===m.id?before.rows:null};
+  if(m.created||!db||!user&&attempt?.id!==m.id||!again&&runs?.id===m.id&&runs.board===board)return;
+  const before=runs,next=runs={id:m.id,board,rows:before?.id===m.id&&before.board===board?before.rows:null};
   try{
-    const rows=await rpc('course_splits',{course:m.id});
+    const rows=await rpc('course_splits',asked(m));
     if(runs!==next)return;
     next.rows=rows||[];
     if(selected?.id===m.id){showSplits();if($('review').open)refresh()}
@@ -111,10 +129,10 @@ async function loadRuns(m,again){
 }
 // The finished run, or the player's stored one.
 function currentRun(m){
-  const rows=runs?.id===m.id&&runs.rows,fresh=attempt?.id===m.id;
+  const rows=runs?.id===m.id&&runs.board===board&&runs.rows,fresh=attempt?.id===m.id&&fits(attempt);
   return {rows:rows||[],loaded:!!rows,fresh,run:fresh?attempt:rows&&rows.find(r=>r.mine)};
 }
-const runTitle=(run,fresh)=>[fresh?'Your run':'Your best run',time(run.elapsed),daylight(run.night)].filter(Boolean).join(' · ');
+const runTitle=(run,fresh)=>[fresh?'Your run':'Your best run',time(run.elapsed),daylight(run.night),machine(run.device)].filter(Boolean).join(' · ');
 const sheetOf=({image,world})=>({image,width:world.width,height:world.height,route:[world.spawn,...world.controls]});
 // The table opens at once. The map and route follow, because a stored run downloads both.
 let refresh;
@@ -149,7 +167,7 @@ async function analyse(){
     if(fresh&&resultMap?.id===m.id){course=resultMap;points=resultMap.track}
     else{
       const [sheet,track]=await Promise.all([coursePayload(m).then(unpack),fresh?run.track:
-        rpc('my_track',{course:m.id}).catch(e=>{if(e.code!=='PGRST202')throw e})]);
+        rpc('course_route',{course:m.id,runner:run.runner,elapsed:run.elapsed}).catch(e=>{if(e.code!=='PGRST202')throw e})]);
       course=sheetOf(sheet);
       if(track)points=readTrack(track,course,run.elapsed);
     }
@@ -173,13 +191,13 @@ function showSplits(){
   $('share-on').checked=!!mine?.shared;
   if($('splits').hidden)return;
   const {rival,size,leads,rows:legs}=compare(run,rows);
-  $('splits-title').textContent=fresh?'Your legs':['Your best run',time(run.elapsed),daylight(run.night)].filter(Boolean).join(' · ');
+  $('splits-title').textContent=fresh?'Your legs':runTitle(run);
   $('length').textContent=[run.distance!=null&&'Ran '+run.distance+' m',m.distance>0&&'straight lines '+m.distance+' m',
     run.distance!=null&&m.distance>0&&extra(run.distance,m.distance)].filter(Boolean).join(' · ');
   let text=loaded&&!rival?'No other leg times to compare with yet.':'';
   if(rival){
-    const unknown=fastest?.id===m.id&&fastest.elapsed<Math.min(run.elapsed,...rows.map(r=>r.elapsed));
-    const who=[rival.runner,time(rival.elapsed),daylight(rival.night)].filter(Boolean).join(' · ');
+    const unknown=fastest?.id===m.id&&fastest.board===board&&fastest.elapsed<Math.min(run.elapsed,...rows.map(r=>r.elapsed));
+    const who=[rival.runner,time(rival.elapsed),daylight(rival.night),machine(rival.device)].filter(Boolean).join(' · ');
     text=(unknown?'Compared with the fastest other run that has leg times: '+who+'. The leaderboard’s fastest time has none.':
       leads?'You lead. Compared with the next fastest: '+who+'.':'Compared with the winner: '+who+'.')
       +' Places are among the '+size+' runners with leg times.';
@@ -206,9 +224,9 @@ function showResult(){
     $('result-track').setAttribute('viewBox','0 0 '+resultMap.width+' '+resultMap.height);
     for(const path of $('result-track').querySelectorAll('path'))path.setAttribute('d',trackPath(resultMap.track,resultMap.height));
   }
-  $('finish').textContent=['Your time',time(a.elapsed),daylight(a.night)].filter(Boolean).join(' · ');
+  $('finish').textContent=['Your time',time(a.elapsed),daylight(a.night),machine(a.device)].filter(Boolean).join(' · ');
   const stores=a.splits||a.track?' Saving also stores your leg times, distance and route. Others can see them. You can hide the route afterwards.':'';
-  $('hint').textContent=a.saved?'Personal best · '+time(a.saved)+(a.stored?' · Saved with your leg times and route.':''):selected.created?'Publish this map to share your time.':
+  $('hint').textContent=a.saved?['Personal best',a.device&&conditions(a.device,a.night),'· '].filter(Boolean).join(' ')+time(a.saved)+(a.stored?' · Saved with your leg times and route.':''):selected.created?'Publish this map to share your time.':
     !db?'Guest run · Online scores unavailable.':(user?'Only your fastest time counts.':'Use a nickname. Your Google name and email stay private.')+stores;
   $('submit').hidden=!!a.saved||!!selected.created||!db;
   $('submit').textContent=user?$('submit').disabled?'Saving…':'Save my time':'Save my time with Google';
@@ -241,10 +259,10 @@ async function saveTime(a,nickname){
   const {id,elapsed,night,splits,distance,track}=a,run={course:id,milliseconds:elapsed,nickname};
   // Databases without the current courses-owner.sql cannot store the leg times, or day and night.
   const calls=[{...run,night:night??null},run],more=!!splits||distance!=null||!!track;
-  // share says that the page told the player who sees the route.
+  // Devices, day and night keep separate bests. share says that the page told the player who sees the route.
   if(more){
     const full={...calls[0],splits,distance,track};
-    calls.unshift({...full,share:true},full);
+    calls.unshift({...full,share:true,...a.device&&{device:a.device}},full);
   }
   for(const [i,args] of calls.entries())try{
     a.saved=await rpc('save_time',args);
@@ -418,7 +436,11 @@ window.addEventListener('message',e=>{
   count('finish',{...place,night:night===true});
   const {points,...more}=details(e.data,{...runningMap,controls:running.controls});
   resultMap=points?{...runningMap,id:running.id,track:points}:null;runs=null;
-  attempt={id:running.id,elapsed,night:typeof night==='boolean'?night:undefined,...more};closeGame();reveal(running.id);
+  attempt={id:running.id,elapsed,night:typeof night==='boolean'?night:undefined,
+    device:machine(e.data.device)?e.data.device:undefined,...more};
+  // Show the new run: a filter that leaves it out is cleared.
+  if(!fits(attempt))$('device').value=$('light').value='',board='/';
+  closeGame();reveal(running.id);
   $('result').scrollIntoView({block:'center'});
   settleRun();
 });

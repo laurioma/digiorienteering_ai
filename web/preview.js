@@ -510,7 +510,7 @@ function punch(){
   const elapsed=ran(),metres=Math.round(route.distance);
   route.finish(elapsed);
   el('heading').textContent=el('time').textContent=clock(elapsed);
-  if(parent!==window)parent.postMessage({type:'course-finished',elapsed,night:night.on,
+  if(parent!==window)parent.postMessage({type:'course-finished',elapsed,night:night.on,device:touch.enabled?'phone':'computer',
    splits:route.splits,distance:metres,track:route.points},'*');
   el('intro').textContent='All '+controls.length+' flags punched in '+metres+' m. Your track is shown in red on the map.';
   el('legs').replaceChildren(...legs(route.splits).map((ms,i,all)=>{

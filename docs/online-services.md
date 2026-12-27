@@ -28,7 +28,9 @@ times, day or night labels and nickname changes were tested with a mock only.
 4. The first saved time asks for a public nickname of 1–24 characters. The
    browser remembers it for that account. On another device it comes from the
    player's saved times. If saving fails, the result says so and can be sent again.
-5. The board shows the fastest 50 personal bests for that course. The public
+5. The board shows the fastest 50 personal bests for that course. Two menus limit
+   it, and the leg comparison, to phones or computers and to day or night. A run with touch controls
+   counts as a phone, also on a tablet. The public
    response exposes nicknames, times, day or night, leg times and distance.
    Google names and emails are not required as leaderboard labels.
 6. **Change nickname** updates the player's name on every board. The browser
@@ -40,14 +42,14 @@ times, day or night labels and nickname changes were tested with a mock only.
 
 ## What is stored
 
-For each player and course the database keeps only the fastest run: nickname,
-time, day or night, the time at every control, distance and the timed track. A
+For each player and course the database keeps the fastest run on each device by day
+and by night: nickname, time, phone or computer, day or night, the time at every control, distance and the timed track. A
 faster run replaces all of it. If it arrives without leg times, for example from
 a page opened before the update, the old ones are removed.
 
 Everyone, signed in or not, can read the nickname, time, day or night, leg
 times and distance. They can also read the track unless the runner hides it with
-**Others can see the route of my saved run**. The last choice also applies to
+**Others can see my routes on this course**. The last choice also applies to
 runs saved later. Tracks saved before sharing existed, or from a page that did
 not mention it, stay hidden until the runner shares them. People with access to the Supabase project can. Unpublishing a course
 deletes all of its runs.
@@ -102,15 +104,15 @@ adds the owner functions and publishing limits. The site calls these functions.
 |---|---|---|
 | `course_list` | Anyone | Published course summaries and thumbnails |
 | `course_data` | Anyone | Encoded compressed course payload for the chosen ID |
-| `course_scores` | Anyone | Ranked nicknames and times, each marked day, night or unknown |
+| `course_scores` | Anyone | Each player's best time with nickname, day or night, and phone or computer. `on_device` and `at_night` limit it |
 | `publish_course` | Google-authenticated player | Insert a new snapshot owned by the account |
-| `course_splits` | Anyone | Up to 500 fastest runs with leg times: nickname, time, leg times, distance, day or night, whether the run is the caller's own and whether its track is shared |
-| `save_time` | Google-authenticated player | Keep the fastest run for the course and account, with day or night, leg times, distance and track |
+| `course_splits` | Anyone | Up to 500 fastest runs with leg times: nickname, time, leg times, distance, day or night, phone or computer, whether the run is the caller's own and whether its track is shared. `on_device` and `at_night` work here too |
+| `save_time` | Google-authenticated player | Keep the fastest run for the course, account, device, and day or night, with day or night, leg times, distance and track |
 | `my_nickname` | Signed-in player | The nickname on the account's saved times |
 | `log_event` | Anyone | Add one to the daily totals. See [privacy](privacy.md) |
 | `usage_report` | Administrator | Totals for the last 30 days. Empty for everyone else |
-| `my_track` | Signed-in player | The track of the account's own stored run |
-| `course_route` | Anyone | A shared track, found by course, nickname and time |
+| `course_route` | Anyone | A shared track or the caller's own, found by course, nickname and time |
+| `my_track` | Signed-in player | The track of the own best run, for pages loaded before `course_route` existed |
 | `share_route` | Signed-in player | Share or hide the track of the own run on a course, and of later runs |
 | `my_courses` | Signed-in player | IDs of the account's published courses |
 | `unpublish_course` | Course owner | Delete the course and all its times |
@@ -166,6 +168,7 @@ player completed a run legitimately.
 | Google sign-in is not enabled yet | Check the provider settings and the Auth settings request. |
 | Online courses are not responding | Check the Supabase project status and the `course_list` request. Local courses still run. |
 | Publishing limit reached | The account has 10 courses or would exceed 40 MB. Unpublish one first. |
+| Times have no Phone or Computer label | They were saved before `courses-owner.sql` was updated. They count only under **All devices**. |
 | Times have no Day or Night label | They were saved before `courses-owner.sql` was run. |
 | Only own legs are shown | Run the current `courses-owner.sql`. Other runners appear after they save a faster time. |
 | No **Unpublish** or **Change nickname** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |

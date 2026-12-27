@@ -51,7 +51,8 @@ dialog{border:0;border-radius:18px;padding:24px;width:min(430px,92vw);color:inhe
 #version a,#privacy a{border:0;background:none;padding:0;font-weight:450;text-decoration:underline}
 iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
 @media(max-width:900px){#review{padding:14px}#review-body{grid-template-columns:minmax(0,1fr);gap:10px}#review-side{display:contents}#review-graph{order:1}#review-map{height:44dvh}}
-@media(max-width:480px){#legs{font-size:13px}#legs th,#legs td{padding:7px 3px}}
+#light,#device{padding:8px 10px;font-size:14px}
+@media(max-width:480px){#light,#device{flex:1;min-width:0}.row:has(#light) h3{width:100%}#legs{font-size:13px}#legs th,#legs td{padding:7px 3px}}
 @media(max-width:780px){.grid{grid-template-columns:1fr}#list{display:flex;overflow:auto;padding:3px}.card{min-width:255px}main{padding-block:20px}input{width:55%}nav{gap:7px}nav button,nav a{font-size:13px;padding:9px}h1{width:100%}}
 </style></head><body>
 <header><nav><b>Orienteering</b><button id="stats-open" hidden>Statistics</button><button id="rename" hidden>Change nickname</button><button id="login" hidden>Sign in with Google</button><a href="studio/">＋ Fieldwork</a></nav></header>
@@ -62,12 +63,12 @@ iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
 <section><div class="row"><div><small id="source"></small><h2 id="name"></h2><p id="stats"></p></div><button id="run">Run in 3D →</button></div>
 <p id="homescreen" hidden>To play without the browser bars, tap Share, then Add to Home Screen, and open Orienteering from there. Maps saved in this browser stay here.</p>
 <div class="row" id="actions" hidden><button id="publish">Publish map</button><button id="remove">Remove from device</button><button id="unpublish">Unpublish</button></div></section>
-<section><div class="row"><h3>Leaderboard</h3><small>Personal bests</small></div>
+<section><div class="row"><h3>Leaderboard</h3><select id="light" aria-label="Show times by day or night"><option value="">Day and night</option><option value="day">☀ Day</option><option value="night">☾ Night</option></select><select id="device" aria-label="Show times from"><option value="">All devices</option><option value="computer">💻 Computer</option><option value="phone">📱 Phone or tablet</option></select></div>
 <div id="result" hidden><strong id="finish"></strong><p id="hint"></p>
 <div id="result-map" hidden><img id="result-sheet" alt="Course map with your completed track in red"><svg id="result-track" aria-label="Your completed track"><path vector-effect="non-scaling-stroke"/><path vector-effect="non-scaling-stroke"/></svg></div>
 <button id="submit">Save my time with Google</button></div>
 <div id="splits" hidden><strong id="splits-title"></strong><p id="length"></p><p id="rival"></p><table id="legs" aria-label="Your leg times"></table><button id="analyse">Analyse the run on the map →</button>
-<label id="share" hidden><input type="checkbox" id="share-on"> Others can see the route of my saved run. Also applies to the next runs I save.</label></div>
+<label id="share" hidden><input type="checkbox" id="share-on"> Others can see my routes on this course. Also applies to the next runs I save.</label></div>
 <p id="message"></p><div id="board"></div></section></article></div>
 <p id="version"></p><p id="privacy">Visits and runs are counted without cookies or identifying anyone. <a href="https://github.com/laurioma/digiorienteering_ai/blob/main/docs/privacy.md" target="_blank" rel="noopener">Privacy</a></p></main>
 <dialog id="review" aria-labelledby="review-title"><div class="row"><h3 id="review-title"></h3><button id="review-close">Close</button></div>

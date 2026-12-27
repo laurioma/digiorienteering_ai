@@ -31,7 +31,8 @@ class Site:
         self.html, self.hang = html, set(hang)
         self.calls, self.waiting, self.errors, self.fail = [], [], [], {}
         self.public = [dict(id=forest, name='Forest', distance=900, controls=4, thumb='')]
-        self.known = self.report = self.track = self.route = None
+        self.known = self.report = None
+        self.routes = {}
         self.owned, self.answer, self.prompts, self.scores, self.runs = [forest], '', [], [], []
         self.context = browser.new_context()
         self.context.route('**/*', self.serve)
@@ -79,10 +80,8 @@ class Site:
             body = self.known
         elif name == 'usage_report':
             body = self.report
-        elif name == 'my_track':
-            body = self.track
         elif name == 'course_route':
-            body = self.route
+            body = self.routes.get(self.calls[-1][1]['runner'])
         elif name == 'save_time':
             body = self.calls[-1][1]['milliseconds']
         elif name == 'unpublish_course':
@@ -400,7 +399,7 @@ def analysis(browser, html):
     finish(s.page, **run)
     expect(s.page.locator('#rival')).to_contain_text('Mari')
     check(s.page)
-    assert not s.named('my_track')
+    assert not s.named('course_route')
     s.close()
     # A stored run fetches its own route, also on a phone.
     s = Site(browser, html, signed_in=True)
@@ -408,22 +407,23 @@ def analysis(browser, html):
     def encoded(points):
         script = "import {encodeTrack} from './web/track.mjs';console.log(encodeTrack(%s))" % json.dumps(points)
         return subprocess.run(['node', '--input-type=module', '-e', script], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
-    s.track = encoded(run['track'])
+    s.routes['Me'] = encoded(run['track'])
     s.runs = rivals + [dict(runner='Me', mine=True, **{k: run[k] for k in ('elapsed', 'splits', 'distance', 'night')})]
     s.page.goto(site)
     check(s.page)
     assert s.page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    assert s.named('my_track') == [dict(course=forest)]
+    own = dict(course=forest, runner='Me', elapsed=60500)
+    assert s.named('course_route') == [own]
     expect(s.page.locator('#share')).to_be_hidden()
     # A shared winner's route is drawn below the own one. The own route can be hidden.
-    s.route = encoded(run['track'][:-1] + [dict(x=350, z=250, t=60000)])
+    s.routes['Mari'] = encoded(run['track'][:-1] + [dict(x=350, z=250, t=60000)])
     s.runs = [dict(r, shared=r['runner'] == 'Mari') for r in s.runs]
     s.page.reload()
     s.page.click('#analyse')
     expect(s.page.locator('#review-track .other')).to_have_count(5)
     expect(s.page.locator('#review-other-name')).to_have_text('Mari’s route')
     expect(s.page.locator('#review-note')).to_have_text('')
-    assert s.named('course_route') == [dict(course=forest, runner='Mari', elapsed=60000)]
+    assert s.named('course_route') == [own, own, dict(course=forest, runner='Mari', elapsed=60000)]
     s.page.click('#review-legs tbody tr:last-child')
     assert s.page.locator('#review-track .faded').count() == 8
     s.page.click('#review-close')
@@ -437,7 +437,7 @@ def analysis(browser, html):
     s.page.click('#share-on')
     expect(s.page.locator('#notice')).to_have_text('No')
     expect(s.page.locator('#share-on')).to_be_checked()
-    s.route = 'H4sInonsense'
+    s.routes['Mari'] = 'H4sInonsense'
     s.page.click('#analyse')
     expect(s.page.locator('#review-note')).to_have_text('The route of Mari could not be loaded.')
     s.page.click('#review-close')
@@ -448,10 +448,61 @@ def analysis(browser, html):
     expect(s.page.locator('#review-track .other')).to_have_count(0)
     s.page.click('#review-close')
     # Without the database update everything but the route still works.
-    s.fail['my_track'] = missing
+    s.fail['course_route'] = missing
     s.page.click('#analyse')
     expect(s.page.locator('#review-note')).to_have_text('The route of this run is not available. Mari does not share the route.')
     assert len(rows(s.page)[0]) == 9
+    s.close()
+    payload = kept
+
+
+def devices(browser, html):
+    global payload
+    kept, payload = payload, base64.b64encode(local['payload'].encode('latin1')).decode()
+    s = Site(browser, html, signed_in=True)
+    page, board = s.page, s.page.locator('#board')
+    computer, phone = dict(runner='Mari', elapsed=60000, night=True, device='computer'), dict(runner='Jaan', elapsed=70000, night=False, device='phone')
+    old = dict(runner='Kati', elapsed=80000, night=None, device='')
+    reply = s.reply
+    def scores(route, name):
+        on, dark = s.calls[-1][1].get('on_device'), s.calls[-1][1].get('at_night')
+        s.scores = [r for r in (computer, phone, old) if on in (None, r['device']) and dark in (None, r['night'])]
+        s.runs = [dict(r, splits=[1000, 2000, 3000, 4000, r['elapsed']], distance=900, mine=False, shared=None) for r in s.scores]
+        reply(route, name)
+    s.reply = scores
+    page.goto(site)
+    page.evaluate("id=>localStorage.setItem('runner:'+id,'Me')", user['id'])
+    expect(board).to_have_text('1.Mari☾ Night · 💻 Computer1:00.0002.Jaan☀ Day · 📱 Phone1:10.0003.Kati1:20.000')
+    page.select_option('#device', 'phone')
+    expect(board).to_have_text('1.Jaan☀ Day · 📱 Phone1:10.000')
+    assert s.named('course_scores')[-1] == dict(course=forest, on_device='phone')
+    # A finish on a phone stays on that board and is compared there.
+    finish(page, elapsed=71000, night=False, device='phone', splits=[900, 2000, 3000, 4000, 71000])
+    expect(page.locator('#finish')).to_have_text('Your time · 1:11.000 · ☀ Day · 📱 Phone')
+    expect(page.locator('#hint')).to_contain_text('Personal best on a phone by day · 1:11.000')
+    expect(page.locator('#rival')).to_contain_text('Jaan · 1:10.000 · ☀ Day · 📱 Phone')
+    assert s.named('save_time')[-1]['device'] == 'phone'
+    # The other board has no such run. A finish there returns to all devices.
+    page.select_option('#device', 'computer')
+    expect(page.locator('#splits')).to_be_hidden()
+    finish(page, elapsed=65000, night=False, device='phone', splits=[900, 2000, 3000, 4000, 65000])
+    expect(page.locator('#device')).to_have_value('')
+    expect(page.locator('#rival')).to_contain_text('Mari')
+    # Day and night can be combined with the device.
+    page.select_option('#light', 'night')
+    expect(board).to_have_text('1.Mari☾ Night · 💻 Computer1:00.000')
+    expect(page.locator('#splits')).to_be_hidden()
+    page.select_option('#device', 'phone')
+    expect(page.locator('#message')).to_have_text('No times on a phone at night yet. Be the first to finish.')
+    assert s.named('course_scores')[-1] == dict(course=forest, on_device='phone', at_night=True)
+    page.select_option('#light', '')
+    page.select_option('#device', '')
+    expect(page.locator('#board > div')).to_have_count(3)
+    # An older database has one board only.
+    s.fail['course_scores'] = s.fail['course_splits'] = missing
+    page.select_option('#device', 'phone')
+    expect(page.locator('#message')).to_have_text('Separate times are not available yet.')
+    expect(page.locator('#notice')).to_have_text('')
     s.close()
     payload = kept
 
@@ -640,7 +691,7 @@ with tempfile.TemporaryDirectory(dir=root / 'Builds') as folder, sync_playwright
     html = home.read_text(encoding='utf8')
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),
                                  args=['--enable-unsafe-swiftshader'])
-    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, analysis, saving, statistics, pending_details:
+    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, analysis, devices, saving, statistics, pending_details:
         test(browser, html)
         print(test.__name__, 'passed')
     browser.close()
