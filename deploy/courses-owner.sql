@@ -244,7 +244,9 @@ create or replace function public.admin_order_courses(ids text[]) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_admin() then raise exception 'Only administrators can do this'; end if;
-  update orienteering.courses c set position=array_position(ids,c.id);
+  -- Supabase refuses updates without a where clause when they come from the site.
+  update orienteering.courses c set position=array_position(ids,c.id)
+    where c.position is distinct from array_position(ids,c.id);
 end;
 $$;
 create or replace function public.admin_rename_player(player uuid,nickname text) returns void
