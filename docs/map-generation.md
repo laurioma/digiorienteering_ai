@@ -124,6 +124,13 @@ Fieldwork marks every new course saved without survey data, so only older
 snapshots are repaired.
 Recreate the area to fetch newly mapped objects or regenerate contours.
 
+## Tried and left out
+
+- Ground colour from the aerial photo, in 8 m cells: hardly visible in the game, for
+  about 30 kB and 1.5 s of loading per map.
+- Photographed CC0 ground textures: about 340 kB for eight, and not better than the
+  generated ones, because the game colours the ground itself.
+
 ## Adding a source
 
 Start with a known location and a small fixture. Keep source IDs and credits,
