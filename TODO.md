@@ -68,7 +68,7 @@ for the release checklist.
 - [x] Touch controls, full screen on Android, an Exit button, and a map that zooms
   by pinch, double-tap or to the current leg and keeps its view.
 - [x] Synthesised wind, birds and footsteps that follow the ground.
-- [x] Seasons, evening light, clouds, wind, moving water, falling snow and leaves.
+- [x] Seasons, clouds, wind, moving water, falling snow and leaves.
 - [x] Measured tree heights, forest species and springs for new maps in Estonia.
 - [x] Analysis of any run on the leaderboard, without running first.
 - [x] Run analysis: place and time behind at every control, slowest legs against your

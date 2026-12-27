@@ -14,13 +14,11 @@ export function setSeason(name){
 // degrees. The haze is equally dense in all of them, so everyone sees equally far.
 const summer={sky:0x79b0dc,fog:0xdce9dd,density:.011,hemisphere:[0xfff9ee,0x879a73,1.7],sun:[0xffefcf,2.3,205,46],clouds:.5};
 const moods={
- summer:{day:summer,evening:{sky:0x6d8dc4,fog:0xf0cfa6,density:.011,hemisphere:[0xffe3c6,0x86805f,1.4],sun:[0xffae5e,2.5,285,12],clouds:.55}},
- autumn:{day:{sky:0x86aed0,fog:0xe5e1d2,density:.011,hemisphere:[0xfff3df,0x957a54,1.65],sun:[0xffdba6,2.3,200,27],clouds:.62},
-  evening:{sky:0x6f86b6,fog:0xf1c49a,density:.011,hemisphere:[0xffdcbc,0x8d7050,1.35],sun:[0xff9d52,2.4,250,10],clouds:.62}},
- winter:{day:{sky:0x92b7d8,fog:0xe3e9ee,density:.011,hemisphere:[0xf3f6ff,0xbcc8d4,1.6],sun:[0xffeed6,1.7,192,17],clouds:.58},
-  evening:{sky:0x7c8fc0,fog:0xeccbc2,density:.011,hemisphere:[0xf4dfe4,0xa9b0c6,1.35],sun:[0xffa678,1.8,222,9],clouds:.5}}
+ summer,
+ autumn:{sky:0x86aed0,fog:0xe5e1d2,density:.011,hemisphere:[0xfff3df,0x957a54,1.65],sun:[0xffdba6,2.3,200,27],clouds:.62},
+ winter:{sky:0x92b7d8,fog:0xe3e9ee,density:.011,hemisphere:[0xf3f6ff,0xbcc8d4,1.6],sun:[0xffeed6,1.7,192,17],clouds:.58}
 };
-export const moodOf=(season,light)=>(moods[season]||moods.summer)[light==='evening'?'evening':'day'];
+export const moodOf=season=>moods[season]||moods.summer;
 
 // Settled snow on everything that faces up. cap is the most it can cover.
 export function weathered(material,name,cap){

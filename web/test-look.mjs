@@ -9,12 +9,12 @@ test('The season follows the calendar on both sides of the equator and not in th
  assert.deepEqual([1,7,12].map(m=>at(m,-45)),['summer','winter','summer']);
  assert.equal(at(12,10),'summer');
 });
-test('No season or light lets anyone see further than another',()=>{
- const haze=seasons.flatMap(s=>['day','evening'].map(l=>moodOf(s,l).density));
+test('No season lets anyone see further than another',()=>{
+ const haze=seasons.map(s=>moodOf(s).density);
  assert.equal(new Set(haze).size,1);
- assert.equal(moodOf('unknown','day'),moodOf('summer','day'));
+ assert.equal(moodOf('unknown'),moodOf('summer'));
 });
-test('The sun turns with the light and shadows still move by whole texels',()=>{
+test('The sun turns with the season and shadows still move by whole texels',()=>{
  for(const [direction,height,east,south] of [[90,30,1,0],[180,10,0,1],[285,12,-1,-1]]){
   aimSun(direction,height);
   assert(Math.abs(sunDirection.length()-1)<1e-9&&Math.abs(sunDirection.y-Math.sin(height*Math.PI/180))<1e-9);

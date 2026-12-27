@@ -315,10 +315,9 @@ function flagSite(p,start=false){
  }
  return p;
 }
-// evening: a low sun. For the leaderboard an evening run is a day run.
-let evening=false,season='summer';
+let season='summer';
 const sky=outdoors(scene,camera,level),shadows=sunShadows({sun:sky.sun,renderer,at,level});
-const night=nightRun({scene,camera,renderer,world,at,level,sky,shadows,on:readNight(()=>localStorage),daylight:()=>moodOf(season,evening?'evening':'day')}),flakes=drift(scene,camera,renderer);
+const night=nightRun({scene,camera,renderer,world,at,level,sky,shadows,on:readNight(()=>localStorage),daylight:()=>moodOf(season)}),flakes=drift(scene,camera,renderer);
 const cloth=reflective(new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),night.mood);
 const flags=[flagSite(spawn,true),...controls.map(p=>flagSite(p))];
 for(const [number,{x,z}] of flags.entries()){
@@ -628,7 +627,7 @@ function setLevel(name){
  level=levels[name];uniforms.detail.value=level.detail;resize();
 }
 function setLight(value){
- evening=value==='evening';night.set(value==='night');saveNight(()=>localStorage,night.on);frame.compiled=false;stale=true;
+ night.set(value==='night');saveNight(()=>localStorage,night.on);frame.compiled=false;stale=true;
 }
 for(const input of document.querySelectorAll('[name=daylight]')){
  input.checked=input.value===(night.on?'night':'day');

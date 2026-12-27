@@ -4,7 +4,7 @@ import {air,moodOf} from './look.mjs';
 
 // Sky, haze and the two outdoor lights. The dome fades into the haze at the horizon.
 export function outdoors(scene,camera,level){
- const first=moodOf('summer','day');
+ const first=moodOf('summer');
  scene.fog=new T.FogExp2(first.fog,first.density);
  const ambient=new T.HemisphereLight(),sun=new T.DirectionalLight();
  sun.position.copy(sunDirection);scene.add(ambient,sun,sun.target);
