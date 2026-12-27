@@ -19,7 +19,7 @@ strong{font-size:19px;display:block;margin:4px 0}p,.stats{font-weight:450;color:
 article{background:white;border:1px solid #d6dfd8;border-radius:20px;overflow:hidden}
 #cover{width:100%;height:clamp(230px,32vw,370px);object-fit:cover;display:block;cursor:zoom-in}
 section{padding:22px}section+section{border-top:1px solid #dae1d9}section .row>div{margin-right:auto}
-#run{font-size:17px;padding:15px 26px}#board div{display:flex;gap:18px;border-top:1px solid #ebefec;padding:12px 0}#board small{letter-spacing:.5px;text-transform:none;white-space:nowrap}time{margin-left:auto;font-variant-numeric:tabular-nums}
+#run{font-size:17px;padding:15px 26px}#board button{display:flex;gap:18px;align-items:baseline;width:100%;border:0;border-top:1px solid #ebefec;border-radius:0;padding:12px 4px;font-weight:450;text-align:left}#board button:hover{background:#f3f5ef;filter:none}#board button:after{content:"›";color:#547065}#board span{overflow-wrap:anywhere;min-width:0}#board small{letter-spacing:.5px;text-transform:none;white-space:nowrap}time{margin-left:auto;font-variant-numeric:tabular-nums}
 #result{background:#fff4db;color:#613508;border-radius:10px;padding:14px;margin:10px 0}
 #result-map{position:relative;margin:12px 0}
 #result-sheet{display:block;width:100%}
@@ -71,9 +71,9 @@ iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
 <p id="version"></p><p id="privacy">Visits and runs are counted without cookies or identifying anyone. <a href="https://github.com/laurioma/digiorienteering_ai/blob/main/docs/privacy.md" target="_blank" rel="noopener">Privacy</a></p></main>
 <dialog id="review" aria-labelledby="review-title"><div class="row"><h3 id="review-title"></h3><button id="review-close">Close</button></div>
 <p id="review-text"></p><p id="review-note" role="status"></p>
-<div id="review-body"><div id="review-side"><div id="review-map" hidden><div id="review-sheet"><img id="review-image" alt="Course map with your route" draggable="false"><svg id="review-track"></svg></div>
+<div id="review-body"><div id="review-side"><div id="review-map" hidden><div id="review-sheet"><img id="review-image" alt="Course map with the route" draggable="false"><svg id="review-track"></svg></div>
 <div id="review-tools"><button id="review-plus" aria-label="Zoom in">+</button><button id="review-minus" aria-label="Zoom out">−</button><button id="review-fit">Whole map</button></div></div>
-<p id="review-keys" hidden><i></i> Your route <i class="slow"></i> Your slowest legs against your average speed <span id="review-other" hidden><i class="other"></i> <span id="review-other-name"></span></span><br>Choose a leg to zoom to it.</p>
+<p id="review-keys" hidden><i></i> <span id="review-own"></span> <i class="slow"></i> Slowest legs against the average speed <span id="review-other" hidden><i class="other"></i> <span id="review-other-name"></span></span><br>Choose a leg to zoom to it.</p>
 <svg id="review-graph" viewBox="0 0 640 170" role="img" aria-label="Time behind at each control"></svg></div>
 <div id="review-table"><table id="review-legs" aria-label="Every leg compared"><thead></thead><tbody></tbody></table></div></div></dialog>
 <dialog id="offer" aria-labelledby="offer-title"><form id="offer-form"><h3 id="offer-title">Save your time</h3><p id="offer-time"></p>

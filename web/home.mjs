@@ -107,15 +107,25 @@ async function leaderboard(m,again){
   }
   if(m!==selected||on!==board)return;
   fastest={id:m.id,board,elapsed:rows[0]?.elapsed};showSplits();
-  $('message').textContent=rows.length?'Fastest 50 runners':['No times',conditions(wantedDevice(),wantedLight()?wantedLight()==='night':null),'yet. Be the first to finish.'].filter(Boolean).join(' ');
+  $('message').textContent=rows.length?'Fastest 50 runners. Choose one to see the legs and the route.':['No times',conditions(wantedDevice(),wantedLight()?wantedLight()==='night':null),'yet. Be the first to finish.'].filter(Boolean).join(' ');
   $('board').replaceChildren(...rows.map((r,i)=>{
-    const row=element('div',i+1+'.');
+    const row=element('button',i+1+'.');
+    row.onclick=()=>pick(r).catch(error);
     row.append(element('span',r.runner),element('small',[daylight(r.night),machine(r.device)].filter(Boolean).join(' · ')),element('time',time(r.elapsed)));return row;
   }));
 }
-// Only fetched when there is a run to compare.
-async function loadRuns(m,again){
-  if(m.created||!db||!user&&attempt?.id!==m.id||!again&&runs?.id===m.id&&runs.board===board)return;
+// Anyone can analyse a run on the leaderboard, also without one of their own.
+async function pick(r){
+  const m=selected,on=board;
+  if(!currentRun(m).loaded)await loadRuns(m,true,true);
+  if(m!==selected||on!==board)return;
+  const run=currentRun(m).rows.find(o=>['runner','elapsed','night','device'].every(key=>o[key]===r[key]));
+  if(run)return analyse(run);
+  $('message').textContent='The time of '+r.runner+' was saved without leg times, so there is nothing to analyse.';
+}
+// Only fetched when there is a run to compare, or when someone picks one.
+async function loadRuns(m,again,wanted){
+  if(m.created||!db||!wanted&&!user&&attempt?.id!==m.id||!again&&runs?.id===m.id&&runs.board===board)return;
   const before=runs,next=runs={id:m.id,board,rows:before?.id===m.id&&before.board===board?before.rows:null};
   try{
     const rows=await rpc('course_splits',asked(m));
@@ -134,15 +144,16 @@ function currentRun(m){
   const rows=runs?.id===m.id&&runs.board===board&&runs.rows,fresh=attempt?.id===m.id&&fits(attempt);
   return {rows:rows||[],loaded:!!rows,fresh,run:fresh?attempt:rows&&rows.find(r=>r.mine)};
 }
-const runTitle=(run,fresh)=>[fresh?'Your run':'Your best run',time(run.elapsed),daylight(run.night),machine(run.device)].filter(Boolean).join(' · ');
+const runTitle=(run,fresh,who)=>[who||(fresh?'Your run':'Your best run'),time(run.elapsed),daylight(run.night),machine(run.device)].filter(Boolean).join(' · ');
 const sheetOf=({image,world})=>({image,width:world.width,height:world.height,route:[world.spawn,...world.controls]});
 // The table opens at once. The map and route follow, because a stored run downloads both.
-let refresh;
+let refresh,viewing;
 // Shared routes of the compared runners, loaded while the analysis is open.
 const routes=new Map();
+const hidden=runner=>'The route of '+runner+' is not public. It was saved before routes were shared.';
 function rivalRoute(m,rival,course,done){
-  if(rival.shared===false)return {note:'The route of '+rival.runner+' is not public. It was saved before routes were shared.'};
-  if(!rival.shared)return {};
+  if(rival.shared===false&&!rival.own)return {note:hidden(rival.runner)};
+  if(!rival.shared&&!rival.own)return {};
   const key=JSON.stringify([m.id,rival.runner,rival.elapsed]);
   if(!routes.has(key)){
     routes.set(key,{});
@@ -154,11 +165,15 @@ function rivalRoute(m,rival,course,done){
   }
   return routes.get(key);
 }
-async function analyse(){
-  const m=selected,{run,fresh}=currentRun(m),shown={run,title:runTitle(run,fresh)+' · '+m.name};
-  const open=()=>$('review').open&&selected===m&&currentRun(m).run?.elapsed===run.elapsed;
+// picked: a run from the leaderboard. Without it, the player's own.
+async function analyse(picked){
+  const m=selected,own=currentRun(m),run=picked||own.run,fresh=!picked&&own.fresh,who=picked&&!picked.mine?picked.runner:'';
+  // Everyone else is a rival of the picked runner, the player included.
+  const field=picked&&own.rows.map(r=>({...r,mine:r===picked,own:r.mine}));
+  const shown={run,who,title:runTitle(run,fresh,who)+' · '+m.name},view=viewing={};
+  const open=()=>$('review').open&&viewing===view&&selected===m&&(picked||currentRun(m).run?.elapsed===run.elapsed);
   const show=more=>(refresh=()=>{
-    const {rows}=currentRun(m),{rival}=compare(run,rows);
+    const rows=field||currentRun(m).rows,{rival}=compare(run,rows);
     const other=rival&&more.course?rivalRoute(m,rival,more.course,()=>{if(open())refresh()}):{};
     showReview({...shown,runs:rows,...more,other:other.points,note:[more.note,other.note].filter(Boolean).join(' ')});
   })();
@@ -173,7 +188,7 @@ async function analyse(){
       course=sheetOf(sheet);
       if(track)points=readTrack(track,course,run.elapsed);
     }
-    if(!points)note='The route of this run is not available.';
+    if(!points)note=who&&run.shared===false?hidden(who):'The route of this run is not available.';
   }catch(e){note='The map or route could not be loaded. '+(e.message||e)}
   if(open())show({course,points,note});
 }

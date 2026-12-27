@@ -458,6 +458,45 @@ def analysis(browser, html):
     payload = kept
 
 
+def picking(browser, html):
+    """Someone without a run of their own analyses the runs on the leaderboard."""
+    global payload
+    kept = payload
+    course = {**world, 'controls': [dict(x=50, z=v) for v in (60, 70, 80, 90, 95)]}
+    payload = base64.b64encode(gzip.compress(json.dumps(dict(image=png, world=course)).encode())).decode()
+    s = Site(browser, html)
+    page = s.page
+    s.runs = [dict(r, device='phone', shared=r['runner'] == 'Mari') for r in rivals]
+    s.scores = [{k: r[k] for k in ('runner', 'elapsed', 'night', 'device')} for r in s.runs] + [dict(runner='Early', elapsed=90000, night=None, device='')]
+    script = "import {encodeTrack} from './web/track.mjs';console.log(encodeTrack([{x:50,z:50,t:0},{x:50,z:95,t:60000}]))"
+    s.routes['Mari'] = subprocess.run(['node', '--input-type=module', '-e', script], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+    page.goto(site)
+    s.name('Forest')
+    expect(page.locator('#analyse')).to_be_hidden()
+    assert not s.named('course_splits')
+    # The winner is compared with the next fastest, whose route is not public.
+    page.click('#board button:has-text("Mari")')
+    expect(page.locator('#review-title')).to_have_text('Mari · 1:00.000 · ☾ Night · 📱 Phone · Forest')
+    expect(page.locator('#review-text')).to_contain_text('Mari leads. Compared with the next fastest, Jaan.')
+    expect(page.locator('#review-track g')).to_have_count(5)
+    expect(page.locator('#review-own')).to_have_text('Mari’s route')
+    expect(page.locator('#review-note')).to_have_text('The route of Jaan is not public. It was saved before routes were shared.')
+    page.click('#review-close')
+    # A runner further down is compared with the winner.
+    page.click('#board button:has-text("Jaan")')
+    expect(page.locator('#review-text')).to_contain_text('Behind Mari, the fastest of 2 runners with leg times: +1.0.')
+    expect(page.locator('#review-track .other')).to_have_count(5)
+    expect(page.locator('#review-note')).to_have_text('The route of Jaan is not public. It was saved before routes were shared.')
+    page.click('#review-close')
+    page.click('#board button:has-text("Early")')
+    expect(page.locator('#message')).to_have_text('The time of Early was saved without leg times, so there is nothing to analyse.')
+    expect(page.locator('#review')).to_be_hidden()
+    assert len(s.named('course_splits')) == 1
+    expect(page.locator('#splits')).to_be_hidden()
+    s.close()
+    payload = kept
+
+
 def devices(browser, html):
     global payload
     kept, payload = payload, base64.b64encode(local['payload'].encode('latin1')).decode()
@@ -499,7 +538,7 @@ def devices(browser, html):
     assert s.named('course_scores')[-1] == dict(course=forest, on_device='phone', at_night=True)
     page.select_option('#light', '')
     page.select_option('#device', '')
-    expect(page.locator('#board > div')).to_have_count(3)
+    expect(page.locator('#board > button')).to_have_count(3)
     # An older database has one board only.
     s.fail['course_scores'] = s.fail['course_splits'] = missing
     page.select_option('#device', 'phone')
@@ -800,7 +839,7 @@ with tempfile.TemporaryDirectory(dir=root / 'Builds') as folder, sync_playwright
     admin_html = (home.parent / 'Admin.html').read_text(encoding='utf8')
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),
                                  args=['--enable-unsafe-swiftshader'])
-    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, analysis, devices, saving, statistics, admin, pending_details:
+    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, analysis, picking, devices, saving, statistics, admin, pending_details:
         test(browser, html)
         print(test.__name__, 'passed')
     browser.close()

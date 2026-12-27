@@ -69,6 +69,7 @@ for the release checklist.
   screens a tap opens it. It turns with the runner unless that is switched off.
 - [x] Touch controls, full screen on Android, an Exit button, and a map that zooms
   by pinch, double-tap or to the current leg and keeps its view.
+- [x] Analysis of any run on the leaderboard, without running first.
 - [x] Run analysis: place and time behind at every control, slowest legs against your
   own average, a graph, and your route beside the winner's on the map.
 - [x] Times saved with just a name, remembered by the browser. Google sign-in is only

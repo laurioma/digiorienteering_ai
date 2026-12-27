@@ -43,12 +43,12 @@ function drawTrack(worst){
     ...(parts||[]).map((points,i)=>line(points,i,worst.includes(i)?'slow':'own')));
 }
 // Time behind the compared runner at every control: up to five others, thin.
-function drawGraph(run,rival,runs){
+function drawGraph(run,rival,runs,who){
   $('review-graph').toggleAttribute('hidden',!rival);
   if(!rival)return;
   const behind=r=>[0,...r.splits.map((t,i)=>t-rival.splits[i])],mine=behind(run);
   const others=runs.filter(r=>!r.mine&&r!==rival&&r.splits.length===run.splits.length).sort((a,b)=>a.splits.at(-1)-b.splits.at(-1)).slice(0,5);
-  const lines=[...others.map(r=>[behind(r),r.runner]),[mine,'You']];
+  const lines=[...others.map(r=>[behind(r),r.runner]),[mine,who]];
   // Someone far behind must not flatten the rest.
   const most=Math.max(1000,...mine)*1.6,values=lines.flatMap(l=>l[0]).filter(v=>v<=most),low=Math.min(0,...values),high=Math.max(1000,...values);
   const x=i=>44+i*(500/run.splits.length),y=v=>16+(v-low)/(high-low)*128;
@@ -62,16 +62,16 @@ function drawGraph(run,rival,runs){
     }));
   // Names at the line ends, leaving out those that would overlap.
   const used=[];
-  for(const [v,name] of [[mine.at(-1),'You'],[0,rival.runner],...others.map(r=>[behind(r).at(-1),r.runner])]){
+  for(const [v,name] of [[mine.at(-1),who],[0,rival.runner],...others.map(r=>[behind(r).at(-1),r.runner])]){
     const at=y(Math.min(v,high))+4;
     if(used.some(u=>Math.abs(u-at)<12))continue;
     used.push(at);$('review-graph').append(svg('text',{x:550,y:at},name.slice(0,14)));
   }
 }
-// data: run, runs (others and the stored own run), title, course {image,width,height,route}
+// data: run, runs (others and the stored own run), who (empty for the player), title, course {image,width,height,route}
 // points of the track, and other: points of the compared runner's track.
 // The last three are missing while they load, or for good.
-export function showReview({run,runs,title,course:next,points,other,note=''}){
+export function showReview({run,runs,who='',title,course:next,points,other,note=''}){
   const fresh=!$('review').open;
   course=next?.route?.length===run.splits.length+1?next:null;
   parts=course&&points?sections(points,run.splits):null;
@@ -81,7 +81,7 @@ export function showReview({run,runs,title,course:next,points,other,note=''}){
   const name=i=>i===rows.length-1?'Finish':String(i+1);
   $('review-title').textContent=title;
   const say=[];
-  if(rival)say.push(leads?'You lead. Compared with the next fastest, '+rival.runner+'.':
+  if(rival)say.push(leads?(who?who+' leads':'You lead')+'. Compared with the next fastest, '+rival.runner+'.':
     'Behind '+rival.runner+', the fastest of '+size+' runners with leg times: '+gap(rows.at(-1).total)+'.');
   if(rival){
     const most=rows.reduce((best,r,i)=>r.behind>rows[best].behind?i:best,0);
@@ -90,9 +90,9 @@ export function showReview({run,runs,title,course:next,points,other,note=''}){
   if(speed)say.push('Average '+speed.kmh.toFixed(1)+' km/h along straight lines.'+
     (worst.length?' Slowest against it: '+worst.map(i=>name(i)+' ('+gap(speed.rows[i].lost)+')').join(', ')+'.':' No leg stands out as slow.'));
   $('review-text').textContent=say.join(' ');
-  const than=leads?'2nd':'winner',columns=[['To'],['Leg'],['Rank','Your place on this leg alone',rival],['Leg vs '+than,'Won or lost to '+rival?.runner+' on this leg',rival],
-    ['Time'],['Place','Your place at this control',rival],['Total vs '+than,'Ahead of or behind '+rival?.runner+' at this control',rival],
-    ['km/h','Along the straight line',speed],['vs own average','Won or lost against your own average speed',speed],['Detour','Distance run compared with the straight line',parts]];
+  const than=leads?'2nd':'winner',columns=[['To'],['Leg'],['Rank','Place on this leg alone',rival],['Leg vs '+than,'Won or lost to '+rival?.runner+' on this leg',rival],
+    ['Time'],['Place','Place at this control',rival],['Total vs '+than,'Ahead of or behind '+rival?.runner+' at this control',rival],
+    ['km/h','Along the straight line',speed],['vs own average','Won or lost against the average speed of this run',speed],['Detour','Distance run compared with the straight line',parts]];
   const used=columns.map(c=>c.length===1||!!c[2]);
   const tableRow=(tag,cells)=>{
     const row=document.createElement('tr');
@@ -115,9 +115,10 @@ export function showReview({run,runs,title,course:next,points,other,note=''}){
     return row;
   }));
   $('review-map').hidden=!course;$('review-keys').hidden=!course;
+  $('review-own').textContent=who?who+'’s route':'Your route';
   $('review-other').hidden=!otherParts;$('review-other-name').textContent=rival?rival.runner+'’s route':'';
   $('review-note').textContent=note;
-  drawGraph(run,rival,runs);
+  drawGraph(run,rival,runs,who||'You');
   if(course){$('review-image').src='data:image/png;base64,'+course.image;drawTrack(worst)}
   if(fresh){chosen=null;sight.fit();$('review').showModal()}
   const again=chosen;chosen=null;

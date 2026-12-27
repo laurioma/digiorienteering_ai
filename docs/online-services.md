@@ -71,7 +71,8 @@ Guests see it before saving. A player with a saved run also sees it on later vis
 - The percentage compares the distance run with straight lines between controls.
 
 **Analyse the run on the map** opens the full comparison for the finished or
-stored run ([review.mjs](../web/review.mjs)):
+stored run ([review.mjs](../web/review.mjs)). Choosing a row on the leaderboard opens
+it for that runner, also for visitors without a run of their own:
 
 - The table adds the total behind the winner at each control, the speed along the
   straight line, the time won or lost against the player's own average speed, and
