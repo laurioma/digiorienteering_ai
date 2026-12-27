@@ -10,8 +10,8 @@
 2. [osm.mjs](../web/osm.mjs) queries Overpass with a small margin, validates
    geometry and clips crossing lines. OSM supplies the base paths, roads,
    land cover, structures, water and landmarks.
-3. If enabled and available, [survey.mjs](../web/survey.mjs) adds DTM heights,
-   Geo3D trees and buildings, and ETAK objects. It reconciles overlapping
+3. In Estonia, if enabled, [survey.mjs](../web/survey.mjs) adds DTM heights and
+   ETAK objects, and Geo3D trees and buildings where a prepared survey has them. It reconciles overlapping
    footprints, trees, fences and landmarks before composition.
    [merge.mjs](../web/merge.mjs) adds only the stretches of ETAK paths, roads,
    ditches and tree rows that OSM lacks. Explicit OSM land cover wins over
@@ -62,6 +62,8 @@ matches. Saved courses keep the map image they were created with.
 
 [landforms.py](../tools/landforms.py) finds knolls, depressions, steep earth
 banks, gullies and walls in the 1 m ground model when `estonia.py prepare` runs.
+[landforms.mjs](../web/landforms.mjs) does the same in the browser for live areas,
+from 2 m heights in 2 km squares. Change both when a threshold changes.
 It smooths the ground, masks buildings, roads and rail, and prefers missing a
 doubtful feature over inventing one. The thresholds are named constants with
 reasons. They were tuned by eye on hillshades, not in the field. Dumped or
@@ -70,7 +72,7 @@ on them for a competition.
 
 ## Canopy
 
-The 2022 canopy height model has 4 m cells. It guides decorative undergrowth.
+Only prepared surveys include the 2022 canopy height model. It has 4 m cells. It guides decorative undergrowth.
 A connected patch of at least 800 m² of low forest becomes light green, and a
 similar gap in the canopy becomes open land. Canopy height is only a hint of
 runnability. Laser returns near the ground would be needed to measure it.

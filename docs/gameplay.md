@@ -3,8 +3,8 @@
 [Architecture](architecture.md) · [Map generation](map-generation.md)
 
 The running experience is designed around the paper map, compass and visible
-terrain. Players estimate their position. There is no live position marker or
-V-key direction and distance hint. The START flag is a visual reference.
+terrain. Players estimate their position. There is no live position marker,
+direction hint or distance to the target. The START flag is a visual reference.
 The first numbered flag is the first target.
 
 ## Inputs and bearing state
@@ -24,6 +24,12 @@ The first numbered flag is the first target.
 | Running | Drag the compass, or click its centre | Set a bearing, or lock the current heading and clear it again |
 | Active course | R | Restart at the spawn and clear progress, timer and bearing |
 
+On touch screens a thumb pad moves and dragging the scenery turns. **Map**,
+**Bearing** and **Exit** replace the keys, and there is no restart button. Touch
+mode starts when touch is the main input, or at the first touch on other devices
+([touch.mjs](../web/touch.mjs)). [mapview.mjs](../web/mapview.mjs) keeps the map
+view as a fraction of the sheet, so it survives closing the map and rotation.
+
 [preview.js](../web/preview.js) separates a single click from a double-click
 with a 300 ms delay. Movement pauses in bearing mode. The race clock keeps
 running. The compass remains visible during the run, including map reading.
@@ -40,7 +46,8 @@ Slow frames are split into steps of at most 50 ms, up to half a second per
 frame, so a low frame rate does not shorten the distance run. Each movement
 cell covers 2 × 2 map pixels. A path touching any of them sets the cell.
 
-[movement.mjs](../web/movement.mjs) uses a base speed of 35 km/h. Direction is normalized so diagonal movement is no faster.
+[movement.mjs](../web/movement.mjs) uses a base speed of 35 km/h. Direction is
+normalized so diagonal movement is no faster. There is no walking.
 
 | Land class | Speed |
 |---|---:|
@@ -61,7 +68,7 @@ default heights matter. A visible decorative object need not block the runner.
 Only the next target can register. Passing within 5 m automatically punches
 it. The radius is measured from the mapped coordinate, even if the visible
 flag had to move beside a tree. The final target stops the timer and sends
-the elapsed milliseconds to the [map browser](online-services.md).
+the time, leg times, distance and track to the [map browser](online-services.md).
 
 ## Leg times and distance
 
@@ -95,8 +102,8 @@ rises. The level never changes speed, collisions, punching or the clock.
 
 ## Visual detail
 
-[details.mjs](../web/details.mjs) draws map symbols and builds street fixtures,
-power infrastructure and vegetation. [structures.mjs](../web/structures.mjs)
+[details.mjs](../web/details.mjs) builds street fixtures, power infrastructure,
+railways and undergrowth. [structures.mjs](../web/structures.mjs)
 adds architectural detail, water and cliffs. Repeated meshes are instanced
 and grouped into spatial cells in the runner.
 [textures.mjs](../web/textures.mjs) blends procedural ground textures by the

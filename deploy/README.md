@@ -9,7 +9,9 @@ and redirect page. Use [Actions](https://github.com/laurioma/digiorienteering_ai
 to review or rerun a deployment. Select GitHub Actions as the Pages source.
 
 The default Nõmme sample is embedded. Other public map selections query
-Overpass directly. Pages serves a separate survey pack for central Nõmme.
+Overpass directly, and in Estonia also teenus.maaamet.ee and gsavalik.envir.ee.
+A content security policy on your own host must allow these. Pages serves a
+separate survey pack for central Nõmme.
 The larger regional cache stays on the development server. Keep private maps, credentials,
 and course exports outside the public directory.
 

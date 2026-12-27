@@ -4,12 +4,11 @@
 
 ## Deployment status
 
-At the last verified deployment the Pages build could read Supabase courses
-and scores. A guest score write was rejected. The database migration and
-site URL were configured. Google sign-in was still disabled in production on
-26 December 2026. [courses-owner.sql](../deploy/courses-owner.sql) must be run
-on the existing database. Sign-in return, publishing, unpublishing and nickname
-changes were tested with a mock. They still need live verification.
+Checked on 27 December 2026: Google sign-in is enabled and the current
+[courses-owner.sql](../deploy/courses-owner.sql) is installed. Courses have been
+published and unpublished, and a time has been saved, on the live site. Guests
+can read courses, scores and leg times, and their writes are refused. Saving leg
+times, day or night labels and nickname changes were tested with a mock only.
 
 ## User flow
 
@@ -21,14 +20,15 @@ changes were tested with a mock. They still need live verification.
 3. A public finish offers **Save my time with Google**. The app holds
    the course ID, elapsed milliseconds, leg times, distance and encoded track
    in session storage when sign-in starts. If storage is full, it leaves out the
-   track, then the leg times and distance. Sign-in continues in every case. The pending attempt expires after one hour. Reloading before
-   starting sign-in can lose the displayed result.
+   track, then the leg times and distance. Sign-in continues in every case. The
+   pending attempt expires after one hour. Reloading before starting sign-in can
+   lose the displayed result.
 4. After the redirect, the player selects a public nickname of 1–24
    characters. The browser remembers it for that account. Later signed-in
    finishes with a remembered nickname submit automatically.
 5. The board shows the fastest 50 personal bests for that course. The public
-   response exposes nicknames, times, day or night, leg times and distance. Google names and emails are not
-   required as leaderboard labels.
+   response exposes nicknames, times, day or night, leg times and distance.
+   Google names and emails are not required as leaderboard labels.
 6. **Change nickname** updates the player's name on every board. The browser
    remembers the new name for that account.
 7. **Unpublish** appears on the owner's public courses. After confirmation,

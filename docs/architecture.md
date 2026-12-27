@@ -8,7 +8,7 @@ fresh OSM extract or signing in.
 
 ~~~mermaid
 flowchart LR
-  Sources[OSM and optional survey] --> Studio[Fieldwork]
+  Sources[OSM and Estonian services] --> Studio[Fieldwork]
   Studio --> Paper[Navigation sheet]
   Studio --> World[World JSON]
   Studio --> Session[Editable .fieldwork session]
@@ -20,7 +20,7 @@ flowchart LR
   Shared -->|Public courses and times| Home
   Home --> Game[Three.js runner]
   Studio -->|Preview| Game
-  Game -->|Finish time| Home
+  Game -->|Time, legs and track| Home
 ~~~
 
 ## Code ownership
@@ -29,8 +29,12 @@ flowchart LR
 |---|---|
 | Browse, play, publish and submit a time | [home.mjs](../web/home.mjs), [library.mjs](../web/library.mjs) |
 | Area picker, editing, sessions and export | [studio.mjs](../web/studio.mjs), [area-map.mjs](../web/area-map.mjs) |
+| Download heights and national map data, find landforms | [live.mjs](../web/live.mjs), [landforms.mjs](../web/landforms.mjs), [progress.mjs](../web/progress.mjs) |
+| Check that every control can be punched | [route.mjs](../web/route.mjs) |
 | Merge sources, draw features and place the route | [layers.mjs](../web/layers.mjs), [world.mjs](../web/world.mjs), [course.mjs](../web/course.mjs) |
+| Draw the paper map | [paper.mjs](../web/paper.mjs), [symbols.mjs](../web/symbols.mjs), [relief.mjs](../web/relief.mjs) |
 | Render the world and process player input | [preview.js](../web/preview.js), [gameplay design](gameplay.md) |
+| Record the track, compare leg times | [track.mjs](../web/track.mjs), [splits.mjs](../web/splits.mjs) |
 | Local HTTP routes and optional Python queries | [serve.mjs](../web/serve.mjs), [estonia.py](../tools/estonia.py) |
 | Database access and deployment | [courses.sql](../deploy/courses.sql), [hosting guide](../deploy/README.md) |
 
@@ -66,7 +70,7 @@ commit and date, or "local build".
 | `/play/` | Legacy redirect to the homepage on Pages |
 
 The hosted site runs without a Node or Python server. The local server adds
-OSM proxying and survey extraction. Keep paths relative so Pages works under
+OSM proxying and extraction from the prepared survey files. Keep paths relative so Pages works under
 `/digiorienteering_ai/`. The standalone editor includes the demo and supports
 exports. Saving to the map browser requires an HTTP or HTTPS origin.
 

@@ -10,8 +10,8 @@ Fieldwork's Nõmme sample includes surveyed terrain, vegetation and structures. 
 Open **Fieldwork** from the map browser. **Save map** adds a playable snapshot to
 **My maps** in this browser. Export a session separately for editing or backup.
 **Publish map** shares a course and its map image. Publishing and submitting
-times require Google sign-in. At the last production check, public leaderboard
-reads worked and Google sign-in was still disabled. See the [remaining work](TODO.md).
+times require Google sign-in. After a run you can compare your leg times with the
+winner. See the [remaining work](TODO.md).
 
 ## Run locally
 
@@ -27,6 +27,8 @@ Open the [local map browser](http://127.0.0.1:5181/) or
 [local Fieldwork](http://127.0.0.1:5181/studio/). Keep the terminal open.
 Run `ci` on first setup and after dependency changes. Local and hosted maps
 are stored separately. A map saved on one origin will not appear on the other.
+Local builds have no sign-in, leaderboards or shared courses. Restart the server
+after changes to `serve.mjs` or `osm.mjs`. It keeps running the code it started with.
 The local server requests only the chosen geographic area from the public Overpass
 API. Standalone pages try Overpass directly, subject to browser and service restrictions.
 
@@ -167,8 +169,8 @@ Load the area again to fetch newly supported features.
 The browser blocks buildings, fences and cliffs at least 1.2 m high, and
 water polygons and large river channels. Mapped gates leave gaps. Road
 crossings take priority over water on the terrain grid. Narrow channels
-slow movement. Check control access before publishing a course, particularly
-where fences may lack mapped gates. The Unity client has separate rendering
+slow movement. The route check relies on mapped gates, so a missing gate can
+make a control look closed in. The Unity client has separate rendering
 and movement code.
 
 ## Design and working methods
@@ -190,8 +192,8 @@ and movement code.
 4. Commit independent changes separately, including their tests and rebuilt
    tracked outputs. Review `git status --short` and `git diff --cached --check`.
 5. To release, push the tested commits to `main`. Follow the [Pages workflow](.github/workflows/pages.yml)
-   through deployment. Verify the deployed commit, homepage, studio and a real
-   run. Report which checks ran and any unverified clients or integrations.
+   through deployment. Compare the version at the bottom of the live homepage
+   with your commit, then check the homepage, studio and a real run. Report which checks ran and any unverified clients or integrations.
 
 ## Build and test
 

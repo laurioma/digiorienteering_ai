@@ -1,26 +1,18 @@
 # Project plan
 
 This list distinguishes shipped behaviour from proposed changes. The order below
-reflects the last discussion. Start with the items that prevent players from
-publishing or finishing a course. See the [working methods](README.md#design-and-working-methods)
+reflects the last discussion. See the [working methods](README.md#design-and-working-methods)
 for the release checklist.
 
 ## Next release
 
-- [ ] **Apply the owner functions.** Run [courses-owner.sql](deploy/courses-owner.sql)
-  on the existing Supabase database before enabling sign-in. It adds unpublishing, day and night labels,
-  nickname changes and publishing limits.
-- [ ] **Enable Google sign-in.** The Supabase database and public Nõmme
-  leaderboard reads were verified. Configure the Google web client and
-  Supabase provider using the [online services checklist](docs/online-services.md).
-  Verify a real guest finish survives sign-in, a nickname appears, a slower
-  time cannot replace a faster one and two courses have independent boards.
-- [ ] **Test publishing end to end.** Use a disposable course. Confirm the public link works in a clean browser, rejection leaves
-  the private copy intact and the owner can recover the original session.
-  Keep the user's private Nõmme keskus course private unless they choose to publish.
-- [ ] **Retain pending results.** Today an ordinary reload loses an unsent
-  finish. Test refresh, cancelled login, disabled provider and publishing a
-  private course after finishing it. Never attach a result to another map.
+- [ ] **Finish checking live accounts.** Sign-in, publishing, unpublishing and
+  saving a time have been used on the live site. Still confirm there: a day or
+  night label and leg times on a new best, a slower run that changes nothing,
+  a nickname change and a finish that survives signing in.
+- [ ] **Retain unsent results.** A finish survives signing in, but an ordinary
+  reload still loses it. Test refresh, cancelled login and publishing a private
+  course after finishing it. Never attach a result to another map.
 - [ ] **Protect the bundled demo on refresh.** Compare the tag filter in
   [update-sample.mjs](web/update-sample.mjs) with [osm.mjs](web/osm.mjs).
   Preserve surface, power, amenity, sign, bridge, tunnel, roof and fence tags.
@@ -56,6 +48,7 @@ for the release checklist.
   tuning distance culling, instancing or level of detail.
 - [ ] Test speed, heat, starting quality level and night brightness on real phones.
 - [ ] Decide whether night runs need their own leaderboard.
+- [ ] Show the winner's route next to your own, if players agree to share tracks.
 - [ ] Make the purple course easier to see over housing on 2 km maps.
 - [ ] Rebuild and test the Unity 6 client separately. Document remaining
   differences in rendering, collision handling and navigation controls.
@@ -68,7 +61,11 @@ for the release checklist.
   water or behind fences, and a closed-in start ([route.mjs](web/route.mjs)).
 - [x] Small landforms, ETAK layers and canopy heights around Nõmme, IOF map
   symbols, ground textures, varied trees, shadows, quality levels and night runs.
-
+- [x] Split times, distance and leg comparison with the winner. Tracks are stored
+  but not shown to others. Unpublishing, nickname changes and publishing limits.
+- [x] Touch controls, full screen on Android, an Exit button, and a map that zooms
+  by pinch, double-tap or to the current leg and keeps its view.
+- [x] Published version at the bottom of the homepage and Fieldwork.
 - [x] Map browser homepage, Fieldwork under `/studio/`, local snapshots,
   editable sessions, standalone HTML and Unity exports. Navigation image import was
   removed. Courses use OSM and external survey data.
