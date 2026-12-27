@@ -429,6 +429,8 @@ $('run').onclick=async()=>{
     const payload=await coursePayload(m);
     if(stale())return;
     const {image,world}=unpack(payload);
+    // An administrator can change the season of a published course.
+    if(m.season)world.season=m.season;
     // Older hosted saves only stored OSM. Repair the playable copy, keeping the
     // original artwork, control coordinates and stored snapshot intact.
     if(!world.elevation&&!world.flatByChoice&&world.centre){

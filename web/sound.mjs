@@ -40,14 +40,16 @@ export function soundscape(){
   if(on&&!ctx)begin();
   if(!ctx)return;
   if(on)ctx.resume?.();
-  out.gain.setTargetAtTime(on?.8:0,ctx.currentTime,.15);
+  out.gain.setTargetAtTime(on?.4:0,ctx.currentTime,.15);
   if(!on)setTimeout(()=>{if(!on)ctx.suspend?.()},900);
  }
  function burst([frequency,q,gain,length],pan=0,when=ctx.currentTime){
-  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=ctx.createGain();
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=ctx.createGain(),dull=ctx.createBiquadFilter();
+  // The second filter and the slow start take the hiss and the click out of a step.
+  dull.type='lowpass';dull.frequency.value=1700;
   source.buffer=noise;filter.type='bandpass';filter.frequency.value=frequency*(.85+.3*Math.random());filter.Q.value=q;
-  level.gain.setValueAtTime(0,when);level.gain.linearRampToValueAtTime(gain*(.8+.4*Math.random()),when+.012);level.gain.exponentialRampToValueAtTime(.001,when+length);
-  let end=source.connect(filter).connect(level);
+  level.gain.setValueAtTime(0,when);level.gain.linearRampToValueAtTime(gain*(.45+.25*Math.random()),when+.028);level.gain.exponentialRampToValueAtTime(.001,when+length);
+  let end=source.connect(filter).connect(dull).connect(level);
   if(ctx.createStereoPanner){const side=ctx.createStereoPanner();side.pan.value=pan;end=end.connect(side)}
   end.connect(out);source.start(when,Math.random()*3,length+.05);
  }
@@ -79,7 +81,7 @@ export function soundscape(){
   punch(last){
    if(!on||!ctx)return;
    const t=ctx.currentTime;
-   for(const [at,f] of last?[[0,880],[.14,1175],[.28,1568]]:[[0,1320],[.09,1760]])tone(f,f,t+at,last?.32:.13,.16,0);
+   for(const [at,f] of last?[[0,880],[.14,1175],[.28,1568]]:[[0,1320],[.09,1760]])tone(f,f,t+at,last?.32:.13,.11,0);
   },
   update(t,{night,winter}){
    if(!on||!ctx||t<next)return;

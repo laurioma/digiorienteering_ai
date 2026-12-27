@@ -105,7 +105,7 @@ adds the owner functions and publishing limits. The site calls these functions.
 
 | Function | Caller | Result |
 |---|---|---|
-| `course_list` | Anyone | Published course summaries and thumbnails, in the administrator's order, then newest first |
+| `course_list` | Anyone | Published course summaries and thumbnails, in the administrator's order, then newest first, and the season if an administrator set one |
 | `course_data` | Anyone | Encoded compressed course payload for the chosen ID |
 | `course_scores` | Anyone | Each player's best time with nickname, day or night, and phone or computer. `on_device` and `at_night` limit it |
 | `publish_course` | Google-authenticated player | Insert a new snapshot owned by the account |
@@ -116,6 +116,7 @@ adds the owner functions and publishing limits. The site calls these functions.
 | `is_admin` | Signed-in player | Whether the account is an administrator |
 | `usage_report` | Administrator | Totals for the last `period` days, 30 by default. Empty for everyone else |
 | `admin_results` | Administrator | The newest 1000 results on all courses. Empty for everyone else |
+| `admin_set_season` | Administrator | Set how a course looks in 3D, or empty for what the map maker chose |
 | `admin_order_courses` | Administrator | Store the order of all courses |
 | `admin_delete_result` | Administrator | Delete one result |
 | `admin_rename_player` | Administrator | Change the name on all times of a player |

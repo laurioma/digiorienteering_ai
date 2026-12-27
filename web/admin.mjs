@@ -72,7 +72,18 @@ async function loadMaps(){
     const image=new Image();image.alt='';image.src='data:image/jpeg;base64,'+m.thumb;
     const up=button('↑','Move '+m.name+' up',()=>move(i,i-1)),down=button('↓','Move '+m.name+' down',()=>move(i,i+1));
     up.disabled=!i;down.disabled=i===maps.length-1;
-    return make('li',[image,make('span',[i+1+'. '+m.name,make('small',m.distance+' m · '+m.controls+' controls')]),up,down]);
+    const season=make('select');season.setAttribute('aria-label','Season of '+m.name);
+    for(const [value,name] of [['','As made'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]){
+      const option=make('option',name);option.value=value;season.append(option);
+    }
+    season.value=m.season||'';
+    season.onchange=async()=>{
+      season.disabled=true;
+      try{await rpc('admin_set_season',{course:m.id,season:season.value});m.season=season.value;$('notice').textContent=''}
+      catch(e){season.value=m.season||'';tell(e)}
+      season.disabled=false;
+    };
+    return make('li',[image,make('span',[i+1+'. '+m.name,make('small',m.distance+' m · '+m.controls+' controls')]),season,up,down]);
   }));
 }
 async function loadResults(){results=await rpc('admin_results');showResults()}

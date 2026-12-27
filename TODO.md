@@ -69,7 +69,7 @@ for the release checklist.
 - [x] Dense forest with real tree heights, and trees that slow and turn the runner, for
   new maps. Saved courses carry the version of their rules.
 - [x] Stony ground, bogs, reed beds and the sea for new maps in Estonia.
-- [x] Seasons chosen by the map maker, clouds, wind, moving water, falling snow and leaves.
+- [x] Seasons chosen by the map maker, or later on the admin page, clouds, wind, moving water, falling snow and leaves.
 - [x] Measured tree heights, forest species and springs for new maps in Estonia.
 - [x] Analysis of any run on the leaderboard, without running first.
 - [x] Run analysis: place and time behind at every control, slowest legs against your

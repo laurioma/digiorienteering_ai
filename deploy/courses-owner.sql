@@ -234,10 +234,13 @@ end;
 $$;
 -- The order on the map browser. Courses nobody has placed come last, newest first.
 alter table orienteering.courses add column if not exists position int;
-create or replace function public.course_list()
-returns table(id text,name text,distance int,controls int,thumb text)
+-- season: how the course looks in 3D. Null keeps what the map maker chose.
+alter table orienteering.courses add column if not exists season text check (season in ('summer','autumn','winter'));
+drop function if exists public.course_list();
+create function public.course_list()
+returns table(id text,name text,distance int,controls int,thumb text,season text)
 language sql stable security definer set search_path = '' as $$
-  select c.id,c.name,c.distance,c.controls,c.thumb from orienteering.courses c
+  select c.id,c.name,c.distance,c.controls,c.thumb,c.season from orienteering.courses c
   where c.owner_id is not null order by c.position nulls last,c.created desc;
 $$;
 create or replace function public.admin_order_courses(ids text[]) returns void
@@ -247,6 +250,13 @@ begin
   -- Supabase refuses updates without a where clause when they come from the site.
   update orienteering.courses c set position=array_position(ids,c.id)
     where c.position is distinct from array_position(ids,c.id);
+end;
+$$;
+create or replace function public.admin_set_season(course text,season text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Only administrators can do this'; end if;
+  update orienteering.courses c set season=nullif(admin_set_season.season,'') where c.id=course;
 end;
 $$;
 create or replace function public.admin_rename_player(player uuid,nickname text) returns void
@@ -319,9 +329,10 @@ revoke all on function public.save_time(text,int,text,boolean,int[],int,text,boo
 grant execute on function public.save_time(text,int,text,boolean,int[],int,text,boolean,text) to authenticated;
 revoke all on function public.course_route(text,text,int) from public,anon,authenticated;
 grant execute on function public.course_scores(text,text,boolean),public.course_splits(text,text,boolean),public.course_route(text,text,int) to anon,authenticated;
-revoke all on function public.admin_order_courses(text[]),public.admin_results(),public.admin_delete_result(text,uuid,text,text),public.admin_rename_player(uuid,text)
+grant execute on function public.course_list() to anon,authenticated;
+revoke all on function public.admin_set_season(text,text),public.admin_order_courses(text[]),public.admin_results(),public.admin_delete_result(text,uuid,text,text),public.admin_rename_player(uuid,text)
   from public,anon,authenticated;
-grant execute on function public.admin_order_courses(text[]),public.admin_results(),public.admin_delete_result(text,uuid,text,text),public.admin_rename_player(uuid,text)
+grant execute on function public.admin_set_season(text,text),public.admin_order_courses(text[]),public.admin_results(),public.admin_delete_result(text,uuid,text,text),public.admin_rename_player(uuid,text)
   to authenticated;
 revoke all on function public.my_courses(),public.my_nickname(),public.my_track(text),public.unpublish_course(text),public.rename_runner(text),
   public.publish_course(text,text,int,int,text,text) from public,anon,authenticated;
