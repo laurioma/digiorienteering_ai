@@ -5,8 +5,8 @@
 ## What determines the world
 
 1. Pick a square in [area-map.mjs](../web/area-map.mjs). Leaflet tiles are a
-   visual aid. **Load area** uses the centre and width. **Offline option**
-   opens a separate fixed 500 m demo.
+   visual aid. **Load area** uses the centre and width.
+   Fieldwork opens with an embedded 500 m sample of Nõmme.
 2. [osm.mjs](../web/osm.mjs) queries Overpass with a small margin, validates
    geometry and clips crossing lines. OSM supplies the base paths, roads,
    land cover, structures, water and landmarks.
@@ -106,7 +106,7 @@ Load the area again to retry. Sessions open as saved, without a survey request.
 
 | Selection | Expected behaviour with survey enabled |
 |---|---|
-| Nõmme demo, 59.392584, 24.690785, 500 m | Embedded survey, available offline |
+| Nõmme sample, 59.392584, 24.690785, 500 m | Embedded survey |
 | 59.39038, 24.67894, 1 km | Hosted survey, approximately 23.3–63.4 m |
 | 59.3887851, 24.6834469, 500 m | Hosted survey, approximately 30.2–62.5 m |
 | Elsewhere in Estonia | Heights and ETAK downloaded live. A message says if a service did not answer. |

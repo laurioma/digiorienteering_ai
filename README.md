@@ -4,8 +4,8 @@
 
 Choose a course in the map browser and run in 3D as a guest. To make a course,
 open **Fieldwork**, select an OpenStreetMap area and place the start, controls and finish.
-Fieldwork's Nõmme sample includes surveyed terrain, vegetation and structures. Uncheck
-**Use Estonian survey data** before loading it to compare with OSM alone.
+The Nõmme sample Fieldwork opens with includes surveyed terrain, vegetation and structures. Uncheck
+**Use Estonian survey data** before loading an area to compare with OSM alone.
 
 Open **Fieldwork** from the map browser. **Save map** adds a playable snapshot to
 **My maps** in this browser. Export a session separately for editing or backup.
@@ -39,7 +39,6 @@ API. Standalone pages try Overpass directly, subject to browser and service rest
    1 km or 2 km and click **Load area**. This replaces the current session.
    The hosted studio requests visible preview tiles from tile.openstreetmap.org.
    Opening the HTML directly shows the current generated map instead.
-   **Offline option** always loads the fixed Nõmme demo, ignoring the square.
 2. Check the generated navigation map. It uses the same OSM and survey data as
    the 3D world.
 3. Choose **New course**, click the start, controls and finish, then choose **Pan**
@@ -69,7 +68,7 @@ on the live site, and Harku to Nõmme (59.366–59.400 N, 24.560–24.706 E) on 
 local server with the cache below. Outside Estonia maps use OSM alone.
 The data is free to use under its [open data licence](https://geoportaal.maaruum.ee/opendata-licence),
 which asks for the source, the date and a link to the licence.
-Static hosting includes the offline demo plus a 2.1 km survey square centred
+Static hosting includes the Nõmme sample plus a 2.1 km survey square centred
 at 59.39038, 24.67894. Rebuild that file with `python tools/estonia.py keskus`.
 Sessions that include survey data retain it when reopened offline.
 

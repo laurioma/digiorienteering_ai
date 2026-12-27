@@ -90,10 +90,6 @@ $('changeArea').onclick=()=>{
 };
 $('cancelArea').onclick=()=>$('picker').close();
 $('picker').onclose=()=>{revision++;job?.abort();$('loading').hidden=true;$('useArea').disabled=false};
-$('sample').onclick=()=>{
-  install(demo,sample,undefined,$('regional').checked?nommeSurvey:null);
-  $('picker').close();
-};
 // Prepared surveys also hold surveyed trees and detailed buildings, so they come first.
 // Everywhere else in Estonia the national services supply heights and map data.
 async function getSurvey(a,signal,progress){
@@ -158,7 +154,7 @@ $('useArea').onclick=async()=>{
   }catch(e){
     if(id!==revision)return;
     job.abort();$('loading').hidden=true;$('useArea').disabled=false;
-    $('areaStatus').textContent=(e.name==='TimeoutError'?'OpenStreetMap did not answer in time.':e.message)+' Try again or open the offline demo.';
+    $('areaStatus').textContent=(e.name==='TimeoutError'?'OpenStreetMap did not answer in time.':e.message)+' Try again.';
   }
 };
 async function openFile(file){

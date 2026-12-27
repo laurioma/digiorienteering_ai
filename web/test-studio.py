@@ -136,10 +136,12 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     page.wait_for_selector('#status:has-text("no longer supported")')
     assert exported('old.zip') == original
 
+    page.route('https://overpass-api.de/**', lambda route: route.fulfill(path=root/'web'/'nomme.json',
+        content_type='application/json', headers={'Access-Control-Allow-Origin':'*'}))
     page.click('#changeArea')
-    page.click('summary')
     page.uncheck('#regional')
-    page.click('#sample')
+    page.click('#useArea')
+    page.wait_for_selector('#picker', state='hidden')
     assert 'survey' not in page.inner_text('#source').lower()
     save('session','flat.fieldwork')
     flat = json.loads((tmp/'flat.fieldwork').read_text(encoding='utf8'))
