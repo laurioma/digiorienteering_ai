@@ -105,8 +105,8 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
   system. The world composer accepts multiple layers. Course markers are user or
   editor placed.
 - Roads, paths, waterways, common land cover, buildings and individual tree and rock
-  nodes are supported. Woods guide ground cover and decorative growth. Sparse mapping means sparse
-  scenery. Unclassified ground is open. Without a survey the terrain is flat.
+  nodes are supported. Without a survey the game fills mapped woods with trees
+  at typical positions, sizes and density. Other sparse mapping means sparse scenery. Unclassified ground is open. Without a survey the terrain is flat.
   Heights and road widths use estimates when necessary.
 - Coverage depends on returned OSM objects. Large enclosing areas, complex relations
   and features crossing the boundary can be incomplete. Local metre conversion is

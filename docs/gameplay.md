@@ -89,5 +89,8 @@ and grouped into spatial cells in the runner.
 mapped cover. Saved courses without that grid use their movement classes.
 [foliage.mjs](../web/foliage.mjs) varies tree shapes and simplifies distant
 ones. The data only tells conifers from broadleaf trees, so pine or spruce is a
-guess from height and position. Trunk positions and radii come from the data. Check that new details remain
+guess from height and position. Trunk positions and radii come from the data.
+Without a survey, [woodland.mjs](../web/woodland.mjs) fills mapped forest with
+solid trees at the density measured in Nõmme. They are the same for every
+runner, stay off paths and are not shown on the map. Check that new details remain
 legible near flags and do not obscure the paper map or compass.
