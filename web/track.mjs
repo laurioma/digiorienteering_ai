@@ -44,7 +44,11 @@ export function encodeTrack(points){
  return btoa(strFromU8(gzipSync(Uint8Array.from(bytes),{mtime:0}),true));
 }
 export function decodeTrack(text){
- const bytes=gunzipSync(strToU8(atob(text),true)),points=[],last=[0,0,0];
+ const packed=strToU8(atob(text),true);
+ // The last four bytes give the unpacked size, which fflate never exceeds. A real
+ // track of 8192 points stays far below this. A forged one could fill the memory.
+ if(packed.length<18||new DataView(packed.buffer,packed.byteOffset+packed.length-4).getUint32(0,true)>200000)throw Error('Unusable track');
+ const bytes=gunzipSync(packed),points=[],last=[0,0,0];
  if(bytes[0]!==1)throw Error('Unknown track format');
  for(let at=1;at<bytes.length;){
   for(let i=0;i<3;i++){
@@ -59,4 +63,12 @@ export function decodeTrack(text){
   points.push({x:last[0]/10,z:last[1]/10,t:last[2]*100});
  }
  return points;
+}
+// A stored track that belongs on this map, or undefined. Stored values are rounded.
+export function readTrack(text,{width,height},elapsed){
+ let points;
+ try{points=decodeTrack(text)}catch{return}
+ const inside=(v,size)=>v>=-1&&v<=size+1;
+ if(points.length&&points.length<=8192&&points.every((p,i)=>inside(p.x,width)&&inside(p.z,height)
+  &&p.t>=(points[i-1]?.t??0)&&p.t<=elapsed+100))return points;
 }

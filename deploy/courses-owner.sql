@@ -148,18 +148,27 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Null for times saved without them. Splits are milliseconds from the start to
--- each control and the finish. Distance is in metres. The track is private:
--- only my_track returns it, to the player who ran it.
+-- each control and the finish. Distance is in metres. Others can read the
+-- track only if it is shared. Tracks saved before sharing existed stay private
+-- until their runner shares them.
 alter table orienteering.times
   add column if not exists splits int[],
   add column if not exists distance int,
-  add column if not exists track text;
+  add column if not exists track text,
+  add column if not exists shared boolean not null default false;
+-- The player's last choice, used for the next saved runs. Without one they are shared.
+create table if not exists orienteering.route_choices (
+  player uuid primary key references auth.users on delete cascade, share boolean not null
+);
+alter table orienteering.route_choices enable row level security;
 
 drop function if exists public.course_splits(text);
 create function public.course_splits(course text)
-returns table(runner text,elapsed int,splits int[],distance int,night boolean,mine boolean)
+returns table(runner text,elapsed int,splits int[],distance int,night boolean,mine boolean,shared boolean)
 language sql stable security definer set search_path = '' as $$
-  select t.runner,t.elapsed,t.splits,t.distance,t.night,coalesce(t.player=auth.uid(),false)
+  -- shared is null for a run without a track.
+  select t.runner,t.elapsed,t.splits,t.distance,t.night,coalesce(t.player=auth.uid(),false),
+    case when t.track is not null then t.shared end
   from orienteering.times t where t.map_id=course and t.splits is not null
   order by t.elapsed,t.runner limit 500;
 $$;
@@ -169,12 +178,33 @@ language sql stable security definer set search_path = '' as $$
   select t.track from orienteering.times t where t.map_id=course and t.player=auth.uid();
 $$;
 
+-- Another runner's track, found by what the leaderboard shows.
+create or replace function public.course_route(course text,runner text,elapsed int) returns text
+language sql stable security definer set search_path = '' as $$
+  select t.track from orienteering.times t where t.map_id=course and t.runner=course_route.runner
+    and t.elapsed=course_route.elapsed and t.shared and t.track is not null limit 1;
+$$;
+
+create or replace function public.share_route(course text,share boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or share is null then
+    raise exception 'Sign in with Google';
+  end if;
+  update orienteering.times t set shared=share where t.map_id=course and t.player=auth.uid();
+  insert into orienteering.route_choices as c(player,share) values(auth.uid(),share_route.share)
+  on conflict(player) do update set share=excluded.share;
+end;
+$$;
+
 -- Only one version may exist, or calls with fewer arguments become ambiguous.
 -- The defaults keep pages loaded before these changes working.
 drop function if exists public.save_time(text,int,text);
 drop function if exists public.save_time(text,int,text,boolean);
+drop function if exists public.save_time(text,int,text,boolean,int[],int,text);
+-- share: the page has told the player that others can see the route.
 create or replace function public.save_time(course text,milliseconds int,nickname text,night boolean default null,
-  splits int[] default null,distance int default null,track text default null)
+  splits int[] default null,distance int default null,track text default null,share boolean default false)
 returns int language plpgsql security definer set search_path = '' as $$
 declare
   best int;
@@ -199,23 +229,27 @@ begin
   if length(track)>100000 or track !~ '^H4sI[A-Za-z0-9+/]+=*$' then
     track:=null;
   end if;
-  insert into orienteering.times as t(map_id,player,runner,elapsed,night,splits,distance,track)
-  values(course,auth.uid(),trim(nickname),milliseconds,save_time.night,save_time.splits,save_time.distance,save_time.track)
+  insert into orienteering.times as t(map_id,player,runner,elapsed,night,splits,distance,track,shared)
+  values(course,auth.uid(),trim(nickname),milliseconds,save_time.night,save_time.splits,save_time.distance,save_time.track,
+    coalesce(save_time.share,false) and coalesce((select c.share from orienteering.route_choices c where c.player=auth.uid()),true))
   -- Everything about the run changes together, and only for a faster one.
   on conflict(map_id,player) do update
     set night=case when excluded.elapsed<t.elapsed then excluded.night else t.night end,
         splits=case when excluded.elapsed<t.elapsed then excluded.splits else t.splits end,
         distance=case when excluded.elapsed<t.elapsed then excluded.distance else t.distance end,
         track=case when excluded.elapsed<t.elapsed then excluded.track else t.track end,
+        shared=case when excluded.elapsed<t.elapsed then excluded.shared else t.shared end,
         elapsed=least(t.elapsed,excluded.elapsed),runner=excluded.runner
   returning t.elapsed into best;
   return best;
 end;
 $$;
 
-revoke all on function public.save_time(text,int,text,boolean,int[],int,text) from public,anon,authenticated;
-grant execute on function public.save_time(text,int,text,boolean,int[],int,text) to authenticated;
-grant execute on function public.course_scores(text),public.course_splits(text) to anon,authenticated;
+revoke all on function public.save_time(text,int,text,boolean,int[],int,text,boolean) from public,anon,authenticated;
+grant execute on function public.save_time(text,int,text,boolean,int[],int,text,boolean) to authenticated;
+revoke all on function public.course_route(text,text,int),public.share_route(text,boolean) from public,anon,authenticated;
+grant execute on function public.course_scores(text),public.course_splits(text),public.course_route(text,text,int) to anon,authenticated;
+grant execute on function public.share_route(text,boolean) to authenticated;
 revoke all on function public.my_courses(),public.my_nickname(),public.my_track(text),public.unpublish_course(text),public.rename_runner(text),
   public.publish_course(text,text,int,int,text,text) from public,anon,authenticated;
 grant execute on function public.my_courses(),public.my_nickname(),public.my_track(text),public.unpublish_course(text),public.rename_runner(text),

@@ -48,7 +48,6 @@ for the release checklist.
   tuning distance culling, instancing or level of detail.
 - [ ] Test speed, heat, starting quality level and night brightness on real phones.
 - [ ] Decide whether night runs need their own leaderboard.
-- [ ] Show the winner's route next to your own, if players agree to share tracks.
 - [ ] Make the purple course easier to see over housing on 2 km maps.
 - [ ] Rebuild and test the Unity 6 client separately. Document remaining
   differences in rendering, collision handling and navigation controls.
@@ -61,12 +60,12 @@ for the release checklist.
   water or behind fences, and a closed-in start ([route.mjs](web/route.mjs)).
 - [x] Small landforms, ETAK layers and canopy heights around Nõmme, IOF map
   symbols, ground textures, varied trees, shadows, quality levels and night runs.
-- [x] Split times, distance and leg comparison with the winner. Tracks are stored
-  but not shown to others. Unpublishing, nickname changes and publishing limits.
+- [x] Split times, distance and leg comparison with the winner. Tracks are
+  public unless the runner hides them. Unpublishing, nickname changes and publishing limits.
 - [x] Touch controls, full screen on Android, an Exit button, and a map that zooms
   by pinch, double-tap or to the current leg and keeps its view.
 - [x] Run analysis: place and time behind at every control, slowest legs against your
-  own average, a graph, and your route leg by leg on the map.
+  own average, a graph, and your route beside the winner's on the map.
 - [x] Times saved automatically when signed in, and a sign-in offer after a run.
 - [x] Visit and run statistics without cookies or identifiers ([privacy](docs/privacy.md)).
 - [x] Published version at the bottom of the homepage and Fieldwork.

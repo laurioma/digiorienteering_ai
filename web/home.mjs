@@ -1,7 +1,7 @@
 import {createClient} from '@supabase/supabase-js';
 import {hostedSurvey} from './keskus.mjs';
 import {listMaps,saveMap,removeMap,unpack} from './library.mjs';
-import {trackPath,decodeTrack} from './track.mjs';
+import {trackPath,readTrack} from './track.mjs';
 import {showReview} from './review.mjs';
 import {showVersion} from './version.mjs';
 import {count,drawReport} from './usage.mjs';
@@ -118,11 +118,32 @@ const runTitle=(run,fresh)=>[fresh?'Your run':'Your best run',time(run.elapsed),
 const sheetOf=({image,world})=>({image,width:world.width,height:world.height,route:[world.spawn,...world.controls]});
 // The table opens at once. The map and route follow, because a stored run downloads both.
 let refresh;
+// Shared routes of the compared runners, loaded while the analysis is open.
+const routes=new Map();
+function rivalRoute(m,rival,course,done){
+  if(rival.shared===false)return {note:rival.runner+' does not share the route.'};
+  if(!rival.shared)return {};
+  const key=JSON.stringify([m.id,rival.runner,rival.elapsed]);
+  if(!routes.has(key)){
+    routes.set(key,{});
+    const failed={note:'The route of '+rival.runner+' could not be loaded.'};
+    rpc('course_route',{course:m.id,runner:rival.runner,elapsed:rival.elapsed}).then(text=>{
+      const points=text&&readTrack(text,course,rival.elapsed);
+      return points?{points}:failed;
+    }).catch(()=>failed).then(found=>{routes.set(key,found);done()});
+  }
+  return routes.get(key);
+}
 async function analyse(){
   const m=selected,{run,fresh}=currentRun(m),shown={run,title:runTitle(run,fresh)+' · '+m.name};
-  const show=more=>(refresh=()=>showReview({...shown,runs:currentRun(m).rows,...more}))();
-  show({note:'Loading the map…'});
   const open=()=>$('review').open&&selected===m&&currentRun(m).run?.elapsed===run.elapsed;
+  const show=more=>(refresh=()=>{
+    const {rows}=currentRun(m),{rival}=compare(run,rows);
+    const other=rival&&more.course?rivalRoute(m,rival,more.course,()=>{if(open())refresh()}):{};
+    showReview({...shown,runs:rows,...more,other:other.points,note:[more.note,other.note].filter(Boolean).join(' ')});
+  })();
+  routes.clear();
+  show({note:'Loading the map…'});
   let course,points,note='';
   try{
     if(fresh&&resultMap?.id===m.id){course=resultMap;points=resultMap.track}
@@ -130,16 +151,26 @@ async function analyse(){
       const [sheet,track]=await Promise.all([coursePayload(m).then(unpack),fresh?run.track:
         rpc('my_track',{course:m.id}).catch(e=>{if(e.code!=='PGRST202')throw e})]);
       course=sheetOf(sheet);
-      if(track)points=decodeTrack(track);
+      if(track)points=readTrack(track,course,run.elapsed);
     }
     if(!points)note='The route of this run is not available.';
   }catch(e){note='The map or route could not be loaded. '+(e.message||e)}
   if(open())show({course,points,note});
 }
 $('analyse').onclick=()=>analyse().catch(error);
+$('share-on').onchange=async()=>{
+  const m=selected,mine=currentRun(m).rows.find(r=>r.mine),share=$('share-on').checked;
+  $('share-on').disabled=true;
+  try{await rpc('share_route',{course:m.id,share});mine.shared=share}catch(e){error(e)}
+  $('share-on').disabled=false;
+  if(selected===m)showSplits();
+};
 function showSplits(){
   const m=selected,{rows,loaded,fresh,run}=currentRun(m);
   $('splits').hidden=!run?.splits;
+  const mine=rows.find(r=>r.mine);
+  $('share').hidden=typeof mine?.shared!=='boolean';
+  $('share-on').checked=!!mine?.shared;
   if($('splits').hidden)return;
   const {rival,size,leads,rows:legs}=compare(run,rows);
   $('splits-title').textContent=fresh?'Your legs':['Your best run',time(run.elapsed),daylight(run.night)].filter(Boolean).join(' · ');
@@ -176,8 +207,8 @@ function showResult(){
     for(const path of $('result-track').querySelectorAll('path'))path.setAttribute('d',trackPath(resultMap.track,resultMap.height));
   }
   $('finish').textContent=['Your time',time(a.elapsed),daylight(a.night)].filter(Boolean).join(' · ');
-  const stores=a.splits||a.track?' Saving also stores your leg times, distance and route. Others can see all but the route.':'';
-  $('hint').textContent=a.saved?'Personal best · '+time(a.saved)+(a.stored?' · Saved with your leg times and route. Others cannot see the route.':''):selected.created?'Publish this map to share your time.':
+  const stores=a.splits||a.track?' Saving also stores your leg times, distance and route. Others can see them. You can hide the route afterwards.':'';
+  $('hint').textContent=a.saved?'Personal best · '+time(a.saved)+(a.stored?' · Saved with your leg times and route.':''):selected.created?'Publish this map to share your time.':
     !db?'Guest run · Online scores unavailable.':(user?'Only your fastest time counts.':'Use a nickname. Your Google name and email stay private.')+stores;
   $('submit').hidden=!!a.saved||!!selected.created||!db;
   $('submit').textContent=user?$('submit').disabled?'Saving…':'Save my time':'Save my time with Google';
@@ -210,10 +241,14 @@ async function saveTime(a,nickname){
   const {id,elapsed,night,splits,distance,track}=a,run={course:id,milliseconds:elapsed,nickname};
   // Databases without the current courses-owner.sql cannot store the leg times, or day and night.
   const calls=[{...run,night:night??null},run],more=!!splits||distance!=null||!!track;
-  if(more)calls.unshift({...calls[0],splits,distance,track});
+  // share says that the page told the player who sees the route.
+  if(more){
+    const full={...calls[0],splits,distance,track};
+    calls.unshift({...full,share:true},full);
+  }
   for(const [i,args] of calls.entries())try{
     a.saved=await rpc('save_time',args);
-    a.stored=more&&i===0&&!!splits&&!!track&&a.saved===elapsed;
+    a.stored=more&&i<2&&!!splits&&!!track&&a.saved===elapsed;
     return;
   }catch(e){if(e.code!=='PGRST202'||args===run)throw e}
 }
@@ -254,7 +289,7 @@ function settleRun(){
   offered=true;
   $('offer-time').textContent=[time(a.elapsed),daylight(a.night),selected.name].filter(Boolean).join(' · ');
   $('offer-text').textContent='Sign in to put it on the leaderboard. You choose a nickname. Your Google name and email stay private.'+
-    (a.splits||a.track?' Your leg times, distance and route are stored too. Others can see all but the route.':'');
+    (a.splits||a.track?' Your leg times, distance and route are stored too. Others can see them. You can hide the route afterwards.':'');
   $('offer').showModal();
 }
 $('offer-no').onclick=()=>$('offer').close();

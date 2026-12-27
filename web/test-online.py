@@ -31,7 +31,7 @@ class Site:
         self.html, self.hang = html, set(hang)
         self.calls, self.waiting, self.errors, self.fail = [], [], [], {}
         self.public = [dict(id=forest, name='Forest', distance=900, controls=4, thumb='')]
-        self.known = self.report = self.track = None
+        self.known = self.report = self.track = self.route = None
         self.owned, self.answer, self.prompts, self.scores, self.runs = [forest], '', [], [], []
         self.context = browser.new_context()
         self.context.route('**/*', self.serve)
@@ -81,6 +81,8 @@ class Site:
             body = self.report
         elif name == 'my_track':
             body = self.track
+        elif name == 'course_route':
+            body = self.route
         elif name == 'save_time':
             body = self.calls[-1][1]['milliseconds']
         elif name == 'unpublish_course':
@@ -296,7 +298,7 @@ def splits(browser, html):
                            ['3', '0:11.0', '2', '+1.0', '0:31.0', '2/3'], ['4', '0:13.0', '2', '−2.0', '0:44.0', '1/3'],
                            ['Finish', '0:16.5', '2', '+1.5', '1:00.5', '2/3']], table(page)
     expect(page.locator('#legs .best')).to_have_count(1)
-    expect(page.locator('#hint')).to_contain_text('Others can see all but the route.')
+    expect(page.locator('#hint')).to_contain_text('Others can see them. You can hide the route afterwards.')
     # The fastest time may come from before leg times were stored.
     s.scores = [dict(runner='Early', elapsed=50000, night=None)] + s.scores
     finish(page, **run)
@@ -325,7 +327,7 @@ def splits(browser, html):
     s.reply = old
     finish(page, **run)
     expect(page.locator('#hint')).to_have_text('Personal best · 1:00.500')
-    assert [len(c) for c in s.named('save_time')] == [7, 4, 3]
+    assert [len(c) for c in s.named('save_time')] == [8, 7, 4, 3]
     assert table(page)[0] == ['Control', 'Leg', 'Time'] and len(table(page)) == 6
     expect(page.locator('#rival')).to_have_text('')
     expect(page.locator('#notice')).to_have_text('')
@@ -403,17 +405,52 @@ def analysis(browser, html):
     # A stored run fetches its own route, also on a phone.
     s = Site(browser, html, signed_in=True)
     s.page.set_viewport_size(dict(width=390, height=844))
-    script = "import {encodeTrack} from './web/track.mjs';console.log(encodeTrack(%s))" % json.dumps(run['track'])
-    s.track = subprocess.run(['node', '--input-type=module', '-e', script], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+    def encoded(points):
+        script = "import {encodeTrack} from './web/track.mjs';console.log(encodeTrack(%s))" % json.dumps(points)
+        return subprocess.run(['node', '--input-type=module', '-e', script], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+    s.track = encoded(run['track'])
     s.runs = rivals + [dict(runner='Me', mine=True, **{k: run[k] for k in ('elapsed', 'splits', 'distance', 'night')})]
     s.page.goto(site)
     check(s.page)
     assert s.page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert s.named('my_track') == [dict(course=forest)]
+    expect(s.page.locator('#share')).to_be_hidden()
+    # A shared winner's route is drawn below the own one. The own route can be hidden.
+    s.route = encoded(run['track'][:-1] + [dict(x=350, z=250, t=60000)])
+    s.runs = [dict(r, shared=r['runner'] == 'Mari') for r in s.runs]
+    s.page.reload()
+    s.page.click('#analyse')
+    expect(s.page.locator('#review-track .other')).to_have_count(5)
+    expect(s.page.locator('#review-other-name')).to_have_text('Mari’s route')
+    expect(s.page.locator('#review-note')).to_have_text('')
+    assert s.named('course_route') == [dict(course=forest, runner='Mari', elapsed=60000)]
+    s.page.click('#review-legs tbody tr:last-child')
+    assert s.page.locator('#review-track .faded').count() == 8
+    s.page.click('#review-close')
+    expect(s.page.locator('#share-on')).not_to_be_checked()
+    s.page.click('#share-on')
+    expect(s.page.locator('#share-on')).to_be_enabled()
+    expect(s.page.locator('#share-on')).to_be_checked()
+    assert s.named('share_route') == [dict(course=forest, share=True)]
+    # A refused change goes back, and a damaged or hidden route is explained.
+    s.fail['share_route'] = (400, dict(code='P0001', message='No', details=None, hint=None))
+    s.page.click('#share-on')
+    expect(s.page.locator('#notice')).to_have_text('No')
+    expect(s.page.locator('#share-on')).to_be_checked()
+    s.route = 'H4sInonsense'
+    s.page.click('#analyse')
+    expect(s.page.locator('#review-note')).to_have_text('The route of Mari could not be loaded.')
+    s.page.click('#review-close')
+    s.runs = [dict(r, shared=False) for r in s.runs]
+    s.page.reload()
+    s.page.click('#analyse')
+    expect(s.page.locator('#review-note')).to_have_text('Mari does not share the route.')
+    expect(s.page.locator('#review-track .other')).to_have_count(0)
+    s.page.click('#review-close')
     # Without the database update everything but the route still works.
     s.fail['my_track'] = missing
     s.page.click('#analyse')
-    expect(s.page.locator('#review-note')).to_have_text('The route of this run is not available.')
+    expect(s.page.locator('#review-note')).to_have_text('The route of this run is not available. Mari does not share the route.')
     assert len(rows(s.page)[0]) == 9
     s.close()
     payload = kept

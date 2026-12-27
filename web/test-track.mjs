@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {track,trackPath,encodeTrack,decodeTrack} from './track.mjs';
+import {gzipSync} from 'fflate';
+import {track,trackPath,encodeTrack,decodeTrack,readTrack} from './track.mjs';
 
 test('track samples movement, preserves endpoints and clears on restart',()=>{
  const route=track();
@@ -44,4 +45,19 @@ test('encoded tracks keep decimetres and tenths of a second without drifting',()
  assert.deepEqual(decodeTrack(encodeTrack([{x:0,z:0,t:0},{x:10000,z:.1,t:86400000},{x:0,z:0,t:86400000}])),
   [{x:0,z:0,t:0},{x:10000,z:.1,t:86400000},{x:0,z:0,t:86400000}]);
  assert.throws(()=>decodeTrack(btoa('nonsense')));
+});
+
+test('tracks from other players are checked before use',()=>{
+ const map={width:100,height:100},read=points=>readTrack(encodeTrack(points),map,5000);
+ const good=[{x:0,z:0,t:0},{x:100,z:100,t:5000}];
+ assert.deepEqual(read(good),good);
+ for(const bad of [[],[{x:200,z:0,t:0}],[{x:0,z:-5,t:0}],[{x:0,z:0,t:9000}],[{x:0,z:0,t:4000},{x:1,z:1,t:1000}]])assert.equal(read(bad),undefined);
+ assert.equal(readTrack('nonsense!',map,5000),undefined);
+ // Unpacks to 50 MB: refused by its size, also when it lies about it.
+ const bomb=gzipSync(new Uint8Array(5e7)),text=b=>btoa(Array.from(b,v=>String.fromCharCode(v)).join(''));
+ assert.equal(readTrack(text(bomb),map,5000),undefined);
+ new DataView(bomb.buffer,bomb.byteOffset+bomb.length-4).setUint32(0,1000,true);
+ const before=process.memoryUsage().arrayBuffers;
+ assert.equal(readTrack(text(bomb),map,5000),undefined);
+ assert.ok(process.memoryUsage().arrayBuffers-before<2e7);
 });

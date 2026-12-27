@@ -10,7 +10,7 @@ const svg=(tag,attributes={},text)=>{
   return e;
 };
 const sight=mapView(),fingers=new Map();
-let course,parts,chosen=null;
+let course,parts,otherParts,chosen=null;
 
 const sizes=()=>[{width:$('review-map').clientWidth,height:$('review-map').clientHeight},course];
 function place(){
@@ -28,17 +28,19 @@ function choose(i){
   for(const g of $('review-track').children)g.classList.toggle('faded',chosen!==null&&+g.dataset.leg!==chosen);
   if(!course)return;
   if(chosen===null)sight.fit();
-  else sight.show([course.route[chosen],course.route[chosen+1],...parts?.[chosen]||[]].map(p=>({x:p.x/course.width,y:1-p.z/course.height})),
+  else sight.show([course.route[chosen],course.route[chosen+1],...parts?.[chosen]||[],...otherParts?.[chosen]||[]].map(p=>({x:p.x/course.width,y:1-p.z/course.height})),
     100/Math.max(course.width,course.height),...sizes());
   place();
 }
+const line=(points,i,name)=>{
+  const g=svg('g',{'data-leg':i,class:name}),d=trackPath(points,course.height);
+  g.append(svg('path',{d,'vector-effect':'non-scaling-stroke'}),svg('path',{d,'vector-effect':'non-scaling-stroke'}));
+  return g;
+};
 function drawTrack(worst){
   $('review-track').setAttribute('viewBox','0 0 '+course.width+' '+course.height);
-  $('review-track').replaceChildren(...(parts||[]).map((points,i)=>{
-    const g=svg('g',{'data-leg':i,class:worst.includes(i)?'slow':''}),d=trackPath(points,course.height);
-    g.append(svg('path',{d,'vector-effect':'non-scaling-stroke'}),svg('path',{d,'vector-effect':'non-scaling-stroke'}));
-    return g;
-  }));
+  $('review-track').replaceChildren(...(otherParts||[]).map((points,i)=>line(points,i,'other')),
+    ...(parts||[]).map((points,i)=>line(points,i,worst.includes(i)?'slow':'own')));
 }
 // Time behind the compared runner at every control: up to five others, thin.
 function drawGraph(run,rival,runs){
@@ -67,12 +69,15 @@ function drawGraph(run,rival,runs){
   }
 }
 // data: run, runs (others and the stored own run), title, course {image,width,height,route}
-// and points of the track. The last two are missing while they load, or for good.
-export function showReview({run,runs,title,course:next,points,note=''}){
+// points of the track, and other: points of the compared runner's track.
+// The last three are missing while they load, or for good.
+export function showReview({run,runs,title,course:next,points,other,note=''}){
   const fresh=!$('review').open;
   course=next?.route?.length===run.splits.length+1?next:null;
   parts=course&&points?sections(points,run.splits):null;
-  const {rival,size,leads,rows}=compare(run,runs),speed=course&&speeds(run.splits,course.route,parts),worst=speed?.worst||[];
+  const {rival,size,leads,rows}=compare(run,runs);
+  otherParts=course&&other&&rival?sections(other,rival.splits):null;
+  const speed=course&&speeds(run.splits,course.route,parts),worst=speed?.worst||[];
   const name=i=>i===rows.length-1?'Finish':String(i+1);
   $('review-title').textContent=title;
   const say=[];
@@ -89,7 +94,7 @@ export function showReview({run,runs,title,course:next,points,note=''}){
     ['Time'],['Place','Your place at this control',rival],['Total vs '+than,'Ahead of or behind '+rival?.runner+' at this control',rival],
     ['km/h','Along the straight line',speed],['vs own average','Won or lost against your own average speed',speed],['Detour','Distance run compared with the straight line',parts]];
   const used=columns.map(c=>c.length===1||!!c[2]);
-  const line=(tag,cells)=>{
+  const tableRow=(tag,cells)=>{
     const row=document.createElement('tr');
     row.append(...cells.map((v,i)=>{
       const cell=document.createElement(i?tag:'th');
@@ -98,18 +103,19 @@ export function showReview({run,runs,title,course:next,points,note=''}){
     }).filter((_,i)=>used[i]));
     return row;
   };
-  const sign=v=>[gap(v),v<0?'ahead':v>0?'behind':''],head=line('th',columns.map(c=>c[0]));
+  const sign=v=>[gap(v),v<0?'ahead':v>0?'behind':''],head=tableRow('th',columns.map(c=>c[0]));
   [...head.cells].forEach((c,i)=>{c.scope='col';c.title=columns.filter((_,j)=>used[j])[i][1]||''});
   $('review-legs').tHead.replaceChildren(head);
   $('review-legs').tBodies[0].replaceChildren(...rows.map((r,i)=>{
     const button=document.createElement('button'),s=speed?.rows[i];
     button.textContent=name(i);button.setAttribute('aria-label','Show the leg to '+name(i));
-    const row=line('td',[button,clock(r.leg),r.rank,sign(r.behind),clock(r.time),r.place+'/'+size,sign(r.total),
+    const row=tableRow('td',[button,clock(r.leg),r.rank,sign(r.behind),clock(r.time),r.place+'/'+size,sign(r.total),
       s?.kmh.toFixed(1),s?sign(s.lost):'',s?.ran!=null&&s.straight?extra(s.ran,s.straight):'']);
     row.cells[0].scope='row';row.classList.toggle('slow',worst.includes(i));row.onclick=()=>{choose(i);$('review-map').scrollIntoView({block:'nearest',behavior:'smooth'})};
     return row;
   }));
   $('review-map').hidden=!course;$('review-keys').hidden=!course;
+  $('review-other').hidden=!otherParts;$('review-other-name').textContent=rival?rival.runner+'’s route':'';
   $('review-note').textContent=note;
   drawGraph(run,rival,runs);
   if(course){$('review-image').src='data:image/png;base64,'+course.image;drawTrack(worst)}

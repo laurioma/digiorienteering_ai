@@ -46,8 +46,10 @@ faster run replaces all of it. If it arrives without leg times, for example from
 a page opened before the update, the old ones are removed.
 
 Everyone, signed in or not, can read the nickname, time, day or night, leg
-times and distance. Only `my_track` returns a track, and only to the player who
-ran it, so other players cannot see it. People with access to the Supabase project can. Unpublishing a course
+times and distance. They can also read the track unless the runner hides it with
+**Others can see the route of my saved run**. The last choice also applies to
+runs saved later. Tracks saved before sharing existed, or from a page that did
+not mention it, stay hidden until the runner shares them. People with access to the Supabase project can. Unpublishing a course
 deletes all of its runs.
 
 ## Comparing legs
@@ -74,6 +76,8 @@ stored run ([review.mjs](../web/review.mjs)):
   that lost most, and over 5%, are marked red in the table and on the route.
   The ground counts too: a leg through marsh or thick forest is slower for everyone, which
   the winner column shows.
+- The compared runner's shared track is drawn in yellow. Tracks from the database
+  are checked for size, order and position before they are drawn.
 - Choosing a leg zooms the map to it. The map drags, pinches and scrolls.
 - The graph shows the time behind the winner for the player and up to five others.
 
@@ -100,12 +104,14 @@ adds the owner functions and publishing limits. The site calls these functions.
 | `course_data` | Anyone | Encoded compressed course payload for the chosen ID |
 | `course_scores` | Anyone | Ranked nicknames and times, each marked day, night or unknown |
 | `publish_course` | Google-authenticated player | Insert a new snapshot owned by the account |
-| `course_splits` | Anyone | Up to 500 fastest runs with leg times: nickname, time, leg times, distance, day or night, and whether the run is the caller's own |
+| `course_splits` | Anyone | Up to 500 fastest runs with leg times: nickname, time, leg times, distance, day or night, whether the run is the caller's own and whether its track is shared |
 | `save_time` | Google-authenticated player | Keep the fastest run for the course and account, with day or night, leg times, distance and track |
 | `my_nickname` | Signed-in player | The nickname on the account's saved times |
 | `log_event` | Anyone | Add one to the daily totals. See [privacy](privacy.md) |
 | `usage_report` | Administrator | Totals for the last 30 days. Empty for everyone else |
 | `my_track` | Signed-in player | The track of the account's own stored run |
+| `course_route` | Anyone | A shared track, found by course, nickname and time |
+| `share_route` | Signed-in player | Share or hide the track of the own run on a course, and of later runs |
 | `my_courses` | Signed-in player | IDs of the account's published courses |
 | `unpublish_course` | Course owner | Delete the course and all its times |
 | `rename_runner` | Signed-in player | Change the nickname on all the account's times |
@@ -118,7 +124,7 @@ An account can publish 10 courses and 40 MB of encoded data in total. If
 match the course's number of controls. Distance is limited to 2,000 km and the
 track to 100,000 characters. An unusable value is stored as empty and the time
 still counts. If the database lacks the newest version, the site retries without
-these values, then without day or night. If `course_splits` is missing, players
+sharing, then without these values, then without day or night. If `course_splits` is missing, players
 see only their own legs.
 
 The track is gzip data in base64. Positions are in decimetres and times in
