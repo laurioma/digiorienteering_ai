@@ -1,7 +1,7 @@
 # Host Fieldwork
 
 [GitHub Pages](https://laurioma.github.io/digiorienteering_ai/) serves the
-map browser at the project root. Fieldwork lives at /studio/ and /play/ redirects home.
+map browser at the project root. Fieldwork lives at /studio/, the admin page at /admin/, and /play/ redirects home.
 
 The [Pages workflow](../.github/workflows/pages.yml) runs the JavaScript and
 Python tests on pushes to main, builds Fieldwork and publishes the map browser, studio
@@ -54,8 +54,9 @@ From the repository root after building the studio, use Docker Compose v2.
 
 ~~~sh
 install -d -m 755 deploy/public
-install -d -m 755 deploy/public/studio
+install -d -m 755 deploy/public/studio deploy/public/admin
 install -m 644 Builds/Home.html deploy/public/index.html
+install -m 644 Builds/Admin.html deploy/public/admin/index.html
 install -m 644 Fieldwork.html deploy/public/studio/index.html
 install -m 644 web/nomme-keskus.gz deploy/public/studio/
 chmod 644 deploy/nginx.conf

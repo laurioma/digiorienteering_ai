@@ -81,11 +81,18 @@ begin
 end;
 $$;
 
--- Null for everyone who is not an administrator.
-create or replace function public.usage_report() returns jsonb
+create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
-  with recent as (select * from orienteering.usage u where u.day>(now() at time zone 'Europe/Tallinn')::date-30)
+  select exists(select from orienteering.admins a where a.player=auth.uid());
+$$;
+
+-- Null for everyone who is not an administrator. period: days up to and including today.
+drop function if exists public.usage_report();
+create or replace function public.usage_report(period int default 30) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with recent as (select * from orienteering.usage u where u.day>(now() at time zone 'Europe/Tallinn')::date-least(greatest(period,1),366))
   select jsonb_build_object(
+    'today',(now() at time zone 'Europe/Tallinn')::date,
     'accounts',(select count(*) from auth.users u where not coalesce(u.is_anonymous,false)),
     'players',(select count(distinct t.player) from orienteering.times t),
     'courses',(select count(*) from orienteering.courses c where c.owner_id is not null),
@@ -95,16 +102,18 @@ language sql stable security definer set search_path = '' as $$
     'days',coalesce((select jsonb_agg(to_jsonb(d) order by d.day desc) from (select r.day,
       coalesce(sum(r.people) filter(where r.event='visit'),0) visitors,coalesce(sum(r.total) filter(where r.event='run'),0) runs,
       coalesce(sum(r.total) filter(where r.event='finish'),0) finishes from recent r group by r.day) d),'[]'),
-    'played',coalesce((select jsonb_agg(to_jsonb(p)-'course' order by p.runs desc,p.name) from (select r.course,
+    'played',coalesce((select jsonb_agg(to_jsonb(p) order by p.runs desc,p.name) from (select r.course,
       coalesce(c.name,case r.course when 'private' then 'Private maps' else 'Removed course' end) as name,
       coalesce(sum(r.total) filter(where r.event='run'),0) runs,coalesce(sum(r.people) filter(where r.event='run'),0) people,
-      coalesce(sum(r.total) filter(where r.event='finish'),0) finishes
+      coalesce(sum(r.total) filter(where r.event='finish'),0) finishes,
+      (select percentile_disc(0.5) within group(order by b.best) from (select min(t.elapsed) best
+        from orienteering.times t where t.map_id=r.course group by t.player) b) typical
       from recent r left join orienteering.courses c on c.id=r.course where r.event in ('run','finish') group by r.course,c.name) p),'[]'))
-  where exists(select from orienteering.admins a where a.player=auth.uid());
+  where public.is_admin();
 $$;
-revoke all on function public.log_event(text,text,text,boolean,boolean),public.usage_report() from public,anon,authenticated;
+revoke all on function public.log_event(text,text,text,boolean,boolean),public.usage_report(int),public.is_admin() from public,anon,authenticated;
 grant execute on function public.log_event(text,text,text,boolean,boolean) to anon,authenticated;
-grant execute on function public.usage_report() to authenticated;
+grant execute on function public.usage_report(int),public.is_admin() to authenticated;
 
 -- The nickname on the caller's saved times, for use on another device.
 create or replace function public.my_nickname() returns text
@@ -171,7 +180,8 @@ alter table orienteering.times
   add column if not exists splits int[],
   add column if not exists distance int,
   add column if not exists track text,
-  add column if not exists shared boolean not null default false;
+  add column if not exists shared boolean not null default false,
+  add column if not exists saved timestamptz;
 -- Hiding routes existed for a short while.
 drop function if exists public.share_route(text,boolean);
 drop table if exists orienteering.route_choices;
@@ -204,6 +214,48 @@ language sql stable security definer set search_path = '' as $$
   select t.track from orienteering.times t where t.map_id=course and t.runner=course_route.runner
     and t.elapsed=course_route.elapsed and (t.shared or t.player=auth.uid()) and t.track is not null
   order by coalesce(t.player=auth.uid(),false) desc limit 1;
+$$;
+
+-- For administrators: the newest results, and tools against false times and rude names.
+create or replace function public.admin_results()
+returns table(course text,title text,player uuid,runner text,elapsed int,night boolean,device text,light text,saved timestamptz)
+language sql stable security definer set search_path = '' as $$
+  select t.map_id,c.name,t.player,t.runner,t.elapsed,t.night,t.device,t.light,t.saved
+  from orienteering.times t join orienteering.courses c on c.id=t.map_id where public.is_admin()
+  order by t.saved desc nulls last,t.elapsed limit 1000;
+$$;
+create or replace function public.admin_delete_result(course text,player uuid,device text,light text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Only administrators can do this'; end if;
+  delete from orienteering.times t where t.map_id=admin_delete_result.course and t.player=admin_delete_result.player
+    and t.device=admin_delete_result.device and t.light=admin_delete_result.light;
+end;
+$$;
+-- The order on the map browser. Courses nobody has placed come last, newest first.
+alter table orienteering.courses add column if not exists position int;
+create or replace function public.course_list()
+returns table(id text,name text,distance int,controls int,thumb text)
+language sql stable security definer set search_path = '' as $$
+  select c.id,c.name,c.distance,c.controls,c.thumb from orienteering.courses c
+  where c.owner_id is not null order by c.position nulls last,c.created desc;
+$$;
+create or replace function public.admin_order_courses(ids text[]) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Only administrators can do this'; end if;
+  update orienteering.courses c set position=array_position(ids,c.id);
+end;
+$$;
+create or replace function public.admin_rename_player(player uuid,nickname text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Only administrators can do this'; end if;
+  if coalesce(length(trim(nickname)),0) not between 1 and 24 then
+    raise exception 'Choose a name of 1 to 24 characters';
+  end if;
+  update orienteering.times t set runner=trim(nickname) where t.player=admin_rename_player.player;
+end;
 $$;
 
 -- Only one version may exist, or calls with fewer arguments become ambiguous.
@@ -245,14 +297,15 @@ begin
   if length(track)>100000 or track !~ '^H4sI[A-Za-z0-9+/]+=*$' then
     track:=null;
   end if;
-  insert into orienteering.times as t(map_id,player,runner,elapsed,night,splits,distance,track,device,shared)
-  values(course,auth.uid(),trim(nickname),milliseconds,save_time.night,save_time.splits,save_time.distance,save_time.track,save_time.device,
+  insert into orienteering.times as t(map_id,player,runner,elapsed,night,splits,distance,track,device,saved,shared)
+  values(course,auth.uid(),trim(nickname),milliseconds,save_time.night,save_time.splits,save_time.distance,save_time.track,save_time.device,now(),
     coalesce(save_time.share,false))
   -- Everything about the run changes together, and only for a faster one.
   on conflict on constraint times_pkey do update
     set splits=case when excluded.elapsed<t.elapsed then excluded.splits else t.splits end,
         distance=case when excluded.elapsed<t.elapsed then excluded.distance else t.distance end,
         track=case when excluded.elapsed<t.elapsed then excluded.track else t.track end,
+        saved=case when excluded.elapsed<t.elapsed then excluded.saved else t.saved end,
         shared=case when excluded.elapsed<t.elapsed then excluded.shared else t.shared end,
         elapsed=least(t.elapsed,excluded.elapsed),runner=excluded.runner
   returning t.elapsed into best;
@@ -264,6 +317,10 @@ revoke all on function public.save_time(text,int,text,boolean,int[],int,text,boo
 grant execute on function public.save_time(text,int,text,boolean,int[],int,text,boolean,text) to authenticated;
 revoke all on function public.course_route(text,text,int) from public,anon,authenticated;
 grant execute on function public.course_scores(text,text,boolean),public.course_splits(text,text,boolean),public.course_route(text,text,int) to anon,authenticated;
+revoke all on function public.admin_order_courses(text[]),public.admin_results(),public.admin_delete_result(text,uuid,text,text),public.admin_rename_player(uuid,text)
+  from public,anon,authenticated;
+grant execute on function public.admin_order_courses(text[]),public.admin_results(),public.admin_delete_result(text,uuid,text,text),public.admin_rename_player(uuid,text)
+  to authenticated;
 revoke all on function public.my_courses(),public.my_nickname(),public.my_track(text),public.unpublish_course(text),public.rename_runner(text),
   public.publish_course(text,text,int,int,text,text) from public,anon,authenticated;
 grant execute on function public.my_courses(),public.my_nickname(),public.my_track(text),public.unpublish_course(text),public.rename_runner(text),

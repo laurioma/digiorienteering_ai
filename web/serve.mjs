@@ -29,9 +29,10 @@ createServer(async(req,res)=>{
     try {return res.end(await readFile(new URL('./nomme-keskus.gz',import.meta.url)))}
     catch{return fail(404)}
   }
-  if(path==='/'||path==='/studio/'){
+  const page={'/':'../Builds/Home.html','/studio/':'../Fieldwork.html','/admin/':'../Builds/Admin.html'}[path];
+  if(page){
     try{
-      const studio=await readFile(new URL(path==='/'?'../Builds/Home.html':'../Fieldwork.html',import.meta.url));
+      const studio=await readFile(new URL(page,import.meta.url));
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
       return res.end(studio);
     }catch{return fail(500)}

@@ -104,7 +104,7 @@ adds the owner functions and publishing limits. The site calls these functions.
 
 | Function | Caller | Result |
 |---|---|---|
-| `course_list` | Anyone | Published course summaries and thumbnails |
+| `course_list` | Anyone | Published course summaries and thumbnails, in the administrator's order, then newest first |
 | `course_data` | Anyone | Encoded compressed course payload for the chosen ID |
 | `course_scores` | Anyone | Each player's best time with nickname, day or night, and phone or computer. `on_device` and `at_night` limit it |
 | `publish_course` | Google-authenticated player | Insert a new snapshot owned by the account |
@@ -112,7 +112,12 @@ adds the owner functions and publishing limits. The site calls these functions.
 | `save_time` | Anonymous or Google-authenticated player | Keep the fastest run for the course, account, device, and day or night, with day or night, leg times, distance and track |
 | `my_nickname` | Signed-in player | The nickname on the account's saved times |
 | `log_event` | Anyone | Add one to the daily totals. See [privacy](privacy.md) |
-| `usage_report` | Administrator | Totals for the last 30 days. Empty for everyone else |
+| `is_admin` | Signed-in player | Whether the account is an administrator |
+| `usage_report` | Administrator | Totals for the last `period` days, 30 by default. Empty for everyone else |
+| `admin_results` | Administrator | The newest 1000 results on all courses. Empty for everyone else |
+| `admin_order_courses` | Administrator | Store the order of all courses |
+| `admin_delete_result` | Administrator | Delete one result |
+| `admin_rename_player` | Administrator | Change the name on all times of a player |
 | `course_route` | Anyone | A shared track or the caller's own, found by course, nickname and time |
 | `my_track` | Signed-in player | The track of the own best run, for pages loaded before `course_route` existed |
 | `my_courses` | Signed-in player | IDs of the account's published courses |
@@ -180,6 +185,6 @@ player completed a run legitimately.
 | Times have no Day or Night label | They were saved before `courses-owner.sql` was run. |
 | Only own legs are shown | Run the current `courses-owner.sql`. Other runners appear after they save a faster time. |
 | No **Unpublish** or **Change name** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |
-| No **Statistics** button | Run `courses-owner.sql`, [add your account](privacy.md#reading-the-statistics), sign in and reload. |
+| No **Admin** button | Run `courses-owner.sql`, [add your account](privacy.md#reading-the-statistics), sign in and reload. |
 | The route of this run is not available | Run the current `courses-owner.sql`. Runs saved without a track have no route. |
 | No times yet | A successful leaderboard query returned no scores for that course. |

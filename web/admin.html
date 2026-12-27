@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Orienteering · Admin</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5ef;color:#143a33;font:15px system-ui}header{background:#113831;color:white}
+nav,main{max-width:1220px;margin:auto;padding:0 4vw}nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav{min-height:74px}nav a.button{color:#143a33}
+b{font-size:21px;letter-spacing:-.8px;margin-right:auto}b:before{content:"◩";color:#ff7845;margin-right:10px}main{padding-block:30px}
+button,input,a.button,select{font:inherit;border:1px solid #ced8d1;background:white;color:inherit;padding:9px 13px;border-radius:10px;text-decoration:none}button,a.button{cursor:pointer;font-weight:650}button:disabled{opacity:.6}
+section{background:white;border:1px solid #d6dfd8;border-radius:18px;padding:20px;margin-bottom:20px}h2{font-size:20px;margin:0 auto 0 0}p{color:#526960;line-height:1.5;margin:8px 0 0}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px;margin-top:16px}#cards div{background:#f3f5ef;border-radius:12px;padding:12px 14px;font-size:13px;color:#526960}#cards strong{display:block;font-size:24px;color:#143a33;font-variant-numeric:tabular-nums}
+#charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-top:18px}figure{margin:0}figcaption{font-weight:650;margin-bottom:6px}
+svg{display:block;width:100%;font-size:11px;fill:#526960}svg rect{fill:#2f8a68}svg rect:hover{fill:#ff7845}svg line{stroke:#d6dfd8}
+.wide{overflow:auto;margin-top:12px}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px;border-top:1px solid #ebefec;text-align:left;white-space:nowrap}th{border:0;font-size:12px;color:#547065}.number{text-align:right}td button{padding:5px 10px;font-size:13px;margin-left:6px}.delete{color:#a33a12}
+#maps{list-style:none;margin:12px 0 0;padding:0}#maps li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #ebefec}#maps img{width:54px;height:54px;border-radius:8px;background:#e6ebe4}#maps span{flex:1;min-width:0;overflow-wrap:anywhere}#maps small{display:block;color:#526960}#maps button{min-width:44px;min-height:44px}#maps button:disabled{opacity:.35;cursor:default}
+#notice:empty{display:none}#notice{margin:0 0 18px}[hidden]{display:none!important}
+</style></head><body>
+<header><nav><b>Orienteering admin</b><a class="button" href="../">← Map browser</a></nav></header>
+<main><p id="notice" role="status">Loading…</p><div id="page" hidden>
+<section><div class="row"><h2>Use</h2><select id="period" aria-label="Period"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></div>
+<div id="charts"></div><div id="cards"></div>
+<p>Visitors are counted once a day, so someone who comes on three days counts three times. The last three numbers cover all time.</p></section>
+<section><h2>Order of maps</h2><p>Players see the maps in this order. New maps are added at the end.</p><ol id="maps"></ol></section>
+<section><h2>Courses played</h2><div class="wide"><table id="courses"></table></div><p>Typical time is the middle one of all players’ best times, whenever they were run.</p></section>
+<section><div class="row"><h2>Results</h2><input type="search" id="find" placeholder="Search name or course" aria-label="Search results"></div>
+<div class="wide"><table id="results"></table></div><p id="more"></p></section></div></main>
+<script type="module">__STUDIO__</script></body></html>

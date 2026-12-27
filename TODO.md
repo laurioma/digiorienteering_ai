@@ -73,6 +73,8 @@ for the release checklist.
   own average, a graph, and your route beside the winner's on the map.
 - [x] Times saved with just a name, remembered by the browser. Google sign-in is only
   for publishing maps.
+- [x] Admin page with daily charts, courses played, the order of the maps, and deleting
+  or renaming results.
 - [x] Visit and run statistics without cookies or identifiers ([privacy](docs/privacy.md)).
 - [x] Published version at the bottom of the homepage and Fieldwork.
 - [x] Map browser homepage, Fieldwork under `/studio/`, local snapshots,

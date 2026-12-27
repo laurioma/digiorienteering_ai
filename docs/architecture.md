@@ -28,6 +28,7 @@ flowchart LR
 | Responsibility | Entry points |
 |---|---|
 | Browse, play, publish and submit a time | [home.mjs](../web/home.mjs), [library.mjs](../web/library.mjs) |
+| Statistics and results for administrators | [admin.mjs](../web/admin.mjs), [report.mjs](../web/report.mjs) |
 | Area picker, editing, sessions and export | [studio.mjs](../web/studio.mjs), [area-map.mjs](../web/area-map.mjs) |
 | Download heights and national map data, find landforms | [live.mjs](../web/live.mjs), [landforms.mjs](../web/landforms.mjs), [progress.mjs](../web/progress.mjs) |
 | Check that every control can be punched | [route.mjs](../web/route.mjs) |
@@ -65,6 +66,7 @@ commit and date, or "local build".
 | URL under the site root | Build artifact |
 |---|---|
 | `/` | `Builds/Home.html` generated during the build |
+| `/admin/` | `Builds/Admin.html` generated during the build |
 | `/studio/` | `Fieldwork.html` |
 | `/studio/nomme-keskus.gz` | On-demand regional survey |
 | `/play/` | Legacy redirect to the homepage on Pages |

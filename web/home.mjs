@@ -4,7 +4,7 @@ import {listMaps,saveMap,removeMap,unpack} from './library.mjs';
 import {trackPath,readTrack} from './track.mjs';
 import {showReview} from './review.mjs';
 import {showVersion} from './version.mjs';
-import {count,drawReport} from './usage.mjs';
+import {count} from './usage.mjs';
 import {clock,gap,extra,details,compare} from './splits.mjs';
 
 const $=id=>document.getElementById(id);
@@ -464,15 +464,11 @@ async function loadOwned(){
     managed=true;$('rename').hidden=false;showActions();
   }catch(e){if(e.code!=='PGRST202')throw e}
 }
-// Only administrators get a report. Everyone else gets nothing, and no button.
-async function loadReport(){
-  try{$('stats-open').hidden=!await rpc('usage_report')}
+// Only administrators get a link to the admin page, which checks again.
+async function loadAdmin(){
+  try{$('admin').hidden=!await rpc('is_admin')}
   catch(e){if(e.code!=='PGRST202')throw e}
 }
-$('stats-open').onclick=async()=>{
-  try{drawReport($('tables'),await rpc('usage_report'));$('report').showModal()}catch(e){error(e)}
-};
-$('report-close').onclick=()=>$('report').close();
 async function init(){
   const requested=new URL(location.href).searchParams.get('map');
   try{maps=(await listMaps()).sort((a,b)=>b.created-a.created)}catch(e){error(e)}
@@ -504,7 +500,7 @@ async function init(){
   if(touched)reveal(selected?.id);else render(wanted);
   if(loading)return;
   if(user)loadOwned().catch(error);
-  if(member())loadReport().catch(error);
+  if(member())loadAdmin().catch(error);
   // Without an answer about the session, or during a run, sign-in results wait for the next visit.
   if(signInError||frame)return;
   if(sessionStorage.getItem(publishKey)===publish)sessionStorage.removeItem(publishKey);

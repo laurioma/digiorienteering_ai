@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     page.goto('http://127.0.0.1:5181/')
     page.wait_for_selector('#list:has-text("No courses yet")')
     assert page.locator('.card').count() == 0 and page.is_hidden('#details')
-    page.click('nav a')
+    page.click('nav a[href="studio/"]')
     page.wait_for_selector('#objects:not(:empty)')
     page.click('#save')
     page.click('#confirmSave')
@@ -48,7 +48,7 @@ with sync_playwright() as pw:
     game.locator('#aligned').wait_for(state='attached')
     assert not game.locator('#aligned').is_checked()
     page.click('#back')
-    page.click('nav a')
+    page.click('nav a[href="studio/"]')
     page.wait_for_selector('#objects:not(:empty)')
     session = dict(version=2, area=dict(lat=59.38, lon=24.67, metres=500),
                    extract=json.loads((root/'web/nomme.json').read_text(encoding='utf8')),

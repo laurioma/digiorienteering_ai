@@ -33,7 +33,7 @@ class Site:
         self.calls, self.waiting, self.errors, self.fail = [], [], [], {}
         self.public = [dict(id=forest, name='Forest', distance=900, controls=4, thumb='')]
         self.known = self.report = None
-        self.routes = {}
+        self.routes, self.results = {}, []
         self.owned, self.answer, self.prompts, self.scores, self.runs = [forest], '', [], [], []
         self.context = browser.new_context()
         self.context.route('**/*', self.serve)
@@ -54,6 +54,8 @@ class Site:
         if url.netloc == 'courses.test':
             if url.path == '/':
                 return route.fulfill(body=self.html, content_type='text/html; charset=utf-8')
+            if url.path == '/admin/':
+                return route.fulfill(body=admin_html, content_type='text/html; charset=utf-8')
             return route.fulfill(status=404)
         assert url.netloc == 'backend.test', route.request.url
         name = url.path.split('/')[-1]
@@ -79,8 +81,14 @@ class Site:
             body = payload
         elif name == 'my_nickname':
             body = self.known
+        elif name == 'is_admin':
+            body = self.report is not None
         elif name == 'usage_report':
             body = self.report
+        elif name == 'admin_order_courses':
+            self.public.sort(key=lambda c: self.calls[-1][1]['ids'].index(c['id']))
+        elif name == 'admin_results':
+            body = self.results
         elif name == 'course_route':
             body = self.routes.get(self.calls[-1][1]['runner'])
         elif name == 'signup':
@@ -538,7 +546,7 @@ def saving(browser, html):
     run(s, 58000)
     expect(s.page.locator('#hint')).to_contain_text('0:58.000 · Saved as Mari')
     assert [a['nickname'] for a in s.named('save_time')] == ['Mari'] * 3 and len(s.named('signup')) == 1
-    assert not any(e['member'] for e in s.named('log_event')) and not s.named('usage_report')
+    assert not any(e['member'] for e in s.named('log_event')) and not s.named('is_admin')
     # Publishing still needs Google.
     s.save_local()
     s.page.reload()
@@ -654,24 +662,79 @@ def statistics(browser, html):
     s.page.wait_for_timeout(200)
     assert not s.named('log_event')
     s.close()
-    # Players see no button. An administrator sees the report.
-    s = Site(browser, html, signed_in=True)
-    s.page.goto(site)
-    s.page.wait_for_timeout(300)
-    expect(s.page.locator('#stats-open')).to_be_hidden()
-    one = dict(total=4, people=2, phone=1, member=0, night=2)
-    s.report = dict(accounts=3, players=2, courses=1, events=dict(visit=one, run=one), days=[dict(day='2026-12-27', visitors=2, runs=4, finishes=0)],
-                    played=[dict(name='<b>Glehn</b>', runs=4, people=2, finishes=0)])
-    s.page.reload()
-    s.page.click('#stats-open')
-    expect(s.page.locator('#report')).to_be_visible()
-    text = s.page.inner_text('#tables')
-    assert '<b>Glehn</b>\t4\t2\t0' in text and '2026-12-27\t2\t4\t0' in text, text
-    if os.environ.get('SHOT'):
-        s.page.screenshot(path=os.environ['SHOT'])
-    s.page.click('#report-close')
-    s.close()
     payload = kept
+
+
+def admin(browser, html):
+    # Only administrators see the link. The page explains itself to everyone else.
+    s = Site(browser, html)
+    s.page.goto(site + 'admin/')
+    expect(s.page.locator('#notice')).to_have_text('Sign in with Google on the map browser first, then come back.')
+    expect(s.page.locator('#page')).to_be_hidden()
+    assert not s.calls
+    s.close()
+    s = Site(browser, html, signed_in=True)
+    page = s.page
+    page.goto(site)
+    s.name('Forest')
+    page.wait_for_timeout(300)
+    expect(page.locator('#admin')).to_be_hidden()
+    page.goto(site + 'admin/')
+    expect(page.locator('#notice')).to_have_text('Only administrators can see this page.')
+    s.fail['usage_report'] = missing
+    page.reload()
+    expect(page.locator('#notice')).to_have_text('Run the current courses-owner.sql in Supabase first.')
+    s.fail.clear()
+    one = dict(total=40, people=12, phone=10, member=0, night=20)
+    days = [dict(day='2026-12-%02d' % d, visitors=d % 7, runs=d % 5 * 3, finishes=d % 5 * 2) for d in range(27, 5, -1)]
+    s.report = dict(today='2026-12-27', accounts=3, players=9, courses=2, events=dict(visit=one, run=one, finish={**one, 'total': 30}), days=days,
+                    played=[dict(course=forest, name='<b>Glehn</b>', runs=40, people=12, finishes=30, typical=312400)])
+    mine = dict(course=forest, title='Glehn', player=guest, runner='Rude', elapsed=1000, night=True, device='phone', light='night', saved='2026-12-27T10:00:00Z')
+    s.results = [mine, dict(mine, player=user['id'], runner='Mari', elapsed=300000, night=None, device='', light='', saved=None)]
+    s.public = [dict(s.public[0], id=v, name=v, distance=n) for v, n in (('Hard', 2400), ('Middle', 1500), ('Easy', 700))]
+    page.goto(site)
+    page.click('#admin')
+    expect(page.locator('#notice')).to_have_text('')
+    assert '<b>Glehn</b>\t40\t12\t30 (75%)\t5:12.4' in page.inner_text('#courses'), page.inner_text('#courses')
+    expect(page.locator('#charts svg').first.locator('rect')).to_have_count(30)
+    page.select_option('#period', '7')
+    expect(page.locator('#charts svg').first.locator('rect')).to_have_count(7)
+    assert s.named('usage_report')[-1] == dict(period=7)
+    if os.environ.get('SHOT'):
+        page.select_option('#period', '30')
+        page.wait_for_timeout(300)
+        page.screenshot(path=os.environ['SHOT'], full_page=True)
+    # Easier maps first, and the map browser follows.
+    expect(page.locator('#maps button').first).to_be_disabled()
+    expect(page.locator('#maps button').last).to_be_disabled()
+    names = page.locator('#maps span')
+    page.click('[aria-label="Move Easy up"]')
+    expect(names.nth(1)).to_contain_text('2. Easy')
+    expect(page.locator('[aria-label="Move Easy up"]')).to_be_focused()
+    page.keyboard.press('Enter')
+    expect(names.first).to_contain_text('1. Easy')
+    page.click('[aria-label="Move Hard down"]')
+    expect(names.last).to_contain_text('3. Hard')
+    assert s.named('admin_order_courses')[-1] == dict(ids=['Easy', 'Middle', 'Hard'])
+    s.fail['admin_order_courses'] = (400, dict(code='P0001', message='Only administrators can do this', details=None, hint=None))
+    page.click('[aria-label="Move Hard up"]')
+    expect(page.locator('#notice')).to_have_text('Only administrators can do this')
+    expect(names.last).to_contain_text('3. Hard')
+    page.fill('#find', 'rude')
+    expect(page.locator('#results tr')).to_have_count(2)
+    s.answer = 'Runner'
+    page.click('#results button:has-text("Rename")')
+    page.wait_for_timeout(200)
+    assert s.named('admin_rename_player') == [dict(player=guest, nickname='Runner')]
+    s.results = s.results[1:]
+    page.click('#results .delete')
+    expect(page.locator('#more')).to_have_text('No results.')
+    assert s.named('admin_delete_result') == [dict(course=forest, player=guest, device='phone', light='night')]
+    page.fill('#find', '')
+    s.fail['admin_delete_result'] = (400, dict(code='P0001', message='Only administrators can do this', details=None, hint=None))
+    page.click('#results .delete')
+    expect(page.locator('#notice')).to_have_text('Only administrators can do this')
+    s.close()
 
 
 def pending_details(browser, html):
@@ -734,9 +797,10 @@ with tempfile.TemporaryDirectory(dir=root / 'Builds') as folder, sync_playwright
                    env={**os.environ, 'SUPABASE_URL': 'https://backend.test',
                         'SUPABASE_PUBLISHABLE_KEY': 'test', 'GITHUB_SHA': '0123456789abcdef', 'HOME_FILE': str(home)})
     html = home.read_text(encoding='utf8')
+    admin_html = (home.parent / 'Admin.html').read_text(encoding='utf8')
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),
                                  args=['--enable-unsafe-swiftshader'])
-    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, analysis, devices, saving, statistics, pending_details:
+    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, analysis, devices, saving, statistics, admin, pending_details:
         test(browser, html)
         print(test.__name__, 'passed')
     browser.close()

@@ -27,8 +27,8 @@ builds and exported games never count anything.
 
 ## Stored with a saved time
 
-Saving a time needs only a name. The database stores the name, time, phone or
-computer, day or night, leg times, distance and the track run on the virtual map.
+Saving a time needs only a name. The database stores the name, time, when it
+was saved, phone or computer, day or night, leg times, distance and the track run on the virtual map.
 The browser remembers the name and the key of an anonymous account, which holds no
 e-mail address or profile. Later finishes in that browser are saved automatically.
 
@@ -47,7 +47,10 @@ its times.
 
 ## Reading the statistics
 
-An administrator sees **Statistics** at the top of the homepage. After running
+An administrator sees **Admin** at the top of the homepage. It opens a page with the
+statistics and the results, where a false time can be deleted and a rude name changed. It
+also sets the order of the maps.
+The database checks the account for every request. After running
 [courses-owner.sql](../deploy/courses-owner.sql), add yourself in the Supabase
 SQL editor with the e-mail address you sign in with:
 
