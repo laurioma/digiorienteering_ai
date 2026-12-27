@@ -1,11 +1,11 @@
 # Host Fieldwork
 
 [GitHub Pages](https://digiorienteering.net/) serves the
-map browser at the project root. Fieldwork lives at /studio/, the admin page at /admin/, and /play/ redirects home.
+map browser at the project root. Fieldwork lives at /studio/ and the admin page at /admin/.
 
 The [Pages workflow](../.github/workflows/pages.yml) runs the JavaScript and
 Python tests on pushes to main, builds Fieldwork and publishes the map browser, studio
-and redirect page. Use [Actions](https://github.com/laurioma/digiorienteering_ai/actions)
+and admin page. Use [Actions](https://github.com/laurioma/digiorienteering_ai/actions)
 to review or rerun a deployment. Select GitHub Actions as the Pages source.
 
 The default Nõmme sample is embedded. Other public map selections query
@@ -18,15 +18,12 @@ and course exports outside the public directory.
 ## Shared courses and best times
 
 Run [courses.sql](courses.sql) once in a new Supabase database, then
-[courses-owner.sql](courses-owner.sql). An existing database needs only
-courses-owner.sql, which is safe to run again. It adds unpublishing, nickname
-changes, day or night labels, and leg times, distance and track for each best time.
-It limits each account to 10 courses and 40 MB of encoded data. It also counts
+[courses-owner.sql](courses-owner.sql). The site needs both. Run courses-owner.sql
+again after every update of the file, before publishing the site: existing times are
+kept. It limits each account to 10 courses and 40 MB of encoded data. It also counts
 visits and runs, and holds what the admin page needs. See [privacy](../docs/privacy.md) for what is counted and how to see it.
-Run it again after every update of this file: existing times are kept.
 To change the limits, edit the `published>=10` and `40000000` check in
 `publish_course` and run the file again. Apply it before enabling sign-in.
-Until then the site works without the owner controls, account limits and leg comparison.
 
 Turn on **Allow anonymous sign-ins** under **Authentication**, **Sign In / Providers**,
 so players can save times with just a name. For publishing maps, enable
@@ -66,9 +63,3 @@ curl -fI http://127.0.0.1:8080/
 
 The container listens on loopback. Use an HTTPS reverse proxy for public
 access. Stop the service with `docker compose -f deploy/compose.yaml down`.
-
-## Optional Unity Web build
-
-Copy the exported `World.json` and `Map.png` into Unity's `Assets/Resources/` and rebuild Web. Copy the full clean build output into `deploy/public/unity/`, including `index.html`, `Build/` and template assets. Make directories traversable and files readable by the container user. Changing the standalone game does not update Unity.
-
-This example targets single-threaded builds, including gzip or Brotli with Unity's Decompression Fallback disabled. Serve Brotli over HTTPS. Confirm that a real build asset returns `Content-Type: application/wasm` and the matching `Content-Encoding: br` or `gzip` when compressed. Check the proxy preserves those headers and does not compress an already compressed response. Threaded Unity builds also need cross-origin isolation.

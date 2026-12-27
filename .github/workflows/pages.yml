@@ -34,14 +34,13 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://sxkxjdkxcenhxagwqdmu.supabase.co' }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_IeouWa3A_0nLIpnQbT3iqQ_Dq5i_lHR' }}
-      - name: Stage Fieldwork and redirect existing links
+      - name: Stage the site
         run: |
-          mkdir -p _site/studio _site/play _site/admin
+          mkdir -p _site/studio _site/admin
           cp Builds/Home.html _site/index.html
           cp Builds/Admin.html _site/admin/index.html
           cp Fieldwork.html _site/studio/index.html
           cp web/nomme-keskus.gz _site/studio/
-          cp deploy/redirect.html _site/play/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

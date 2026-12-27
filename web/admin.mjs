@@ -87,9 +87,7 @@ async function loadMaps(){
       };
       return select;
     };
-    // Databases without the current courses-owner.sql have no weather.
-    const looks=[choice('season','Season',['summer','autumn','winter'])];
-    if('weather' in m)looks.push(choice('weather','Weather',['sunny','cloudy']));
+    const looks=[choice('season','Season',['summer','autumn','winter']),choice('weather','Weather',['sunny','cloudy'])];
     return make('li',[image,make('span',[i+1+'. '+m.name,make('small',m.distance+' m · '+m.controls+' controls')]),...looks,up,down]);
   }));
 }
@@ -106,7 +104,7 @@ function showResults(){
         await rpc('admin_rename_player',{player:r.player,nickname});await loadResults();
       }),button('Delete','Delete '+what,async()=>{
         if(!confirm('Delete this time for good? '+what))return;
-        await rpc('admin_delete_result',{course:r.course,player:r.player,device:r.device,light:r.light,...r.version&&{version:r.version}});await loadResults();
+        await rpc('admin_delete_result',{course:r.course,player:r.player,device:r.device,light:r.light,version:r.version});await loadResults();
       },'delete')]];
   }));
   $('more').textContent=!found.length?'No results.':found.length>shown?'The newest '+shown+' of '+found.length+'. Search to find others.':'';

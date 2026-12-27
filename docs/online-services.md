@@ -132,22 +132,18 @@ adds the owner functions and publishing limits. The site calls these functions.
 | `admin_delete_result` | Administrator | Delete one result |
 | `admin_rename_player` | Administrator | Change the name on all times of a player |
 | `course_route` | Anyone | A shared track or the caller's own, found by course, nickname and time |
-| `my_track` | Signed-in player | The track of the own best run, for pages loaded before `course_route` existed |
 | `my_courses` | Signed-in player | IDs of the account's published courses |
 | `replace_course` | Course owner | Put a new version in the place of a published course. Refused if someone else replaced it meanwhile |
 | `unpublish_course` | Course owner | Delete the course and all its times |
 | `rename_runner` | Signed-in player | Change the nickname on all the account's times |
 
-An account can publish 10 courses and 40 MB of encoded data in total. If
-`my_courses` is missing (`PGRST202`), the site hides **Unpublish** and
-**Change name**. Everything else keeps working, without account limits.
+An account can publish 10 courses and 40 MB of encoded data in total. The
+site needs the current `courses-owner.sql`. Without it calls fail with `PGRST202`.
 
 `save_time` accepts splits only if they increase, end at the elapsed time and
 match the course's number of controls. Distance is limited to 2,000 km and the
 track to 100,000 characters. An unusable value is stored as empty and the time
-still counts. If the database lacks the newest version, the site retries without
-sharing, then without these values, then without day or night. If `course_splits` is missing, players
-see only their own legs.
+still counts.
 
 The track is gzip data in base64. Positions are in decimetres and times in
 tenths of a second, each stored as the difference from the previous point.
@@ -197,10 +193,9 @@ player completed a run legitimately.
 | Publishing limit reached | The account has 10 courses or would exceed 40 MB. Unpublish one first. |
 | Times have no Phone or Computer label | They were saved before `courses-owner.sql` was updated. They count only under **All devices**. |
 | Times have no Day or Night label | They were saved before `courses-owner.sql` was run. |
-| Only own legs are shown | Run the current `courses-owner.sql`. Other runners appear after they save a faster time. |
+| Could not find the function | Run the current `courses-owner.sql`. |
 | This map was changed or removed meanwhile | The map was replaced or unpublished elsewhere. Reload the page. |
 | No **Unpublish** or **Change name** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |
 | No **Admin** button | Run `courses-owner.sql`, [add your account](privacy.md#reading-the-statistics), sign in and reload. |
-| No weather list on the admin page | Run the current `courses-owner.sql`. |
-| The route of this run is not available | Run the current `courses-owner.sql`. Runs saved without a track have no route. |
+| The route of this run is not available | Runs saved without a track have no route. |
 | No times yet | A successful leaderboard query returned no scores for that course. |

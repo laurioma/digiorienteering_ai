@@ -1,4 +1,4 @@
--- Run after courses.sql. Safe to run again.
+-- Run after courses.sql, and again after every update of this file. Times are kept.
 -- Lets owners unpublish courses, lets players rename themselves, limits each
 -- account to 10 courses and 40 MB of encoded course data, and records whether
 -- a time was run by day or night, on a phone or a computer, with its split times, distance and track.
@@ -87,7 +87,6 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Null for everyone who is not an administrator. period: days up to and including today.
-drop function if exists public.usage_report();
 create or replace function public.usage_report(period int default 30) returns jsonb
 language sql stable security definer set search_path = '' as $$
   with recent as (select * from orienteering.usage u where u.day>(now() at time zone 'Europe/Tallinn')::date-least(greatest(period,1),366))
@@ -194,10 +193,7 @@ $$;
 
 -- on_device: only times from a phone or a computer. at_night: only night or day.
 -- Without them each player's best of all.
-drop function if exists public.course_scores(text);
-drop function if exists public.course_scores(text,text);
-drop function if exists public.course_scores(text,text,boolean);
-create function public.course_scores(course text,on_device text default null,at_night boolean default null)
+create or replace function public.course_scores(course text,on_device text default null,at_night boolean default null)
 returns table(runner text,elapsed int,night boolean,device text)
 language sql stable security definer set search_path = '' as $$
   select b.runner,b.elapsed,b.night,b.device from (select distinct on (t.player) t.*
@@ -216,14 +212,8 @@ alter table orienteering.times
   add column if not exists track text,
   add column if not exists shared boolean not null default false,
   add column if not exists saved timestamptz;
--- Hiding routes existed for a short while.
-drop function if exists public.share_route(text,boolean);
-drop table if exists orienteering.route_choices;
 
-drop function if exists public.course_splits(text);
-drop function if exists public.course_splits(text,text);
-drop function if exists public.course_splits(text,text,boolean);
-create function public.course_splits(course text,on_device text default null,at_night boolean default null)
+create or replace function public.course_splits(course text,on_device text default null,at_night boolean default null)
 returns table(runner text,elapsed int,splits int[],distance int,night boolean,mine boolean,shared boolean,device text)
 language sql stable security definer set search_path = '' as $$
   -- shared is null for a run without a track.
@@ -236,13 +226,7 @@ language sql stable security definer set search_path = '' as $$
   order by b.elapsed,b.runner limit 500;
 $$;
 
--- For pages loaded before course_route existed.
-create or replace function public.my_track(course text) returns text
-language sql stable security definer set search_path = '' as $$
-  select t.track from orienteering.times t where t.map_id=course and t.player=auth.uid()
-  order by t.elapsed limit 1;
-$$;
-
+drop function if exists public.my_track(text);
 -- A shared track or the caller's own, found by what the leaderboard shows.
 create or replace function public.course_route(course text,runner text,elapsed int) returns text
 language sql stable security definer set search_path = '' as $$
@@ -316,11 +300,7 @@ end;
 $$;
 
 -- Only one version may exist, or calls with fewer arguments become ambiguous.
--- The defaults keep pages loaded before these changes working.
-drop function if exists public.save_time(text,int,text);
-drop function if exists public.save_time(text,int,text,boolean);
-drop function if exists public.save_time(text,int,text,boolean,int[],int,text);
-drop function if exists public.save_time(text,int,text,boolean,int[],int,text,boolean);
+-- The defaults keep pages loaded before a change working.
 drop function if exists public.save_time(text,int,text,boolean,int[],int,text,boolean,text);
 -- share: the page has told the player that others can see the route. version: the version of
 -- the course that was run. It can be replaced during a run.
@@ -385,8 +365,8 @@ revoke all on function public.admin_set_season(text,text),public.admin_set_weath
   from public,anon,authenticated;
 grant execute on function public.admin_set_season(text,text),public.admin_set_weather(text,text),public.admin_order_courses(text[]),public.admin_results(),public.admin_delete_result(text,uuid,text,text,int),public.admin_rename_player(uuid,text)
   to authenticated;
-revoke all on function public.my_courses(),public.my_nickname(),public.my_track(text),public.unpublish_course(text),public.rename_runner(text),
+revoke all on function public.my_courses(),public.my_nickname(),public.unpublish_course(text),public.rename_runner(text),
   public.publish_course(text,text,int,int,text,text),public.replace_course(text,text,int,int,text,text,int,boolean) from public,anon,authenticated;
-grant execute on function public.my_courses(),public.my_nickname(),public.my_track(text),public.unpublish_course(text),public.rename_runner(text),
+grant execute on function public.my_courses(),public.my_nickname(),public.unpublish_course(text),public.rename_runner(text),
   public.publish_course(text,text,int,int,text,text),public.replace_course(text,text,int,int,text,text,int,boolean) to authenticated;
 commit;

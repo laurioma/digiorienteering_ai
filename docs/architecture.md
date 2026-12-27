@@ -39,7 +39,7 @@ flowchart LR
 | Seasons, weather, sky, light and sound | [look.mjs](../web/look.mjs), [sky.mjs](../web/sky.mjs), [night.mjs](../web/night.mjs), [sound.mjs](../web/sound.mjs) |
 | Record the track, compare leg times | [track.mjs](../web/track.mjs), [splits.mjs](../web/splits.mjs), [review.mjs](../web/review.mjs) |
 | Local HTTP routes and optional Python queries | [serve.mjs](../web/serve.mjs), [estonia.py](../tools/estonia.py) |
-| Database access and deployment | [courses.sql](../deploy/courses.sql), [hosting guide](../deploy/README.md) |
+| Database access and deployment | [courses.sql](../deploy/courses.sql), [courses-owner.sql](../deploy/courses-owner.sql), [hosting guide](../deploy/README.md) |
 
 ## What survives editing
 
@@ -48,13 +48,11 @@ flowchart LR
 | Save map | Compressed world and navigation image plus thumbnail and course metadata in this browser | Play again locally |
 | Export session | Version 2 JSON with area, extract, survey, survey choice, course, season and weather | Resume editing or transfer between devices |
 | Export browser game | Standalone HTML with a bundled runner, world and navigation sheet | Play a fixed course offline |
-| Export Unity ZIP | Map.png and World.json | Load into the separate Unity client |
 | Publish map | Public playable snapshot with a stable course ID | Share a course and its leaderboard |
 
 Keep an editable session before changing areas or publishing. Publishing removes
 the local snapshot after the server accepts it. **Open session** restores a
-session as saved and never fetches survey data. Image layers in older version 2
-sessions are ignored.
+session as saved and never fetches survey data.
 
 ## Build and release
 
@@ -71,7 +69,6 @@ commit and date, or "local build".
 | `/admin/` | `Builds/Admin.html` generated during the build |
 | `/studio/` | `Fieldwork.html` |
 | `/studio/nomme-keskus.gz` | On-demand regional survey |
-| `/play/` | Legacy redirect to the homepage on Pages |
 
 The hosted site runs without a Node or Python server. The local server adds
 OSM proxying and extraction from the prepared survey files. Keep paths relative so the

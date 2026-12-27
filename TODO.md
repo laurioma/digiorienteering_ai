@@ -51,8 +51,6 @@ for the release checklist.
   tuning distance culling, instancing or level of detail.
 - [ ] Test speed with about 70,000 trees, heat, starting quality level and night brightness on real phones.
 - [ ] Make the purple course easier to see over housing on 2 km maps.
-- [ ] Rebuild and test the Unity 6 client separately. Document remaining
-  differences in rendering, collision handling and navigation controls.
 
 ## Ideas, not decided
 
@@ -99,12 +97,11 @@ for the release checklist.
 - [x] Visit and run statistics without cookies or identifiers ([privacy](docs/privacy.md)).
 - [x] Published version at the bottom of the homepage and Fieldwork.
 - [x] Map browser homepage, Fieldwork under `/studio/`, local snapshots,
-  editable sessions, standalone HTML and Unity exports. Navigation image import was
-  removed. Courses use OSM and external survey data.
+  editable sessions, standalone HTML export. Courses use OSM and external survey data.
 - [x] OSM base, optional Estonian surveys, embedded Nõmme sample and hosted
-  Nõmme keskus terrain. Retired Pine Ridge and Harku demo entry points.
+  Nõmme keskus terrain.
 - [x] Guest runs, visible START flag, ordered automatic punches, always-visible
-  compass and terrain-dependent running. The bearing tool was removed for now.
+  compass and terrain-dependent running.
 - [x] Phase 1 initial implementation — road surfaces, stairs, vegetation,
   street furniture, gates, poles, pylons and wires ([2c350e5](https://github.com/laurioma/digiorienteering_ai/commit/2c350e5)).
 - [x] Phase 2 initial implementation — building details, walls, fences,

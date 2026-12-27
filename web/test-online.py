@@ -19,7 +19,7 @@ session = dict(access_token='test', refresh_token='test', token_type='bearer',
 
 guest = '55555555-5555-4555-8555-555555555555'
 
-world = dict(name='Mine', width=100, height=100, spawn=dict(x=50, z=50), controls=[dict(x=50, z=90)], flatByChoice=True,
+world = dict(name='Mine', width=100, height=100, spawn=dict(x=50, z=50), controls=[dict(x=50, z=90)],
              features=[], trees=[], buildings=[], fences=[], landmarks=[], fixtures=[], details=[])
 png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII='
 local = dict(id='mine', name='Mine', distance=40, controls=0, thumb='', created=1,
@@ -185,20 +185,6 @@ def shared_link(browser, html):
     s.close()
 
 
-def before_owner_sql(browser, html):
-    s = Site(browser, html, signed_in=True)
-    s.fail['my_courses'] = (404, dict(code='PGRST202', message='Could not find the function', details=None, hint=None))
-    with s.page.expect_response('**/my_courses'):
-        s.page.goto(site + '?map=' + forest)
-    s.name('Forest')
-    expect(s.page.locator('#login')).to_have_text('Sign out')
-    s.page.wait_for_timeout(200)
-    for control in '#unpublish', '#rename', '#publish':
-        expect(s.page.locator(control)).to_be_hidden()
-    expect(s.page.locator('#notice')).to_have_text('')
-    s.close()
-
-
 def unpublish(browser, html):
     s = Site(browser, html, signed_in=True)
     page = s.page
@@ -298,14 +284,6 @@ def day_and_night(browser, html):
                 dict(runner='Early', elapsed=7000)]
     s.page.goto(site)
     expect(s.page.locator('#board small')).to_have_text(['☾ Night', '☀ Day', ''])
-    # An older database rejects the extra argument. The time must still be saved.
-    s.fail['save_time'] = (404, dict(code='PGRST202', message='Could not find the function', details=None, hint=None))
-    s.page.evaluate("id=>{localStorage.setItem('runner:'+id,'Mari')}", user['id'])
-    s.page.evaluate("id=>sessionStorage.setItem('finish:/',JSON.stringify({id,elapsed:5000,night:false,when:Date.now()}))", forest)
-    s.page.reload()
-    expect(s.page.locator('#notice')).to_contain_text('Could not find')
-    first, second = s.named('save_time')
-    assert first['night'] is False and 'night' not in second and second['milliseconds'] == 5000
     s.close()
 
 
@@ -336,7 +314,7 @@ def pending_finish(browser, html):
     s.page.evaluate("localStorage.setItem('runner-name:/','Mari')")
     s.page.reload()
     expect(s.page.locator('#hint')).to_have_text('Personal best · 0:05.000 · Saved as Mari.')
-    assert s.named('save_time') == [dict(course=forest, milliseconds=5000, nickname='Mari', night=True)]
+    assert s.named('save_time') == [dict(course=forest, milliseconds=5000, nickname='Mari', night=True, share=True)]
     assert s.page.evaluate("sessionStorage.getItem('finish:/')") is None
     s.close()
 
@@ -393,29 +371,6 @@ def splits(browser, html):
     expect(page.locator('#finish')).to_have_text('Your time · 1:00.500')
     expect(page.locator('#splits')).to_be_hidden()
     expect(page.locator('#result-map')).to_be_hidden()
-    s.close()
-
-    # Without the database update the time is saved as before and own legs remain.
-    s = Site(browser, html, signed_in=True)
-    page = s.page
-    s.fail['course_splits'] = missing
-    page.goto(site)
-    expect(page.locator('#login')).to_have_text('Sign out')
-    page.evaluate("id=>localStorage.setItem('runner:'+id,'Mari')", user['id'])
-    reply = s.reply
-    def old(route, name):
-        if name == 'save_time':
-            s.fail.pop(name, None)
-            if set(s.calls[-1][1]) - {'course', 'milliseconds', 'nickname'}:
-                s.fail[name] = missing
-        reply(route, name)
-    s.reply = old
-    finish(page, **run)
-    expect(page.locator('#hint')).to_have_text('Personal best · 1:00.500 · Saved as Mari.')
-    assert [len(c) for c in s.named('save_time')] == [8, 7, 4, 3]
-    assert table(page)[0] == ['Control', 'Leg', 'Time'] and len(table(page)) == 6
-    expect(page.locator('#rival')).to_have_text('')
-    expect(page.locator('#notice')).to_have_text('')
     s.close()
 
     # After saving, the player's stored run is the current one. Later visits show it.
@@ -523,11 +478,6 @@ def analysis(browser, html):
     expect(s.page.locator('#review-note')).to_have_text('The route of Mari is not public. It was saved before routes were shared.')
     expect(s.page.locator('#review-track .other')).to_have_count(0)
     s.page.click('#review-close')
-    # Without the database update everything but the route still works.
-    s.fail['course_route'] = missing
-    s.page.click('#analyse')
-    expect(s.page.locator('#review-note')).to_have_text('The route of this run is not available. The route of Mari is not public. It was saved before routes were shared.')
-    assert len(rows(s.page)[0]) == 9
     s.close()
     payload = kept
 
@@ -622,11 +572,6 @@ def devices(browser, html):
     page.select_option('#light', '')
     page.select_option('#device', '')
     expect(page.locator('#board > button')).to_have_count(3)
-    # An older database has one board only.
-    s.fail['course_scores'] = s.fail['course_splits'] = missing
-    page.select_option('#device', 'phone')
-    expect(page.locator('#message')).to_have_text('Separate times are not available yet.')
-    expect(page.locator('#notice')).to_have_text('')
     s.close()
     payload = kept
 
@@ -733,9 +678,8 @@ def saving(browser, html):
     s.page.click('#submit')
     expect(s.page.locator('#hint')).to_contain_text('Personal best · 0:50.000')
     s.close()
-    # A first run, on a database without my_nickname: asked once, then remembered.
+    # A first run: asked once, then remembered.
     s = Site(browser, html, signed_in=True)
-    s.fail['my_nickname'] = (404, dict(code='PGRST202', message='Could not find the function', details=None, hint=None))
     s.page.goto(site)
     expect(s.page.locator('#unpublish')).to_be_visible()
     for elapsed in 61234, 60000:
@@ -832,7 +776,7 @@ def admin(browser, html):
     days = [dict(day='2026-12-%02d' % d, visitors=d % 7, runs=d % 5 * 3, finishes=d % 5 * 2) for d in range(27, 5, -1)]
     s.report = dict(today='2026-12-27', accounts=3, players=9, courses=2, events=dict(visit=one, run=one, finish={**one, 'total': 30}), days=days,
                     played=[dict(course=forest, name='<b>Glehn</b>', runs=40, people=12, finishes=30, typical=312400)])
-    mine = dict(course=forest, title='Glehn', player=guest, runner='Rude', elapsed=1000, night=True, device='phone', light='night', saved='2026-12-27T10:00:00Z')
+    mine = dict(course=forest, title='Glehn', player=guest, runner='Rude', elapsed=1000, night=True, device='phone', light='night', saved='2026-12-27T10:00:00Z', version=2)
     s.results = [mine, dict(mine, player=user['id'], runner='Mari', elapsed=300000, night=None, device='', light='', saved=None)]
     s.public = [dict(s.public[0], id=v, name=v, distance=n) for v, n in (('Hard', 2400), ('Middle', 1500), ('Easy', 700))]
     page.goto(site)
@@ -848,11 +792,6 @@ def admin(browser, html):
         page.wait_for_timeout(300)
         page.screenshot(path=os.environ['SHOT'], full_page=True)
     # The season of a published map. A refused change goes back.
-    # An older database has no weather to set.
-    expect(page.locator('[aria-label="Weather of Easy"]')).to_have_count(0)
-    for c in s.public:
-        c['weather'] = None
-    page.reload()
     page.select_option('[aria-label="Weather of Easy"]', 'cloudy')
     expect(page.locator('[aria-label="Weather of Easy"]')).to_be_enabled()
     assert s.named('admin_set_weather') == [dict(course='Easy', weather='cloudy')]
@@ -892,7 +831,7 @@ def admin(browser, html):
     s.results = s.results[1:]
     page.click('#results .delete')
     expect(page.locator('#more')).to_have_text('No results.')
-    assert s.named('admin_delete_result') == [dict(course=forest, player=guest, device='phone', light='night')]
+    assert s.named('admin_delete_result') == [dict(course=forest, player=guest, device='phone', light='night', version=2)]
     page.fill('#find', '')
     s.fail['admin_delete_result'] = (400, dict(code='P0001', message='Only administrators can do this', details=None, hint=None))
     page.click('#results .delete')
@@ -963,7 +902,7 @@ with tempfile.TemporaryDirectory(dir=root / 'Builds') as folder, sync_playwright
     admin_html = (home.parent / 'Admin.html').read_text(encoding='utf8')
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),
                                  args=['--enable-unsafe-swiftshader'])
-    for test in hung_backend, shared_link, before_owner_sql, unpublish, updating, day_and_night, nickname, pending_finish, splits, analysis, picking, devices, saving, statistics, admin, pending_details:
+    for test in hung_backend, shared_link, unpublish, updating, day_and_night, nickname, pending_finish, splits, analysis, picking, devices, saving, statistics, admin, pending_details:
         test(browser, html)
         print(test.__name__, 'passed')
     browser.close()

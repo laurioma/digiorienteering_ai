@@ -1,4 +1,5 @@
--- Run once in a new Supabase project. Only the RPCs expose data.
+-- Run once in a new Supabase project, then run courses-owner.sql, which adds the other
+-- functions. Only functions expose data.
 begin;
 create schema orienteering;
 revoke all on schema orienteering from public, anon, authenticated;
@@ -22,56 +23,10 @@ create table orienteering.times (
 alter table orienteering.courses enable row level security;
 alter table orienteering.times enable row level security;
 
-create function public.course_list()
-returns table(id text,name text,distance int,controls int,thumb text)
-language sql stable security definer set search_path = '' as $$
-  select id,name,distance,controls,thumb from orienteering.courses
-  where owner_id is not null order by created desc;
-$$;
-
 create function public.course_data(course text) returns text
 language sql stable security definer set search_path = '' as $$
   select payload from orienteering.courses where id=course;
 $$;
 
-create function public.course_scores(course text) returns table(runner text,elapsed int)
-language sql stable security definer set search_path = '' as $$
-  select runner,elapsed from orienteering.times where map_id=course
-  order by elapsed,runner limit 50;
-$$;
-
-create function public.publish_course(course text,title text,metres int,flags int,preview text,content text)
-returns void language plpgsql security definer set search_path = '' as $$
-begin
-  if auth.uid() is null or (auth.jwt()->'app_metadata'->>'provider') is distinct from 'google' then
-    raise exception 'Sign in with Google';
-  end if;
-  if course::uuid::text <> course or preview is null or content is null
-    or metres is null or flags is null or length(content)<20 then
-    raise exception 'Invalid map';
-  end if;
-  insert into orienteering.courses(id,owner_id,name,distance,controls,thumb,payload)
-  values(course,auth.uid(),trim(title),metres,flags,preview,content);
-end;
-$$;
-
-create function public.save_time(course text,milliseconds int,nickname text)
-returns int language plpgsql security definer set search_path = '' as $$
-declare best int;
-begin
-  if auth.uid() is null or (auth.jwt()->'app_metadata'->>'provider') is distinct from 'google' then
-    raise exception 'Sign in with Google';
-  end if;
-  insert into orienteering.times as t(map_id,player,runner,elapsed)
-  values(course,auth.uid(),trim(nickname),milliseconds)
-  on conflict(map_id,player) do update
-    set elapsed=least(t.elapsed,excluded.elapsed),runner=excluded.runner
-  returning elapsed into best;
-  return best;
-end;
-$$;
-
-revoke all on function public.publish_course(text,text,int,int,text,text),public.save_time(text,int,text) from public,anon,authenticated;
-grant execute on function public.publish_course(text,text,int,int,text,text),public.save_time(text,int,text) to authenticated;
-grant execute on function public.course_list(),public.course_scores(text),public.course_data(text) to anon,authenticated;
+grant execute on function public.course_data(text) to anon,authenticated;
 commit;

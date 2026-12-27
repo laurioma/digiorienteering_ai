@@ -6,7 +6,6 @@ import re
 import struct
 from pathlib import Path
 import tempfile
-from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
 
@@ -39,20 +38,23 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
             page.click('#'+button)
         download.value.save_as(tmp/name)
 
-    save('unity', 'original.zip')
     page.set_input_files('#file', {'name':'course.png','mimeType':'image/png','buffer':b'image'})
     page.wait_for_selector('#status.error:has-text(".fieldwork")')
-    with ZipFile(tmp/'original.zip') as a:
-        world = json.loads(a.read('World.json'))
-        assert world['sources'] == ['OpenStreetMap','Geo3D · DTM · ETAK']
-        assert len(world['trees']) > 3000
-        assert world['elevation']['cols'] == 501
-        assert max(world['elevation']['values']) - min(world['elevation']['values']) > 30
-        assert world['fences'] and world['buildings'][0]['faces']
-        assert {'bench','waste_basket'} <= {p['kind'] for p in world['fixtures']}
-        assert {'paved','trail','steps'} <= {p.get('surface') for p in world['features']}
-        assert world['features'] and world['buildings']
-        assert 0 in world['land']['values']
+    def exported(name):
+        save('browser',name)
+        page_text = (tmp/name).read_text(encoding='utf8')
+        return (json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>',page_text,re.S)[1]),
+                re.search(r'data:image/png;base64,([A-Za-z0-9+/=]+)',page_text)[1])
+    world = exported('original.html')[0]
+    assert world['sources'] == ['OpenStreetMap','Geo3D · DTM · ETAK']
+    assert len(world['trees']) > 3000
+    assert world['elevation']['cols'] == 501
+    assert max(world['elevation']['values']) - min(world['elevation']['values']) > 30
+    assert world['fences'] and world['buildings'][0]['faces']
+    assert {'bench','waste_basket'} <= {p['kind'] for p in world['fixtures']}
+    assert {'paved','trail','steps'} <= {p.get('surface') for p in world['features']}
+    assert world['features'] and world['buildings']
+    assert 0 in world['land']['values']
 
     page.click('#play')
     preview = page.frame_locator('#game')
@@ -84,22 +86,17 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     assert saved['season'] == 'winter' and '"season":"winter"' in (tmp/'run.html').read_text(encoding='utf8')
     assert saved['version'] == 2 and not {'image','active'} & saved.keys()
 
-    def exported(name):
-        save('unity',name)
-        with ZipFile(tmp/name) as archive:
-            return json.loads(archive.read('World.json')), archive.read('Map.png')
-
     # Change the course first so each check proves that the file was loaded.
     # Opening clears the undo history, which also marks the end of loading.
     def change():
         page.click('#suggest')
         assert page.is_enabled('#undo')
     opened = '#undo:disabled'
-    original = exported('a-map.zip')
+    original = exported('a-map.html')
     world = original[0]
     assert len(world['controls']) == 2
     change()
-    assert exported('changed.zip')[0] != world
+    assert exported('changed.html')[0] != world
     page.focus('#openSession')
     with page.expect_file_chooser() as chooser:
         page.keyboard.press('Enter')
@@ -108,7 +105,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     chooser.value.set_files(tmp/'edit.fieldwork')
     page.wait_for_selector(opened)
     assert page.input_value('#season') == 'winter' and page.input_value('#weather') == 'cloudy'
-    assert exported('b.zip') == original
+    assert exported('b.html') == original
 
     change()
     page.evaluate('''text => {
@@ -117,7 +114,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
         document.dispatchEvent(new DragEvent('drop', {dataTransfer: files, cancelable: true}));
     }''', json.dumps(saved))
     page.wait_for_selector(opened)
-    assert exported('dropped.zip') == original
+    assert exported('dropped.html') == original
 
     page.mouse.click(900,400)
     assert page.is_disabled('#undo')
@@ -126,19 +123,10 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     page.mouse.move(940,430,steps=4)
     page.mouse.up()
     assert page.is_enabled('#undo')
-    assert exported('dragged.zip')[0] != world
+    assert exported('dragged.html')[0] != world
     page.click('#undo')
     assert page.is_disabled('#undo')
-    assert exported('undone.zip') == original
-
-    change()
-    old = {k:v for k,v in saved.items() if k != 'useSurvey'}
-    old.update(active=True, image={'name':'old.png','url':'data:image/png;base64,AAAA',
-                                   'transform':{'x':0,'y':0,'angle':15,'scale':100}})
-    (tmp/'old.fieldwork').write_text(json.dumps(old),encoding='utf8')
-    page.set_input_files('#file', tmp/'old.fieldwork')
-    page.wait_for_selector('#status:has-text("no longer supported")')
-    assert exported('old.zip') == original
+    assert exported('undone.html') == original
 
     page.route('https://overpass-api.de/**', lambda route: route.fulfill(path=root/'web'/'nomme.json',
         content_type='application/json', headers={'Access-Control-Allow-Origin':'*'}))
@@ -150,13 +138,13 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     save('session','flat.fieldwork')
     flat = json.loads((tmp/'flat.fieldwork').read_text(encoding='utf8'))
     assert flat['survey'] is None and flat['useSurvey'] is False
-    flat_export = exported('flat.zip')
-    assert flat_export[0]['flatByChoice'] and flat_export[0]['sources'] == ['OpenStreetMap']
+    flat_export = exported('flat.html')
+    assert not flat_export[0].get('elevation') and flat_export[0]['sources'] == ['OpenStreetMap']
     page.set_input_files('#file', tmp/'edit.fieldwork')
     page.wait_for_selector('#source:has-text("survey")')
     page.set_input_files('#file', tmp/'flat.fieldwork')
     page.wait_for_selector('#source:not(:has-text("survey"))')
-    assert exported('flat-again.zip') == flat_export
+    assert exported('flat-again.html') == flat_export
 
     # Route check: demo buildings, seen from the editor. The markers never reach the exported map.
     page.set_input_files('#file', tmp/'edit.fieldwork')
@@ -170,7 +158,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     page.set_input_files('#file', {'name':'inside.fieldwork','mimeType':'application/json','buffer':json.dumps(inside).encode()})
     page.wait_for_selector('#route li:has-text("Control 1")')
     assert 'inside a building' in page.inner_text('#route')
-    assert exported('inside.zip')[1] == exported('inside-again.zip')[1]
+    assert exported('inside.html')[1] == exported('inside-again.html')[1]
 
     # A routed HTTP origin exercises hosted requests without contacting any service.
     hosted = browser.new_page(viewport={'width': 1380, 'height': 910})

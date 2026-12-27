@@ -1,4 +1,4 @@
-"""Generate shared Unity resources and a portable browser field test."""
+"""Turn an OCAD 9 map into a standalone browser game."""
 import argparse
 import base64
 import io
@@ -81,8 +81,7 @@ def populate(w):
 def build():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ocd",type=Path)
-    parser.add_argument("--out",type=Path,default=ROOT/"Builds/imported")
-    parser.add_argument("--html",type=Path)
+    parser.add_argument("--html",type=Path,default=ROOT/"Builds/imported.html")
     parser.add_argument("--heights",type=Path,help="Prealigned .npy elevation grid in metres, row 0 south")
     args = parser.parse_args()
     from cartography import render
@@ -100,15 +99,12 @@ def build():
     data = json.dumps(w,allow_nan=False,separators=(',',':'))
     buf = io.BytesIO()
     render(w).save(buf,format="PNG")
-    args.out.mkdir(exist_ok=True,parents=True)
-    (args.out/'World.json').write_text(data,encoding='utf8')
-    (args.out/'Map.png').write_bytes(buf.getvalue())
-    if args.html:
-        web = ROOT/'web'
-        page = (web/'index.html').read_text(encoding="utf8")
-        page = page.replace('__BUNDLE__',(web/'preview.bundle.js').read_text(encoding='utf8'))
-        page = page.replace('__PNG__',base64.b64encode(buf.getvalue()).decode())
-        args.html.write_text(page.replace('__WORLD__',data.replace('<',r'\u003c')),encoding="utf8")
+    web = ROOT/'web'
+    page = (web/'index.html').read_text(encoding="utf8")
+    page = page.replace('__BUNDLE__',(web/'preview.bundle.js').read_text(encoding='utf8'))
+    page = page.replace('__PNG__',base64.b64encode(buf.getvalue()).decode())
+    args.html.parent.mkdir(exist_ok=True,parents=True)
+    args.html.write_text(page.replace('__WORLD__',data.replace('<',r'\u003c')),encoding="utf8")
     print(w['name'],len(w['features']),'features,',len(w['trees']),'trees,',len(w['controls']),'controls')
 
 

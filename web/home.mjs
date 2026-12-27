@@ -1,5 +1,4 @@
 import {createClient} from '@supabase/supabase-js';
-import {hostedSurvey} from './keskus.mjs';
 import {listMaps,saveMap,removeMap,pack,unpack,updateKey} from './library.mjs';
 import {trackPath,readTrack} from './track.mjs';
 import {showReview} from './review.mjs';
@@ -19,9 +18,8 @@ let maps=[],selected,frame,user,attempt,running,starting,runningMap,runningVersi
 // Runs with leg times and the leaderboard's fastest time, each for one course. Rows are null until loaded.
 let runs,fastest;
 // touched: the player chose something, so late online results must not move the selection.
-// managed: the database has the owner functions from deploy/courses-owner.sql.
 // waiting: the online list may still arrive. Unlike loading, it also ends on failure.
-let touched=false,loading=!!db,waiting=!!db,managed=false;
+let touched=false,loading=!!db,waiting=!!db;
 function error(e){$('notice').textContent=e.message||String(e)}
 async function rpc(name,args={}){
   const {data,error}=await db.rpc(name,args);
@@ -69,7 +67,7 @@ function render(id){
   leaderboard(m).catch(error);
 }
 function showActions(){
-  const m=selected,owned=managed&&!!m?.mine;
+  const m=selected,owned=!!m?.mine;
   $('actions').hidden=!m?.created&&!owned;
   $('publish').hidden=!db||!m?.created;
   $('publish').textContent=m&&replaced(m)?'Replace published map':'Publish map';
@@ -102,13 +100,7 @@ async function leaderboard(m,again){
   $('message').textContent=m.created?'Private course. Publish to enable shared scores.':!db?'Online scores are currently unavailable.':'Loading times…';
   $('device').hidden=$('light').hidden=!!m.created||!db;
   if(m.created||!db)return;
-  const on=board;
-  let rows;
-  try{rows=await rpc('course_scores',asked(m))}catch(e){
-    if(on==='/'||e.code!=='PGRST202')throw e;
-    if(m===selected&&on===board)$('message').textContent='Separate times are not available yet.';
-    return;
-  }
+  const on=board,rows=await rpc('course_scores',asked(m));
   if(m!==selected||on!==board)return;
   fastest={id:m.id,board,elapsed:rows[0]?.elapsed};showSplits();
   $('message').textContent=rows.length?'Fastest 50 runners. Choose one to see the legs and the route.':['No times',conditions(wantedDevice(),wantedLight()?wantedLight()==='night':null),'yet. Be the first to finish.'].filter(Boolean).join(' ');
@@ -137,8 +129,6 @@ async function loadRuns(m,again,wanted){
     next.rows=rows||[];
     if(selected?.id===m.id){showSplits();if($('review').open)refresh()}
   }catch(e){
-    // Without courses-owner.sql there is nothing to compare with.
-    if(e.code==='PGRST202')return;
     if(runs===next)runs=before;
     throw e;
   }
@@ -188,7 +178,7 @@ async function analyse(picked){
     if(fresh&&resultMap?.id===m.id){course=resultMap;points=resultMap.track}
     else{
       const [sheet,track]=await Promise.all([coursePayload(m).then(unpack),fresh?run.track:
-        rpc('course_route',{course:m.id,runner:run.runner,elapsed:run.elapsed}).catch(e=>{if(e.code!=='PGRST202')throw e})]);
+        rpc('course_route',{course:m.id,runner:run.runner,elapsed:run.elapsed})]);
       course=sheetOf(sheet);
       if(track)points=readTrack(track,course,run.elapsed);
     }
@@ -268,24 +258,10 @@ function keepPending(a){
 }
 async function saveTime(a,nickname){
   // The version tells which forest was run. The course may have been replaced meanwhile.
-  const {id,elapsed,night,splits,distance,track,version}=a,run={course:id,milliseconds:elapsed,nickname,...version&&{version}};
-  // Databases without the current courses-owner.sql cannot store the leg times, or day and night.
-  const calls=[{...run,night:night??null},run],more=!!splits||distance!=null||!!track;
-  // Devices, day and night keep separate bests. share says that the page told the player who sees the route.
-  if(more){
-    const full={...calls[0],splits,distance,track};
-    calls.unshift({...full,share:true,...a.device&&{device:a.device}},full);
-  }
-  for(const [i,args] of calls.entries())try{
-    a.saved=await rpc('save_time',args);
-    a.stored=more&&i<2&&!!splits&&!!track&&a.saved===elapsed;
-    return;
-  }catch(e){if(e.code!=='PGRST202'||args===run)throw e}
-}
-// A nickname used on another device comes from the player's saved times.
-async function knownNickname(){
-  try{return await rpc('my_nickname')}
-  catch(e){if(e.code!=='PGRST202')throw e}
+  const {id,elapsed,night,splits,distance,track,device,version}=a;
+  // share: the page told the player who sees the route.
+  a.saved=await rpc('save_time',{course:id,milliseconds:elapsed,nickname,night,splits,distance,track,device,version,share:true});
+  a.stored=!!splits&&!!track&&a.saved===elapsed;
 }
 function rememberName(nickname){
   localStorage.setItem('runner:'+user.id,nickname);localStorage.setItem(nameKey,nickname);
@@ -305,7 +281,8 @@ function askName(a){
 async function submit(){
   const a=attempt;
   if(!a||selected.id!==a.id||selected.created||a.saved)return;
-  const nickname=user&&(localStorage.getItem('runner:'+user.id)||await knownNickname())||localStorage.getItem(nameKey);
+  // A name used on another device comes from the player's saved times.
+  const nickname=user&&(localStorage.getItem('runner:'+user.id)||await rpc('my_nickname'))||localStorage.getItem(nameKey);
   if(!nickname)return askName(a);
   if(!user&&!await startGuest(a))return;
   await saveTime(a,nickname);
@@ -471,18 +448,6 @@ $('run').onclick=async()=>{
     // An administrator can change the season and weather of a published course.
     if(m.season)world.season=m.season;
     if(m.weather)world.weather=m.weather;
-    // Older hosted saves only stored OSM. Repair the playable copy, keeping the
-    // original artwork, control coordinates and stored snapshot intact.
-    if(!world.elevation&&!world.flatByChoice&&world.centre){
-      const pack=await hostedSurvey(world.centre);
-      if(stale())return;
-      if(pack){
-        const n=Math.sqrt(pack.cm.length);
-        world.elevation={cols:n,rows:n,values:pack.cm.map(v=>v/100)};
-        world.credits+=' · Maa- ja Ruumiamet · DTM, Geo3D';
-        if(pack.trees.length)world.trees=pack.trees.map(([x,z,height,crown,conifer,year])=>({x,z,height,crown,conifer:!!conifer,year}));
-      }
-    }
     if(!/^[a-zA-Z0-9+/]+=*$/.test(image))throw Error('Invalid map image');
     frame=document.createElement('iframe');frame.title=m.name;
     frame.setAttribute('sandbox','allow-scripts allow-pointer-lock');
@@ -520,17 +485,12 @@ window.addEventListener('message',e=>{
   settleRun();
 });
 async function loadOwned(){
-  try{
-    const mine=await rpc('my_courses');
-    for(const m of maps)m.mine||=!m.created&&mine.some(o=>o.id===m.id);
-    managed=true;$('rename').hidden=false;showActions();
-  }catch(e){if(e.code!=='PGRST202')throw e}
+  const mine=await rpc('my_courses');
+  for(const m of maps)m.mine||=!m.created&&mine.some(o=>o.id===m.id);
+  $('rename').hidden=false;showActions();
 }
 // Only administrators get a link to the admin page, which checks again.
-async function loadAdmin(){
-  try{$('admin').hidden=!await rpc('is_admin')}
-  catch(e){if(e.code!=='PGRST202')throw e}
-}
+async function loadAdmin(){$('admin').hidden=!await rpc('is_admin')}
 async function init(){
   const requested=new URL(location.href).searchParams.get('map');
   try{maps=(await listMaps()).sort((a,b)=>b.created-a.created)}catch(e){error(e)}

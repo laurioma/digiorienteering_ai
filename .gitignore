@@ -6,12 +6,6 @@ __pycache__/
 .DS_Store
 .vs/
 .idea/
-*.csproj
-*.sln
-/[Ll]ibrary/
-/[Tt]emp/
-/[Oo]bj/
 /[Bb]uilds/
 /[Bb]uild/
 /[Ll]ogs/
-/[Uu]ser[Ss]ettings/

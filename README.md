@@ -50,12 +50,11 @@ API. Standalone pages try Overpass directly, subject to browser and service rest
    browser preview. Press M for the navigation map. The START flag marks the departure area and requires no punch.
    Flags can stand up to 3.2 m beside an obstacle. The 5 m punch radius
    remains centred on the mapped point.
-5. Export a standalone game, a Unity ZIP (Map.png and World.json) or an editable
+5. Export a standalone game or an editable
    .fieldwork session. Reopen a session with **Open session** in the sidebar or
    drop the file on the page. Sessions open as saved and never request survey data.
    Load the area again to add it. Version 2 sessions include the OSM extract, any
-   survey data and the course. Older ones with a navigation image open without the
-   image. Earlier raster sessions are incompatible. Sessions stay in the browser
+   survey data and the course. Sessions stay in the browser
    until you share an export or publish a course.
 
 ### Regional survey data
@@ -106,8 +105,6 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
 - Forest register (metsaregister) and springs (EELIS) © Kliimaministeerium, CC BY 4.0.
 - DTM, Geo3D and ETAK © Maa- ja Ruumiamet. Sample extracted 26 December 2026.
   The Three.js preview and standalone browser game render the survey layers.
-  The Unity ZIP carries the world data. Its existing renderer does not implement
-  the new buildings, fences, detailed vegetation or tower models.
 
 ### Data and limits
 
@@ -177,8 +174,7 @@ The browser blocks buildings, fences and cliffs at least 1.2 m high, and
 water polygons and large river channels. Mapped gates leave gaps. Road
 crossings take priority over water on the terrain grid. Narrow channels
 slow movement. The route check relies on mapped gates, so a missing gate can
-make a control look closed in. The Unity client has separate rendering
-and movement code.
+make a control look closed in.
 
 ## Design and working methods
 
@@ -192,7 +188,7 @@ and movement code.
 
 1. Reproduce the issue with a named map, centre, width and data source. Record
    whether it came from a new selection, a saved snapshot or a session.
-2. Edit the source under `web/`, `tools/` or `Assets/Trail/`. Rebuild generated
+2. Edit the source under `web/` or `tools/`. Rebuild generated
    files. Keep private maps, credentials and large source datasets out of Git.
 3. Check both the navigation map and the 3D run. Add a regression test for
    changed behaviour. Verify exports and existing saves when data formats change.
@@ -231,19 +227,13 @@ The studio and mobile checks read generated files. The online check builds its
 own homepage with a simulated backend. Only the homepage check needs the local
 server, on port 5181. All use isolated browser profiles. These checks are separate from Pages CI.
 
-## Use in Unity
-1. Create a fresh Unity 6 Universal 3D (URP) project. Use the Input System package with Active Input Handling set to Input System Package (New) or Both.
-2. Copy the contents of the supplied Assets folder into the project's Assets folder. Export a Unity ZIP from Fieldwork and place World.json and Map.png in Assets/Resources. Use an empty 3D scene, optionally with a main camera and a directional light. No prefab setup is required. Explore creates the runtime scene on entering Play Mode.
-3. Press Play and click to capture the mouse. Move the mouse to turn. Esc releases it and pauses. Close the map with M to move and punch. The last control is the finish.
-4. For Web, install Unity Web Build Support, save and add the scene to a Web build profile, then use Build And Run. Compilation and Web export still need verification on a machine with Unity installed.
-
 ## Import OCAD 9
 
 ~~~sh
-python tools/build.py my-map.ocd --out imported --html imported.html
+python tools/build.py my-map.ocd --html imported.html
 ~~~
 
-Replace my-map.ocd with your authorized OCAD 9 file. Inspect imported.html, then copy imported/World.json and imported/Map.png into Unity's Assets/Resources to use that course. Large maps may require cropping beforehand for browser performance. The browser preview is embedded at build time. After changing web/preview.js run npm ci and npm run build inside web, then regenerate the HTML with Python. The bundled Three.js license appears in the HTML and web/THREE-LICENSE.txt.
+Replace my-map.ocd with your authorized OCAD 9 file. Open imported.html to run it. The map browser and Fieldwork cannot use these maps. Large maps may require cropping beforehand for browser performance. The browser preview is embedded at build time. After changing web/preview.js run npm ci and npm run build inside web, then regenerate the HTML with Python. The bundled Three.js license appears in the HTML and web/THREE-LICENSE.txt.
 
 ## Import limits
 - Only OCAD 9 point, line and area geometry is imported. Hidden symbols are filtered after computing bounds. Styles approximate a subset of older ISOM symbols. Text, original courses and page furniture are omitted. Inspect custom symbol IDs before using a new map.

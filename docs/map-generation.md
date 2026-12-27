@@ -132,12 +132,7 @@ interpolates a 1051 × 1051 grid. A smaller output spacing cannot recover finer
 source detail. The optional local Python service reads the original terrain
 sheets and a wider regional cache. The entire requested square must fit.
 
-For an older flat snapshot inside hosted coverage the homepage can supply
-elevation and survey trees at play time. It preserves the saved artwork,
-course and original snapshot. A world marked `flatByChoice` skips this repair.
-Fieldwork marks every new course saved without survey data, so only older
-snapshots are repaired.
-Recreate the area to fetch newly mapped objects or regenerate contours.
+Update a published map, or load the area again, to fetch newly mapped objects.
 
 ## Tried and left out
 

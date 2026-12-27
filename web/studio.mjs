@@ -1,6 +1,6 @@
 import {drawCourse} from './course.mjs';
 import {saveMap,record,updateKey} from './library.mjs';
-import {zipSync,strToU8,gunzipSync,strFromU8} from 'fflate';
+import {gunzipSync,strFromU8} from 'fflate';
 import {canvas} from './canvas.mjs';
 import {compose,size} from './layers.mjs';
 import {demo,endpoint,queryFor,osmLayer} from './osm.mjs';
@@ -180,11 +180,10 @@ async function openFile(file){
     if(!/\.fieldwork$/i.test(file.name))throw Error('Only .fieldwork sessions can be opened here.');
     if(file.size>96000000)throw Error('Maximum session size is 96 MB.');
     const s=JSON.parse(await file.text());
-    if(s.version!==2)throw Error('Use an OSM session. Earlier image-only sessions have no world coordinates.');
+    if(s.version!==2)throw Error('This session was made by an unsupported version of Fieldwork.');
     if(id!==revision)return;
     // Open sessions as saved. Adding survey data here would change the course.
-    install(s.area,s.extract,s.course,s.survey??null,s.useSurvey??(!!s.survey||useSurvey),s.season??'auto',s.weather);
-    if(s.image)say('Session opened without its image. Navigation images are no longer supported.');
+    install(s.area,s.extract,s.course,s.survey??null,s.useSurvey??true,s.season??'auto',s.weather);
   }catch(e){say(e.message,true)}
 }
 $('openSession').onclick=()=>$('file').click();
@@ -255,7 +254,6 @@ $('course').onclick=()=>{snapshot();state.course=[];setMode('course')};
 $('suggest').onclick=()=>{snapshot();state.course=scene.suggest();setMode('pan')};
 function create(){
   const world=scene.world(state.course);
-  if(!survey)world.flatByChoice=true;
   if($('season').value!=='auto')world.season=$('season').value;
   world.weather=$('weather').value;
   const sheet=canvas(size,size),c=sheet.getContext('2d');
@@ -280,15 +278,10 @@ function generate(action){
       download(new Blob([JSON.stringify(session())]),stem+'.fieldwork');return;
     }
     const {image,data}=create();
-    if(action==='unity'){
-      const archive=zipSync({'Map.png':Uint8Array.from(atob(image),c=>c.charCodeAt(0)),'World.json':strToU8(data)});
-      download(new Blob([archive],{type:'application/zip'}),stem+'-Unity.zip');
-    }else{
-      const html=GAME_TEMPLATE.replace('__PNG__',()=>image).replace('__WORLD__',()=>data.replaceAll('<','\\u003c'));
-      if(action==='browser')download(new Blob([html],{type:'text/html'}),stem+'.html');
-      else{
-        frame.srcdoc=html;frame.hidden=false;$('play').textContent='Close 3D';
-      }
+    const html=GAME_TEMPLATE.replace('__PNG__',()=>image).replace('__WORLD__',()=>data.replaceAll('<','\\u003c'));
+    if(action==='browser')download(new Blob([html],{type:'text/html'}),stem+'.html');
+    else{
+      frame.srcdoc=html;frame.hidden=false;$('play').textContent='Close 3D';
     }
   }catch(e){say(e.message,true);console.error(e)}
 }
@@ -326,7 +319,7 @@ if(location.protocol.startsWith('http')){
 }
 $('play').onclick=()=>frame.hidden?generate('play'):hideGame();
 $('export').onclick=()=>$('exportMenu').hidden=!$('exportMenu').hidden;
-for(const id of ['browser','unity','session'])$(id).onclick=()=>generate(id);
+for(const id of ['browser','session'])$(id).onclick=()=>generate(id);
 addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.data?.type==='course-exit')hideGame()});
 document.addEventListener('click',e=>{if(!e.target.closest('#export,#exportMenu'))$('exportMenu').hidden=true});
 
