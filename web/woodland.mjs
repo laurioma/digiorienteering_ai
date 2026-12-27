@@ -23,22 +23,26 @@ export function standAt(stands=[]){
 // 58 m², mostly 13 to 24 m tall, two thirds of them conifers. Positions depend
 // only on the place, so every runner meets the same trees. With a canopy model the
 // trees take its heights, leave its gaps open and also stand in parks and gardens. They
-// then stand as close as the forest register reports for their height, with young trees
-// between them. Worlds without measured heights keep the wider spacing they were run with.
+// then stand as close as is usual for their height, or closer if the forest register says
+// so, with young trees and saplings between them. Worlds without measured heights keep
+// the wider spacing they were run with.
 export function woodland({width,height,land,trees,features,spawn,controls,centre,canopy,stands,ground},limit=canopy?90000:40000){
   if(!centre||!land||trees.some(t=>t.crown))return [];
   const type=(x,z)=>x>=0&&z>=0&&x<width&&z<height?
     land.values[Math.floor(z/height*land.rows)*land.cols+Math.floor(x/width*land.cols)]:4;
   // Bogs and stony forest move like undergrowth, but their trees grow wild.
   const floor=(x,z)=>ground?.values?.[Math.floor(z/height*ground.rows)*ground.cols+Math.floor(x/width*ground.cols)];
-  const natural=(x,z)=>type(x,z)===0||type(x,z)===2&&[0,9].includes(floor(x,z));
+  // So does every registered stand, however young or thick.
+  const stand=standAt(stands);
+  const natural=(x,z)=>type(x,z)===0||type(x,z)===2&&[0,9].includes(floor(x,z))||[2,3].includes(type(x,z))&&!!stand(x,z);
   const tall=canopy&&((x,z)=>canopy.values[Math.min(canopy.rows-1,Math.floor(z/canopy.cell))*canopy.cols+Math.min(canopy.cols-1,Math.floor(x/canopy.cell))]);
   const free=canopy?(x,z)=>type(x,z)<4:(x,z)=>type(x,z)===0;
   const wooded=canopy?canopy.values.reduce((n,v)=>n+(v>=3),0)*canopy.cell**2:
     land.values.reduce((n,v)=>n+(v===0),0)*width*height/land.values.length;
-  const least=Math.max(canopy?16:58,wooded/limit),step=Math.sqrt(least),result=[],stand=standAt(stands);
-  // Square metres for each tree: 24 at 20 m and 34 above 28 m. Parks are more open.
-  const room=(x,z)=>natural(x,z)?Math.max(least,Math.min(34,1.2*tall(x,z))):58;
+  const least=Math.max(canopy?8:58,wooded/limit),step=Math.sqrt(least),result=[];
+  // Square metres for each tree: 19 at 20 m, closer where the register counts more trunks.
+  // Parks are more open.
+  const room=(x,z)=>natural(x,z)?Math.max(least,Math.min(stand(x,z)?.room||30,.95*tall(x,z))):58;
   // Smooth noise, so young trees come in groups of 20 to 40 m.
   function patch(x,z){
     const u=x/22,v=z/22,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,n=(p,q)=>noise(p,q,35);
@@ -86,14 +90,21 @@ export function woodland({width,height,land,trees,features,spawn,controls,centre
   }
   for(let row=0;row*step<height;row++)for(let col=0;col*step<width;col++){
     const x=(col+.5+.76*(noise(col,row,21)-.5))*step,z=(row+.5+.76*(noise(col,row,22)-.5))*step;
-    if(!canopy||x<width&&z<height&&noise(col,row,29)*room(x,z)<least)plant(x,z,col,row);
+    // Low forest is planted below.
+    if(!canopy||x<width&&z<height&&!(natural(x,z)&&tall(x,z)<7)&&noise(col,row,29)*room(x,z)<least)plant(x,z,col,row);
   }
-  if(canopy)for(let row=0,gap=Math.max(4.6,step);row*gap<height&&result.length<limit*1.2;row++)for(let col=0;col*gap<width;col++){
+  // Young and low forest. Under tall trees it comes in groups, more in stands with a
+  // registered second storey. Bogs carry small pines, and clearings grow again.
+  if(canopy)for(let row=0,gap=Math.max(3.2,step);row*gap<height&&result.length<limit*1.3;row++)for(let col=0;col*gap<width;col++){
     const x=(col+noise(col,row,36))*gap,z=(row+noise(col,row,37))*gap;
-    if(x>=width||z>=height||!natural(x,z)||tall(x,z)<6||noise(col,row,38)>1.5*(patch(x,z)-.3))continue;
-    if(![[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]].every(([dx,dz])=>free(x+dx,z+dz))||!clear(x,z))continue;
-    const h=1.4+4.2*noise(col,row,39)**1.6,conifer=noise(col,row,40)<.72;
-    result.push({x,z,height:h,crown:h*(conifer?.42:.5),conifer,species:conifer?'KU':'KS'});
+    if(x>=width||z>=height||!natural(x,z))continue;
+    const top=tall(x,z),bog=floor(x,z)===9,own=stand(x,z),low=top>=1&&top<7;
+    const share=low?.85:top<1?(own||!bog?.2:.05):Math.min(.8,Math.max(.08,.3+1.1*(patch(x,z)-.48))*(own?.layered?1.6:1));
+    if(noise(col,row,38)>share)continue;
+    if(![[1,0],[-1,0],[0,1],[0,-1]].every(([dx,dz])=>free(x+dx,z+dz))||!clear(x,z))continue;
+    const h=low?Math.max(1.3,top*(.65+.6*noise(col,row,39))):1.2+(top<1?1.8:4.6)*noise(col,row,39)**1.5;
+    const species=bog?'MA':low&&own?own.species:noise(col,row,40)<.72?'KU':'KS',conifer=species==='MA'||species==='KU';
+    result.push({x,z,height:h,crown:Math.max(.9,h*(species==='MA'?.36:conifer?.44:.46)),conifer,species});
   }
   return result;
 }

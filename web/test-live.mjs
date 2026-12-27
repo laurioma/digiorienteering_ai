@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {clearBuildings,inEstonia,liveSurvey,readTiff,toGps,toGrid} from './live.mjs';
+import {clearBuildings,inEstonia,liveSurvey,readTiff,standRoom,toGps,toGrid} from './live.mjs';
 import {projection} from './osm.mjs';
 import {surveyLayer} from './survey.mjs';
 
@@ -218,7 +218,7 @@ test('tree heights follow the map from the south-west and leave buildings out',a
 test('forest stands and springs come from the environment registers with their credit',async t=>{
   const own=(id,type,coordinates,props)=>({type:'Feature',geometry:{type,coordinates},properties:{id,...props}});
   const {pack}=await offline(t,{nature:{
-    'metsaregister:eraldis':collection(own(1,'MultiPolygon',[[square(-50,100,200,300)]],{peapuuliik_kood:'MA',keskm_vanus:104}),
+    'metsaregister:eraldis':collection(own(1,'MultiPolygon',[[square(-50,100,200,300)]],{peapuuliik_kood:'MA',keskm_vanus:104,korgus:20,rpindala_1:20,rpindala_2:3}),
       own(2,'Polygon',[square(300,100,400,200)],{peapuuliik_kood:null,keskm_vanus:null})),
     'eelis:kr_allikas':collection(own(3,'Point',gps(120,130)),own(4,'Point',gps(600,130)))}});
   assert.deepEqual(pack.stands.map(s=>[s[0],s[1]]),[['MA',104]]);
@@ -227,6 +227,9 @@ test('forest stands and springs come from the environment registers with their c
   assert.match(pack.credits,/ · Kliimaministeerium · metsaregister, EELIS CC BY 4\.0$/);
   const layer=surveyLayer(area,pack,{buildings:[],trees:[],rocks:[],landmarks:[],fences:[],lines:[]});
   assert.deepEqual([layer.stands[0].species,layer.fixtures[0].kind],['MA','spring']);
+  // Trunks of 23 cm that fill 20 m² of a hectare leave 21 m² for each tree.
+  assert.deepEqual([layer.stands[0].room,layer.stands[0].layered],[20.8,true]);
+  assert.deepEqual([standRoom(0,20),standRoom(20,0),standRoom(null,null)],[0,0,0]);
   t.mock.restoreAll();
   const failed=(await offline(t,{nature:{'metsaregister:eraldis':()=>new Response('',{status:500})}})).pack;
   assert.deepEqual([failed.missing,failed.stands],[['forest register'],undefined]);

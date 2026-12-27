@@ -77,6 +77,11 @@ download the national tree heights (`ndsm-5`, 5 m cells, about 160 kB for a squa
 kilometre). [live.mjs](../web/live.mjs) clears buildings from them with a margin. The service gives the mean of each cell, which
 includes gaps between crowns. In 23 registered stands near Harku it was half of the tree
 height, so heights above 2 m are raised to match.
+Neither heights nor aerial photos count trunks under the crowns, so spacing is an
+estimate. A 20 m forest gets one tree per 19 m², near the 20 m² of registered
+stands around Harku. A stand gets more trees if its registered basal area and height ask
+for it. Young trees grow between them, more if the register has a second storey. Low
+forest, bogs with small pines and clearings are filled the same way.
 Canopy height guides decorative undergrowth, and in live areas also where trees and
 bushes stand and how tall they are ([woodland.mjs](../web/woodland.mjs)).
 A connected patch of at least 800 m² of low forest becomes light green, and a
@@ -113,7 +118,7 @@ Load the area again to retry. Sessions open as saved, without a survey request.
 (WFS) in the browser when an area is loaded, and returns the same pack format
 as the prepared surveys. [landforms.mjs](../web/landforms.mjs) is the browser
 version of the landform detector. Heights are required. A map layer that fails
-or may be cut off is left out and named. Forest stands with their main species
+or may be cut off is left out and named. Forest stands with their main species, age and trunk density
 (`metsaregister:eraldis`) and springs (`eelis:kr_allikas`) follow from the
 environment registers, published under CC BY 4.0. City parks have few or no
 registered stands. Health trails were tried and left out, because they follow paths

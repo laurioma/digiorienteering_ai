@@ -43,12 +43,13 @@ test('measured heights decide where trees stand and how tall they are',()=>{
   const cols=100,values=Array.from({length:cols*cols},(_,i)=>i>=5000&&i%cols>=20?20:0);
   values[10*cols+5]=9;
   const trees=woodland(world({canopy:{cell:5,cols,rows:cols,values}}));
-  const forest=trees.filter(t=>t.x>100),open=trees.filter(t=>t.x<98);
-  // One tall tree per 24 m² as in the forest register, and young ones between them.
-  const grown=forest.filter(t=>t.height>10),young=forest.filter(t=>t.height<=10),area=400*250;
-  assert.ok(grown.every(t=>t.z>=250&&t.height>=17&&t.height<=23)&&young.every(t=>t.z>=250&&t.height>=1.4&&t.height<=5.6));
-  assert.ok(area/grown.length>22&&area/grown.length<29,String(area/grown.length));
-  assert.ok(young.length>area/400&&young.length<area/60,String(young.length));
+  const forest=trees.filter(t=>t.x>100),open=trees.filter(t=>t.x<97);
+  // One tall tree per 19 m² and young ones between them. The clearing only has saplings.
+  const grown=forest.filter(t=>t.height>10&&t.z>=250),young=forest.filter(t=>t.height<=10&&t.z>=250),area=400*250;
+  assert.ok(grown.every(t=>t.height>=17&&t.height<=23)&&young.every(t=>t.height>=1.2&&t.height<=5.8));
+  assert.ok(forest.filter(t=>t.z<250).every(t=>t.height<=3));
+  assert.ok(area/grown.length>17&&area/grown.length<24,String(area/grown.length));
+  assert.ok(young.length>area/80&&young.length<area/20,String(young.length));
   assert.equal(open.length,1);
   assert.ok(Math.hypot(open[0].x-27.5,open[0].z-52.5)<2&&open[0].height>7&&open[0].height<11);
 });
@@ -61,6 +62,17 @@ test('registered stands decide the species',()=>{
   };
   assert.ok(share(101,299,'MA')>.8&&share(301,449,'LM')>.75);
   assert.ok(trees.filter(t=>t.species==='MA').every(t=>t.conifer)&&trees.filter(t=>t.x>450).every(t=>!t.species));
+});
+test('stands with more trunks and low forest are denser, even where the map is green',()=>{
+  const cols=100,ring=[[0,0],[500,0],[500,500],[0,500]].map(([x,z])=>({x,z}));
+  const of=(top,stands,type=0,floor=0)=>woodland(world({stands,canopy:{cell:5,cols,rows:cols,values:Array(cols*cols).fill(top)},
+    land:{cols:512,rows:512,values:Array(512*512).fill(type)},ground:{cols:512,rows:512,values:Array(512*512).fill(floor)}}));
+  const stand=room=>[{species:'KU',age:40,room,rings:[ring]}],grown=list=>list.filter(t=>t.height>10).length;
+  assert.ok(grown(of(18,stand(9)))>1.6*grown(of(18,stand(0))));
+  assert.ok(Math.abs(grown(of(18,stand(40)))/grown(of(18,stand(0)))-1)<.05);
+  assert.ok(grown(of(18,stand(0),2,2))>2.4*grown(of(18,undefined,2,2)));
+  const bog=of(4,undefined,2,9);
+  assert.ok(bog.length>25e4/20&&bog.every(t=>t.species==='MA'&&t.height<6),String(bog.length));
 });
 test('trees in bogs and stony forest grow wild, those in parks do not',()=>{
   const cols=100,canopy={cell:5,cols,rows:cols,values:Array(cols*cols).fill(16)},values=Array(512*512).fill(2);

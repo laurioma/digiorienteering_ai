@@ -97,17 +97,18 @@ function terrainNear(x,z){
  return !ahead;
 }
 const obstacles=new Map(),roads=new Map();
-function obstacle(x,z,r){
+function obstacle(x,z,r,brush=0){
  const key=Math.floor(x/12)+','+Math.floor(z/12);
  if(!obstacles.has(key))obstacles.set(key,[]);
- obstacles.get(key).push({x,z,r});
+ obstacles.get(key).push({x,z,r,brush});
 }
 const crown=new T.IcosahedronGeometry(1,1);
 const flora=plants(scene,uniforms.tileA);
 const cover=groundCover(scene,uniforms.tileA,{at,classAt,shadeAt,width:W,height:H});
 function tree({x,z,height,crown:width,conifer,species}){
  const h=height||8+rand()*11,y=at(x,z),r=height?clamp(h*.009,.08,.32):.13+rand()*.16;
- obstacle(x,z,r);
+ // Branches of low trees reach the ground.
+ obstacle(x,z,r,width&&height<9?Math.min(.9,width*.38):0);
  rand();const shade=rand(),broad=width&&!conifer;
  if(broad){rand();rand()}
  flora.tree(x,y,z,h,r,width?width/2:h*.166,!broad,shade,species);
@@ -368,7 +369,7 @@ const keys=new Set(),panel=el('panel'),map=el('map'),msg=el('msg'),foot=document
 let x,z,yaw,pitch,index,start,last,active=false,until=0;
 // slowed: seconds left after a bump. twist: turn still to come. struck: the last tree hit.
 const firm=world.rules>=2;
-let slowed=0,twist=0,struck=null;
+let slowed=0,twist=0,struck=null,brushing=false;
 const view=el('map-view'),sheet=el('sheet');
 const route=track(),trace=el('track');
 const showHeading=compass();
@@ -513,7 +514,7 @@ el('scale').textContent=Math.round(W)+' × '+Math.round(H)+' m';
 el('contours').textContent=world.interval?world.interval+' m contours':g?'Height grid':'Flat preview';
 el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.'+(world.rules>=2?' Big trees slow you down and turn you a little, so check the compass.':'');
 function reset(){
- x=spawn.x;z=spawn.z; yaw=0;slowed=twist=0;struck=null;pitch=-.056;index=0;start=performance.now();last=start;until=0;
+ x=spawn.x;z=spawn.z; yaw=0;slowed=twist=0;struck=null;brushing=false;pitch=-.056;index=0;start=performance.now();last=start;until=0;
  route.reset(x,z);trace.setAttribute('hidden','');el('legs').hidden=true;document.body.classList.remove('finished');
  keys.clear();touch.reset();msg.hidden=true;fitMap();
 }
@@ -588,7 +589,8 @@ function showNext(){
 }
 showNext();
 function advance(dt){
-  const step=dt*speedKmh(surface(x,z))/3.6*(slowed>0?bumps.speed:1);
+  const step=dt*speedKmh(surface(x,z))/3.6*(slowed>0?bumps.speed:brushing?bumps.brush:1);
+  brushing=false;
   slowed-=dt;
   if(twist){const turn=Math.abs(twist)<1e-4?twist:twist*Math.min(1,dt*6);yaw+=turn;twist-=turn}
   const forward=keys.has('KeyW')||keys.has('ArrowUp');
@@ -606,6 +608,7 @@ function advance(dt){
     const nearby=obstacles.get(a+','+b);
     if(nearby)for(const p of nearby){
      const big=firm&&p.r>=bumps.from,d=distance(p),r=p.r+.22+(big?bumps.extra:0);
+     if(firm&&d<p.brush+.2)brushing=true;
      if(d<r&&d>.001){
       const hit=big&&struck!==p&&bump(p.x-x,p.z-z,mx,mz);
       if(hit){struck=p;slowed=hit.seconds;if(a>0)twist+=hit.turn;sound.bump()}

@@ -31,9 +31,9 @@ export function surveyLayer(area,data,osm){
     else if(kind==='Kivine ala')stony.push({x:mark.x,y:mark.y});
     else if(kind==='Allikas')fixtures.push({x:mark.x,y:mark.y,kind:'spring'});
   }
-  const stands=(data.stands??[]).map(([species,age,rings])=>{
-    check(/^[A-Z]{2}$/.test(species)&&age>=0&&age<=400&&rings.length>0&&rings.every(r=>r.length>=4&&r.every(validPoint)));
-    return {species,age,rings:rings.map(r=>r.map(paper))};
+  const stands=(data.stands??[]).map(([species,age,rings,room=0,layered=false])=>{
+    check(/^[A-Z]{2}$/.test(species)&&age>=0&&age<=400&&rings.length>0&&rings.every(r=>r.length>=4&&r.every(validPoint))&&room>=0&&room<=100);
+    return {species,age,room,layered:!!layered,rings:rings.map(r=>r.map(paper))};
   });
   const {landforms,lines,areas,canopy}=terrainDetail(data,{check,validPoint,paper,elevation,m});
   // Prefer one national footprint per matched building, retaining unmatched OSM features.

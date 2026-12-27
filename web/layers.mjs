@@ -130,7 +130,7 @@ export function compose(area,layers){
       fences:fences.map(f=>({kind:f.kind,points:f.points.map(place),height:f.height,style:f.style})),
       landmarks:landmarks.map(p=>({...place(p),kind:p.kind,height:p.height})),
       land:{cols:512,rows:512,values,deep},ground:{cols:512,rows:512,values:groundGrid(labels,classes,values,size,soaked)},canopy,
-      stands:stands.length?stands.map(s=>({species:s.species,age:s.age,rings:s.rings.map(r=>r.map(p=>({x:Math.round(p.x/scale*10)/10,z:Math.round((size-p.y)/scale*10)/10})))})):undefined};
+      stands:stands.length?stands.map(s=>({species:s.species,age:s.age,room:s.room||undefined,layered:s.layered||undefined,rings:s.rings.map(r=>r.map(p=>({x:Math.round(p.x/scale*10)/10,z:Math.round((size-p.y)/scale*10)/10})))})):undefined};
   }
   let low=Infinity,high=-Infinity;
   if(elevation)for(const h of elevation.values){low=Math.min(low,h);high=Math.max(high,h)}

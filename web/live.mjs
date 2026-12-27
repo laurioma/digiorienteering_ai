@@ -294,6 +294,13 @@ async function layers(frame,signal,progress){
 
 // Forest stands with their main species and age, and springs, from the environment
 // registers. The map works without them.
+// Square metres for each tree of a stand, from the basal area (m² of trunk in a hectare)
+// and the usual trunk width for the height. Zero when the register does not say.
+export function standRoom(height,basal){
+  if(!(height>=3&&basal>=2))return 0;
+  const width=height*.0115;
+  return Math.round(10*Math.min(45,Math.max(6,1e4*Math.PI*width*width/4/basal)))/10;
+}
 async function nature(frame,signal){
   const read=(layer,fields)=>twice(async()=>simple(JSON.parse(new TextDecoder().decode(await download(
     `${NATURE}&typeName=${layer}&propertyName=shape,id${fields}&bbox=${[frame.west,frame.south,frame.east,frame.north].map(v=>v.toFixed(8))},EPSG:4326`,signal))),'id'),signal);
@@ -302,7 +309,7 @@ async function nature(frame,signal){
     console.warn(name+' skipped:',e.message);
     missing.push(name);return [];
   });
-  const [stands,springs]=await Promise.all([either(read('metsaregister:eraldis',',peapuuliik_kood,keskm_vanus'),'forest register'),
+  const [stands,springs]=await Promise.all([either(read('metsaregister:eraldis',',peapuuliik_kood,keskm_vanus,korgus,rpindala_1,rpindala_2'),'forest register'),
     either(read('eelis:kr_allikas',''),'springs')]);
   return {stands,springs,missing};
 }
@@ -429,7 +436,8 @@ export async function liveSurvey(area,{signal,progress}={}){
   const stands=wild.stands.flatMap(f=>{
     const [outer,...holes]=f.rings.map(r=>clipRing(metres(r),m));
     return /^[A-Z]{2}$/.test(f.props.peapuuliik_kood)&&ringArea(outer)>=100?
-      [[f.props.peapuuliik_kood,Math.min(400,Math.max(0,Math.round(f.props.keskm_vanus)||0)),[outer,...holes.filter(r=>ringArea(r)>=100)].map(round)]]:[];
+      [[f.props.peapuuliik_kood,Math.min(400,Math.max(0,Math.round(f.props.keskm_vanus)||0)),[outer,...holes.filter(r=>ringArea(r)>=100)].map(round),
+        standRoom(f.props.korgus,f.props.rpindala_1),f.props.rpindala_2>=2]]:[];
   });
   const springs=wild.springs.flatMap(f=>metres(f.rings[0])).filter(p=>p.every(v=>v>=0&&v<m)).map(([x,z])=>['Allikas',null,round([[x,z]])[0]]);
   const registers=[stands.length&&'metsaregister',springs.length&&'EELIS'].filter(Boolean);

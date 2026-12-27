@@ -47,11 +47,12 @@ frame, so a low frame rate does not shorten the distance run. Each movement
 cell covers 2 × 2 map pixels. A path touching any of them sets the cell.
 
 Worlds saved with `rules: 2` have firm trees. Running into a trunk of a tree over
-about 13 m, or a boulder, slows the runner for up to 0.6 s and turns the heading by up
+about 9 m, or a boulder, slows the runner for up to 0.6 s and turns the heading by up
 to 4° to the side on which they pass. In a simulated pine forest near Harku a runner
 who held the key hit a flag 200 m away every time before and in about a quarter of the
 runs now. Slowing alone did not change that. Older worlds keep their rules, so their
-times stay comparable. Raise the number when a change makes times incomparable.
+times stay comparable. Lower trees do not turn the runner, but pushing through their
+branches takes 45% of the speed. Raise the number when a change makes times incomparable.
 
 [movement.mjs](../web/movement.mjs) uses a base speed of 35 km/h. Direction is
 normalized so diagonal movement is no faster. There is no walking.
@@ -129,8 +130,8 @@ lowest quality level has no wind.
 downloads. Steps follow the distance run and the ground class.
 Without surveyed trees, [woodland.mjs](../web/woodland.mjs) fills mapped forest with
 solid trees at the density measured in Nõmme. New maps also use measured tree
-heights and registered species, so gaps stay open and parks have trees. Courses
-saved before keep their trees and speeds. They are the same for every
+heights and registered species and density, so gaps stay open and parks have trees.
+Without measured heights a course keeps its trees and speeds. They are the same for every
 runner, stay off paths and are not shown on the map. It also fills mapped scrub,
 green on the map, with bushes. They are not solid. The slowdown comes from the
 ground class and covers the whole scrub area. Check that new details remain
