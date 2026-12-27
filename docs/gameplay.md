@@ -25,7 +25,7 @@ Phones are played sideways. The homepage locks them to landscape in full screen 
 browser allows it, as on Android. Elsewhere the game is covered by a request to turn the
 phone, which stops the runner but not the clock. Tablets work both ways.
 
-On touch screens a **Jump** button stands above the small map, a thumb pad moves and dragging the scenery turns. Tapping the small
+On touch screens a thumb pad moves and dragging the scenery turns. Tapping the small
 map, **Close** and **Exit** replace the keys. There is
 no restart during a run. **Run again** appears after the finish. Touch
 mode starts when touch is the main input, or at the first touch on other devices
@@ -73,7 +73,7 @@ flags, water and buildings, leave 2.6 m between each other and are not on the ma
 200 random runs of 220 m near Harku, holding one key got through 50 times instead of
 150. A runner who steps aside lost 3 s on average.
 
-A jump is 0.9 m high and lasts two thirds of a second. It clears lying trunks only: fences,
+Jumping needs a keyboard. On touch screens the way is round. A jump is 0.9 m high and lasts two thirds of a second. It clears lying trunks only: fences,
 walls, cliffs, buildings and deep water stop the runner in the air too, and standing trees
 still turn the heading. The ground sets the speed as usual. Landing slows the runner for
 0.3 s, and the next jump has to wait for that. In the same runs a jump at every trunk

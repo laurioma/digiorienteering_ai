@@ -532,7 +532,7 @@ el('title').textContent=el('place').textContent=world.name;
 document.title=world.name+' · Orienteering';
 el('scale').textContent=Math.round(W)+' × '+Math.round(H)+' m';
 el('contours').textContent=world.interval?world.interval+' m contours':g?'Height grid':'Flat preview';
-el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.'+(world.rules>=2?' Trees turn you when you bump into them, so check the compass.':'')+(lying.length?' Fallen trees are not on the map. Jump over them or go round.':'');
+el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.'+(world.rules>=2?' Trees turn you when you bump into them, so check the compass.':'')+(lying.length?' Fallen trees are not on the map.':'');
 function reset(){
  x=spawn.x;z=spawn.z; yaw=0;slowed=twist=0;struck=held=null;brushing=warned=false;hop={height:0,rise:0};wish=0;pitch=-.056;index=0;start=performance.now();last=start;until=0;
  route.reset(x,z);trace.setAttribute('hidden','');el('legs').hidden=true;document.body.classList.remove('finished');
@@ -543,7 +543,6 @@ const touch=touchControls({field,also:[[map,()=>{if(active&&!reading)toggleMap()
   if(!active||reading)return;
   yaw+=dx*.004;pitch=clamp(pitch-dy*.004,-1.3,1.3);
  }});
-el('jump').onpointerdown=e=>{e.preventDefault();ask()};
 // Nobody keeps running behind the request to turn the phone.
 matchMedia('(orientation:portrait)').addEventListener('change',()=>touch.reset());
 reset();
@@ -655,7 +654,7 @@ function advance(dt){
     x=way.x;z=way.z;
     if(way.stopped&&way.stopped!==held){
      sound.bump();
-     if(!warned){warned=true;until=performance.now()+2200;msg.textContent='A fallen tree. '+(touch.enabled?'Tap Jump':'Press Space to jump')+' or go round it.'}
+     if(!warned){warned=true;until=performance.now()+2200;msg.textContent='A fallen tree. '+(touch.enabled?'Go round it.':'Press Space to jump or go round it.')}
     }
     held=way.stopped;
    }

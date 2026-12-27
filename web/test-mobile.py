@@ -117,15 +117,10 @@ with sync_playwright() as pw:
         small, corner = page.locator("#map").bounding_box(), shown()
         assert all(abs(corner[k] - zoomed[k]) < .005 for k in corner), (corner, zoomed)
         assert .05 * width * height < small["width"] * small["height"] < (.08 if height < 600 else .11) * width * height, small
-        for selector in ["#hud", "#move", "#compass", "#jump"]:
+        for selector in ["#hud", "#move", "#compass"]:
             box = page.locator(selector).bounding_box()
             assert (box["x"] >= small["x"] + small["width"] or box["x"] + box["width"] <= small["x"] or
                     box["y"] >= small["y"] + small["height"] or box["y"] + box["height"] <= small["y"]), selector
-        # Jump is out of the way while the map is open.
-        page.locator("#jump").tap()
-        page.locator("#map").tap()
-        expect(page.locator("#jump")).to_be_hidden()
-        page.locator("#close").tap()
         # A drag that starts on it looks around instead of opening it.
         before = page.locator("#rose").get_attribute("transform")
         thumb = dict(x=small["x"] + small["width"] / 2, y=small["y"] + small["height"] / 2, id=3)

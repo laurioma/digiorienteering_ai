@@ -137,7 +137,7 @@ On Android phones and tablets a run opens in full screen. iPhones allow this
 only for sites opened from the Home Screen: tap Share, then Add to Home Screen.
 
 On a phone or tablet, use the left thumb pad to move and drag the scenery
-with the right thumb to look. **Jump** clears fallen trees. Tap the small map in the corner to open it and
+with the right thumb to look. Go round fallen trees. Tap the small map in the corner to open it and
 Close to shrink it again. Drag the open map to pan, and pinch, double-tap or use + and - to zoom. Leg shows the way to the
 next control and keeps up with your progress. The small map keeps
 the same view. Both maps turn so that up is the way
@@ -155,7 +155,7 @@ with the same view. Esc releases the mouse.
 
 Use WASD or ↑/↓ to run at 35 km/h in forest, 40.25 km/h on open ground and 52.5 km/h on roads and paths. Vegetation and water slow you down.
 On newer maps trees turn you a little when you bump into them, big ones also slow you, and
-fallen trunks in dense forest stop you until you jump over them or go round. They are not on the map, so check the
+fallen trunks in dense forest stop you until you jump over them with Space or go round. They are not on the map, so check the
 compass. Space jumps, but not over fences. Turn with ←/→ or the mouse. Press M to read the map. Controls and finish register automatically within 5 metres. The timer
 includes map reading. The map hides your location.
 
