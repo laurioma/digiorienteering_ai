@@ -34,9 +34,8 @@ run on the virtual map. Everyone can see all of these. Only the best run on
 each course is kept, separately for phone and
 computer and for day and night.
 
-A switch under the leg times hides the tracks on that course and of the runs
-saved after it. Tracks saved before 27 December 2026, when sharing began, stay hidden
-until their runner turns the switch on.
+Tracks saved before 27 December 2026 stay hidden, because the site then said that
+others could not see them. A new best run replaces them.
 
 A published course is public until its owner unpublishes it, which also deletes
 its times.

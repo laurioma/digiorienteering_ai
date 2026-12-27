@@ -130,7 +130,7 @@ After finishing, your actual track appears in red on the course map, both
 in standalone games and the map browser's result. It stays hidden during
 the run and clears on restart. Saving a leaderboard time also stores your leg
 times, distance and timed track. Others can see them.
-A switch under the leg times hides the track. **Analyse the run on the map** shows your place and time behind
+**Analyse the run on the map** shows your place and time behind
 the winner at each control, your slowest legs, and your route beside
 the winner's on each leg.
 

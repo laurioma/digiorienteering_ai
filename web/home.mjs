@@ -139,7 +139,7 @@ let refresh;
 // Shared routes of the compared runners, loaded while the analysis is open.
 const routes=new Map();
 function rivalRoute(m,rival,course,done){
-  if(rival.shared===false)return {note:rival.runner+' does not share the route.'};
+  if(rival.shared===false)return {note:'The route of '+rival.runner+' is not public. It was saved before routes were shared.'};
   if(!rival.shared)return {};
   const key=JSON.stringify([m.id,rival.runner,rival.elapsed]);
   if(!routes.has(key)){
@@ -176,19 +176,9 @@ async function analyse(){
   if(open())show({course,points,note});
 }
 $('analyse').onclick=()=>analyse().catch(error);
-$('share-on').onchange=async()=>{
-  const m=selected,mine=currentRun(m).rows.find(r=>r.mine),share=$('share-on').checked;
-  $('share-on').disabled=true;
-  try{await rpc('share_route',{course:m.id,share});mine.shared=share}catch(e){error(e)}
-  $('share-on').disabled=false;
-  if(selected===m)showSplits();
-};
 function showSplits(){
   const m=selected,{rows,loaded,fresh,run}=currentRun(m);
   $('splits').hidden=!run?.splits;
-  const mine=rows.find(r=>r.mine);
-  $('share').hidden=typeof mine?.shared!=='boolean';
-  $('share-on').checked=!!mine?.shared;
   if($('splits').hidden)return;
   const {rival,size,leads,rows:legs}=compare(run,rows);
   $('splits-title').textContent=fresh?'Your legs':runTitle(run);
@@ -225,7 +215,7 @@ function showResult(){
     for(const path of $('result-track').querySelectorAll('path'))path.setAttribute('d',trackPath(resultMap.track,resultMap.height));
   }
   $('finish').textContent=['Your time',time(a.elapsed),daylight(a.night),machine(a.device)].filter(Boolean).join(' · ');
-  const stores=a.splits||a.track?' Saving also stores your leg times, distance and route. Others can see them. You can hide the route afterwards.':'';
+  const stores=a.splits||a.track?' Saving also stores your leg times, distance and route. Others can see them.':'';
   $('hint').textContent=a.saved?['Personal best',a.device&&conditions(a.device,a.night),'· '].filter(Boolean).join(' ')+time(a.saved)+(a.stored?' · Saved with your leg times and route.':''):selected.created?'Publish this map to share your time.':
     !db?'Guest run · Online scores unavailable.':(user?'Only your fastest time counts.':'Use a nickname. Your Google name and email stay private.')+stores;
   $('submit').hidden=!!a.saved||!!selected.created||!db;
@@ -307,7 +297,7 @@ function settleRun(){
   offered=true;
   $('offer-time').textContent=[time(a.elapsed),daylight(a.night),selected.name].filter(Boolean).join(' · ');
   $('offer-text').textContent='Sign in to put it on the leaderboard. You choose a nickname. Your Google name and email stay private.'+
-    (a.splits||a.track?' Your leg times, distance and route are stored too. Others can see them. You can hide the route afterwards.':'');
+    (a.splits||a.track?' Your leg times, distance and route are stored too. Others can see them.':'');
   $('offer').showModal();
 }
 $('offer-no').onclick=()=>$('offer').close();

@@ -297,7 +297,7 @@ def splits(browser, html):
                            ['3', '0:11.0', '2', '+1.0', '0:31.0', '2/3'], ['4', '0:13.0', '2', '−2.0', '0:44.0', '1/3'],
                            ['Finish', '0:16.5', '2', '+1.5', '1:00.5', '2/3']], table(page)
     expect(page.locator('#legs .best')).to_have_count(1)
-    expect(page.locator('#hint')).to_contain_text('Others can see them. You can hide the route afterwards.')
+    expect(page.locator('#hint')).to_contain_text('Others can see them.')
     # The fastest time may come from before leg times were stored.
     s.scores = [dict(runner='Early', elapsed=50000, night=None)] + s.scores
     finish(page, **run)
@@ -414,8 +414,7 @@ def analysis(browser, html):
     assert s.page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     own = dict(course=forest, runner='Me', elapsed=60500)
     assert s.named('course_route') == [own]
-    expect(s.page.locator('#share')).to_be_hidden()
-    # A shared winner's route is drawn below the own one. The own route can be hidden.
+    # A shared winner's route is drawn below the own one.
     s.routes['Mari'] = encoded(run['track'][:-1] + [dict(x=350, z=250, t=60000)])
     s.runs = [dict(r, shared=r['runner'] == 'Mari') for r in s.runs]
     s.page.reload()
@@ -427,16 +426,7 @@ def analysis(browser, html):
     s.page.click('#review-legs tbody tr:last-child')
     assert s.page.locator('#review-track .faded').count() == 8
     s.page.click('#review-close')
-    expect(s.page.locator('#share-on')).not_to_be_checked()
-    s.page.click('#share-on')
-    expect(s.page.locator('#share-on')).to_be_enabled()
-    expect(s.page.locator('#share-on')).to_be_checked()
-    assert s.named('share_route') == [dict(course=forest, share=True)]
-    # A refused change goes back, and a damaged or hidden route is explained.
-    s.fail['share_route'] = (400, dict(code='P0001', message='No', details=None, hint=None))
-    s.page.click('#share-on')
-    expect(s.page.locator('#notice')).to_have_text('No')
-    expect(s.page.locator('#share-on')).to_be_checked()
+    # A damaged or hidden route is explained.
     s.routes['Mari'] = 'H4sInonsense'
     s.page.click('#analyse')
     expect(s.page.locator('#review-note')).to_have_text('The route of Mari could not be loaded.')
@@ -444,13 +434,13 @@ def analysis(browser, html):
     s.runs = [dict(r, shared=False) for r in s.runs]
     s.page.reload()
     s.page.click('#analyse')
-    expect(s.page.locator('#review-note')).to_have_text('Mari does not share the route.')
+    expect(s.page.locator('#review-note')).to_have_text('The route of Mari is not public. It was saved before routes were shared.')
     expect(s.page.locator('#review-track .other')).to_have_count(0)
     s.page.click('#review-close')
     # Without the database update everything but the route still works.
     s.fail['course_route'] = missing
     s.page.click('#analyse')
-    expect(s.page.locator('#review-note')).to_have_text('The route of this run is not available. Mari does not share the route.')
+    expect(s.page.locator('#review-note')).to_have_text('The route of this run is not available. The route of Mari is not public. It was saved before routes were shared.')
     assert len(rows(s.page)[0]) == 9
     s.close()
     payload = kept

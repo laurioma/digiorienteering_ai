@@ -165,19 +165,16 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Null for times saved without them. Splits are milliseconds from the start to
--- each control and the finish. Distance is in metres. Others can read the
--- track only if it is shared. Tracks saved before sharing existed stay private
--- until their runner shares them.
+-- each control and the finish. Distance is in metres. Everyone can
+-- read a shared track. Tracks saved while the site called them private are not shared.
 alter table orienteering.times
   add column if not exists splits int[],
   add column if not exists distance int,
   add column if not exists track text,
   add column if not exists shared boolean not null default false;
--- The player's last choice, used for the next saved runs. Without one they are shared.
-create table if not exists orienteering.route_choices (
-  player uuid primary key references auth.users on delete cascade, share boolean not null
-);
-alter table orienteering.route_choices enable row level security;
+-- Hiding routes existed for a short while.
+drop function if exists public.share_route(text,boolean);
+drop table if exists orienteering.route_choices;
 
 drop function if exists public.course_splits(text);
 drop function if exists public.course_splits(text,text);
@@ -207,18 +204,6 @@ language sql stable security definer set search_path = '' as $$
   select t.track from orienteering.times t where t.map_id=course and t.runner=course_route.runner
     and t.elapsed=course_route.elapsed and (t.shared or t.player=auth.uid()) and t.track is not null
   order by coalesce(t.player=auth.uid(),false) desc limit 1;
-$$;
-
-create or replace function public.share_route(course text,share boolean) returns void
-language plpgsql security definer set search_path = '' as $$
-begin
-  if auth.uid() is null or share is null then
-    raise exception 'Sign in with Google';
-  end if;
-  update orienteering.times t set shared=share where t.map_id=course and t.player=auth.uid();
-  insert into orienteering.route_choices as c(player,share) values(auth.uid(),share_route.share)
-  on conflict(player) do update set share=excluded.share;
-end;
 $$;
 
 -- Only one version may exist, or calls with fewer arguments become ambiguous.
@@ -259,7 +244,7 @@ begin
   end if;
   insert into orienteering.times as t(map_id,player,runner,elapsed,night,splits,distance,track,device,shared)
   values(course,auth.uid(),trim(nickname),milliseconds,save_time.night,save_time.splits,save_time.distance,save_time.track,save_time.device,
-    coalesce(save_time.share,false) and coalesce((select c.share from orienteering.route_choices c where c.player=auth.uid()),true))
+    coalesce(save_time.share,false))
   -- Everything about the run changes together, and only for a faster one.
   on conflict on constraint times_pkey do update
     set splits=case when excluded.elapsed<t.elapsed then excluded.splits else t.splits end,
@@ -274,9 +259,8 @@ $$;
 
 revoke all on function public.save_time(text,int,text,boolean,int[],int,text,boolean,text) from public,anon,authenticated;
 grant execute on function public.save_time(text,int,text,boolean,int[],int,text,boolean,text) to authenticated;
-revoke all on function public.course_route(text,text,int),public.share_route(text,boolean) from public,anon,authenticated;
+revoke all on function public.course_route(text,text,int) from public,anon,authenticated;
 grant execute on function public.course_scores(text,text,boolean),public.course_splits(text,text,boolean),public.course_route(text,text,int) to anon,authenticated;
-grant execute on function public.share_route(text,boolean) to authenticated;
 revoke all on function public.my_courses(),public.my_nickname(),public.my_track(text),public.unpublish_course(text),public.rename_runner(text),
   public.publish_course(text,text,int,int,text,text) from public,anon,authenticated;
 grant execute on function public.my_courses(),public.my_nickname(),public.my_track(text),public.unpublish_course(text),public.rename_runner(text),

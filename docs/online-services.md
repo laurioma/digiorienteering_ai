@@ -48,10 +48,9 @@ faster run replaces all of it. If it arrives without leg times, for example from
 a page opened before the update, the old ones are removed.
 
 Everyone, signed in or not, can read the nickname, time, day or night, leg
-times and distance. They can also read the track unless the runner hides it with
-**Others can see my routes on this course**. The last choice also applies to
-runs saved later. Tracks saved before sharing existed, or from a page that did
-not mention it, stay hidden until the runner shares them. People with access to the Supabase project can. Unpublishing a course
+times and distance. They can also read the track. Tracks saved before
+27 December 2026, or from a page that did not say others can see them, stay
+hidden. People with access to the Supabase project can. Unpublishing a course
 deletes all of its runs.
 
 ## Comparing legs
@@ -113,7 +112,6 @@ adds the owner functions and publishing limits. The site calls these functions.
 | `usage_report` | Administrator | Totals for the last 30 days. Empty for everyone else |
 | `course_route` | Anyone | A shared track or the caller's own, found by course, nickname and time |
 | `my_track` | Signed-in player | The track of the own best run, for pages loaded before `course_route` existed |
-| `share_route` | Signed-in player | Share or hide the track of the own run on a course, and of later runs |
 | `my_courses` | Signed-in player | IDs of the account's published courses |
 | `unpublish_course` | Course owner | Delete the course and all its times |
 | `rename_runner` | Signed-in player | Change the nickname on all the account's times |

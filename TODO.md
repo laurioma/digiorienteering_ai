@@ -60,7 +60,7 @@ for the release checklist.
 - [x] Small landforms, ETAK layers and canopy heights around Nõmme, IOF map
   symbols, ground textures, varied trees, shadows, quality levels and night runs.
 - [x] Split times, distance and leg comparison with the winner. Tracks are
-  public unless the runner hides them. Unpublishing, nickname changes and publishing limits.
+  public. Unpublishing, nickname changes and publishing limits.
 - [x] Phone or computer shown for each time, with leaderboards for
   each and for day or night.
 - [x] The closed map stays small in the corner with the same zoom and view.
