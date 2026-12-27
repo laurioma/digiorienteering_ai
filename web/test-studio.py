@@ -209,6 +209,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     hosted.click('#changeArea')
     hosted.fill('#lat','59.3925')
     hosted.fill('#lon','24.6905')
+    # The season chosen before stays when the area changes.
+    hosted.evaluate("document.querySelector('#season').value='autumn'")
     hosted.click('#useArea')
     hosted.wait_for_selector('#picker',state='hidden')
     assert sorted(requests) == ['osm','survey']
@@ -219,6 +221,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     with hosted.expect_download() as download:
         hosted.click('#session')
     download.value.save_as(tmp/'failed.fieldwork')
+    assert json.loads((tmp/'failed.fieldwork').read_text(encoding='utf8'))['season'] == 'autumn'
     hosted.click('#course')
     hosted.set_input_files('#file', tmp/'failed.fieldwork')
     hosted.wait_for_selector(opened)

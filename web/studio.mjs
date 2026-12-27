@@ -63,7 +63,7 @@ function update(){
   say('OpenStreetMap · '+area.lat.toFixed(5)+', '+area.lon.toFixed(5));
   draw();
 }
-function install(a,data,course,regional=null,wanted=!!regional,season='auto'){
+function install(a,data,course,regional=null,wanted=!!regional,season=$('season').value){
   const osm=osmLayer(a,data);
   const next=compose(a,regional?[osm,surveyLayer(a,regional,osm)]:[osm]);
   if(course!==undefined&&(!Array.isArray(course)||course.length>2000||!course.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<size&&p.y>=0&&p.y<size)))throw Error('Invalid course.');
@@ -171,7 +171,7 @@ async function openFile(file){
     if(s.version!==2)throw Error('Use an OSM session. Earlier image-only sessions have no world coordinates.');
     if(id!==revision)return;
     // Open sessions as saved. Adding survey data here would change the course.
-    install(s.area,s.extract,s.course,s.survey??null,s.useSurvey??(!!s.survey||useSurvey),s.season);
+    install(s.area,s.extract,s.course,s.survey??null,s.useSurvey??(!!s.survey||useSurvey),s.season??'auto');
     if(s.image)say('Session opened without its image. Navigation images are no longer supported.');
   }catch(e){say(e.message,true)}
 }
@@ -289,6 +289,7 @@ if(location.protocol.startsWith('http')){
     $('saveCheck').textContent=fix.map(i=>i.text).join(' ')+' Players can still punch from the outside, but may not see the flag.';
     $('confirmSave').textContent=fix.length?'Save anyway':'Save map';
     $('mapName').value=extract===sample?'Nõmme':state.name;
+    $('saveSeason').textContent='Season in 3D: '+$('season').selectedOptions[0].textContent.toLowerCase()+'.';
     $('saveDialog').showModal();$('mapName').select();
   };
   $('saveForm').onsubmit=async e=>{
