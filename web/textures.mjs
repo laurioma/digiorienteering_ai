@@ -4,7 +4,8 @@ import {noise} from './terrain.mjs';
 
 // Ground classes: forest, grass, rough, sand, water, paved, gravel, dirt, yard.
 // Eight dry classes fill two RGBA textures. Water is the remainder.
-const slot=[0,1,2,3,-1,4,5,6,7];
+// Wet ground (9) is half rough grass and half water, which the shader gathers in pools.
+const slot=[0,1,2,3,-1,4,5,6,7,2];
 export const fromLand=[0,1,2,2,4,7];
 // Dark, light and blotch colour of every dry class.
 const tones=[
@@ -17,11 +18,11 @@ export function weights({cols,rows,values}){
  for(let j=0,k=0;j<rows;j++)for(let i=0;i<cols;i++,k++){
   const s=slot[values[k]]??0;
   if(s<0)continue;
-  const data=s<4?a:b,c=s&3;
+  const data=s<4?a:b,c=s&3,part=values[k]===9?8:16;
   for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){
    const x=Math.max(0,Math.min(cols-1,i+u)),y=Math.max(0,Math.min(rows-1,j+v));
    const q=(y*cols+x)*4+c;
-   data[q]=Math.min(255,data[q]+(u?1:2)*(v?1:2)*16);
+   data[q]=Math.min(255,data[q]+(u?1:2)*(v?1:2)*part);
   }
  }
  return [a,b];
@@ -169,6 +170,7 @@ if(detail>1){
 vec2 at=(vGround+(patches.rb+da.br*.3-.65)*2.2)/extent;
 vec4 wa=texture2D(splatA,at),wb=texture2D(splatB,at);
 float wet=max(0.,1.-dot(wa+wb,vec4(1.)));
+if(wet>.3&&wet<.7)wet*=mix(.25,1.9,smoothstep(.46,.58,patches.r*.55+patches.b*.3+da.b*.15));
 wa*=da+.25;wb*=db+.25;
 float total=dot(wa+wb,vec4(1.))+wet*.75;
 float blotch=smoothstep(.38,.72,patches.g*.6+patches.b*.4)*.8;

@@ -113,7 +113,7 @@ function tree({x,z,height,crown:width,conifer,species}){
  flora.tree(x,y,z,h,r,width?width/2:h*.166,!broad,shade,species);
 }
 world.trees.forEach(tree);
-const wires=detailModels({world,add,box,log,crown,at,tree,obstacle,surface,rand});
+const wires=detailModels({world,add,box,log,crown,rock,at,tree,obstacle,surface,rand});
 if(wires.length){
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(wires,3));

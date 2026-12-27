@@ -60,6 +60,7 @@ export const symbols={
   202:{width:[.3,.25],colour:black,min:passable,tags:{length:[.75,.4],width:[.18,.12],spacing:[.75,.5]}},
   204:{colour:black,size:enlarged,point:c=>c.arc(0,0,.2,0,full)},
   205:{colour:black,size:enlarged,point:c=>c.arc(0,0,.3,0,full)},
+  210:{colour:black,size:enlarged,point:c=>c.arc(0,0,.1,0,full)},
   207:{colour:black,size:enlarged,point:c=>{c.moveTo(-.4,.35);c.lineTo(.4,.35);c.lineTo(0,-.35)}},
   // Vegetation
   410:{width:.25,colour:green,min:blocking},
@@ -99,7 +100,7 @@ export const baseOrder=['cover','402','308','521.large','301.line',['505.s','501
 export const inkOrder=['101','101.1','102','103','105','104','107','108','305','304','601',
   '410','418','312','109','110','111',
   '508','507','506','505','504','503','532','512','509','510','511','510.pole','521',
-  '202','201','513','516','515','518','519','204','205','207','524'];
+  '202','201','513','516','515','518','519','210','204','205','207','524'];
 
 const cache=new Map();
 // Resolve a symbol for one sheet: every pair becomes a single value.

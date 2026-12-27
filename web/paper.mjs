@@ -3,11 +3,15 @@ import {drawSymbols,trail,along} from './drawing.mjs';
 import {contours,landformSymbols} from './relief.mjs';
 import {cutCircle,segmentIndex} from './geometry.mjs';
 import {impassable} from './barriers.mjs';
+import {noise} from './terrain.mjs';
+
+// The survey marks stony ground with a point for its surroundings. Radius in metres.
+export const stonyRadius=18;
 
 // Choose the map symbol for every object. How each one looks is in symbols.mjs.
 const osmCover={heath:'403',scrub:'408',farmland:'412',wetland:'308'};
 const byType=['405','401','406','408','301'];
-const surveyCover={forest:'405',open:'401',green:'401',sport:'401',rough:'404',sand:'213',yard:'520',parking:'501',water:'301'};
+const surveyCover={forest:'405',open:'401',green:'401',sport:'401',rough:'404',sand:'213',yard:'520',parking:'501',marsh:'308',water:'301'};
 export function coverSymbol(f){
   return surveyCover[f.cover]||osmCover[f.kind]||(f.rough?'403':byType[f.type]);
 }
@@ -42,7 +46,7 @@ export function barrierSymbol(f){
   return f.kind==='Piirdeaed'?impassable(f)?'518':'516':impassable(f)?'515':'513';
 }
 
-export function drawPaper(base,ink,{metres,cover,lines,buildings,fences,trees,rocks,landmarks,fixtures,landforms,elevation,forest,paved,grass}){
+export function drawPaper(base,ink,{metres,cover,lines,buildings,fences,trees,rocks,stony=[],landmarks,fixtures,landforms,elevation,forest,paved,grass}){
   const {mm,interval}=sheet(metres),scale=1024/metres,items=new Map();
   const put=(id,item)=>{if(!id)return;if(items.has(id))items.get(id).push(item);else items.set(id,[item])};
   // Ground without any mapped cover is drawn as rough open land.
@@ -66,6 +70,12 @@ export function drawPaper(base,ink,{metres,cover,lines,buildings,fences,trees,ro
   treeSymbols(trees.filter(p=>grass(p.x,p.y)),30*scale,(id,item)=>put(id,item));
   gates(fixtures.filter(p=>p.kind.endsWith('gate')),fences,lines.filter(l=>l.kind==='road'),metres,put);
   for(const p of rocks)put(p.kind==='Kivihunnik'?'207':p.height>2?'205':'204',{x:p.x,y:p.y});
+  stony.forEach((p,k)=>{
+    for(let i=0;i<17;i++){
+      const angle=i*2.4+noise(k,i,41),r=stonyRadius*scale*Math.sqrt((i+.6*noise(k,i,42))/17);
+      put('210',{x:p.x+r*Math.cos(angle),y:p.y+r*Math.sin(angle)});
+    }
+  });
   for(const p of landmarks)put('524',{x:p.x,y:p.y});
   // The arc of a spring lies uphill, so its open side shows where the water goes.
   for(const p of fixtures)if(p.kind==='spring'){

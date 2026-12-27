@@ -266,7 +266,7 @@ export function groundCover(scene,tile,{at,classAt,shadeAt,width,height}){
  const mesh=new T.InstancedMesh(tuft(),material,capacity);
  mesh.setColorAt(0,new T.Color());mesh.count=0;mesh.visible=mesh.frustumCulled=mesh.matrixAutoUpdate=false;scene.add(mesh);
  // Amount, height and colours for each ground class that grows something.
- const growth={0:[26,.15,0x7c8f45,0xb1ab62],1:[70,.21,0x97a54c,0xd2cb78],2:[64,.34,0x64873e,0x97b058],8:[22,.1,0x8b9a50,0xb5b468]};
+ const growth={0:[26,.15,0x7c8f45,0xb1ab62],1:[70,.21,0x97a54c,0xd2cb78],2:[64,.34,0x64873e,0x97b058],8:[22,.1,0x8b9a50,0xb5b468],9:[68,.42,0x8a8c42,0xb9a95c]};
  const item=new T.Object3D(),a=new T.Color(),b=new T.Color();
  item.rotation.order='YXZ';
  function square(i,j){

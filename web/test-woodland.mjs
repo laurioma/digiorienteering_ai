@@ -58,3 +58,9 @@ test('registered stands decide the species',()=>{
   assert.ok(share(101,299,'MA')>.8&&share(301,449,'LM')>.75);
   assert.ok(trees.filter(t=>t.species==='MA').every(t=>t.conifer)&&trees.filter(t=>t.x>450).every(t=>!t.species));
 });
+test('trees in bogs and stony forest grow wild, those in parks do not',()=>{
+  const cols=100,canopy={cell:5,cols,rows:cols,values:Array(cols*cols).fill(16)},values=Array(512*512).fill(2);
+  const of=floor=>woodland(world({canopy,land:{cols:512,rows:512,values},ground:{cols:512,rows:512,values:Array(512*512).fill(floor)}}));
+  const conifers=list=>list.filter(t=>t.conifer).length/list.length;
+  assert.ok(conifers(of(9))>.55&&conifers(of(0))>.55&&conifers(of(2))<.3);
+});

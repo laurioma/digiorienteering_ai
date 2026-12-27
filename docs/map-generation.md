@@ -83,6 +83,14 @@ rough open land from 150 m², and lawn under trees becomes forest from 400 m².
 Canopy height is only a hint of
 runnability. Laser returns near the ground would be needed to measure it.
 
+## Wet and stony ground
+
+ETAK bogs, fens and reed beds (`306`) and OSM wetland are drawn as marsh (308) over the
+forest or grass they lie on. They have their own ground class 9. ETAK marks stony
+ground (`Kivine ala`) with single points, 30 to 140 m apart. Each is drawn as dots
+(210) within 18 m and gets loose stones in 3D. Both slow the runner like light
+undergrowth. Single boulders stay solid. The sea (`201`) is deep water.
+
 ## Diagnosing flat terrain
 
 Check the source label and elevation range in Fieldwork before investigating

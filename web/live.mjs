@@ -21,6 +21,7 @@ const LAYERS=[['401_hoone_ka','buildings','tyyp_tekst,korgus_m'],['501_tee_j','r
   ['501_tee_a','paved areas','tyyp_tekst'],['305_puittaimestik_a','forest','tyyp_tekst'],
   ['304_lage_a','open land','tyyp_tekst'],['302_ou_a','yards','tyyp_tekst'],['301_muu_kolvik_a','green areas','tyyp_tekst'],
   ['301_muu_kolvik_ka','sports grounds and quarries','tyyp_tekst'],['303_haritav_maa_a','fields','tyyp_tekst'],
+  ['306_margala_a','bogs and marshes','tyyp_tekst'],['306_margala_ka','reed beds','tyyp_tekst'],['201_meri_a','sea',''],
   ['202_seisuveekogu_a','lakes and ponds',''],['203_vooluveekogu_a','rivers',''],
   ['203_vooluveekogu_j','streams and ditches','tyyp_tekst,telje_tyyp_tekst,laius_tekst'],['405_piire_j','fences','tyyp_tekst'],
   ['102_nolv_j','slopes',''],['103_pinnavorm_j','earth walls','tyyp_tekst'],['206_truup_j','culverts',''],
@@ -29,10 +30,11 @@ const LAYERS=[['401_hoone_ka','buildings','tyyp_tekst,korgus_m'],['501_tee_j','r
   [SCATTER,'scattered trees','tyyp_tekst']];
 // The overview layer comes first, so detailed areas are drawn over it.
 const GROUND=['301_muu_kolvik_ka','302_ou_a','301_muu_kolvik_a','303_haritav_maa_a','304_lage_a',
-  '305_puittaimestik_a','501_tee_a','202_seisuveekogu_a','203_vooluveekogu_a'];
+  '305_puittaimestik_a','306_margala_a','306_margala_ka','501_tee_a','201_meri_a','202_seisuveekogu_a','203_vooluveekogu_a'];
 const AREAS=new Map(Object.entries({'Mets':'forest','Põõsastik':'rough','Muu lage':'open','Rohumaa':'open','Põld':'open',
   'Aianduslik maa':'open','Liivane ala':'sand','Karjäär':'sand','Jäätmaa':'rough','Haljasala':'green','Kalmistu':'green',
-  'Eraõu':'yard','Tootmisõu':'yard','Parkla':'parking','Sport':'sport','Spordikompleks':'sport'}));
+  'Eraõu':'yard','Tootmisõu':'yard','Parkla':'parking','Sport':'sport','Spordikompleks':'sport',
+  'Madalsoo':'marsh','Raba':'marsh','Soovik':'marsh','Õõtsik':'marsh','Roostik':'marsh'}));
 const STREAM_WIDTH=new Map([['1-2 m',1.5],['2-4 m',3],['4-6 m',5],['6-8 m',7]]);
 
 export function inEstonia({lat,lon,metres}){

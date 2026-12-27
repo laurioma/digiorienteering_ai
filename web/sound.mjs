@@ -1,10 +1,10 @@
 // Everything is synthesised, so sound adds no downloads. Nothing plays before a tap or click.
 // Filter, sharpness, strength and length in seconds of one step on each ground class:
-// forest, grass, rough, sand, water, paved, gravel, dirt, yard.
-const steps=[[900,.7,.5,.11],[620,.6,.4,.12],[1300,.6,.55,.14],[1700,.5,.4,.13],[800,.9,.9,.2],[1900,1.3,.42,.05],[2600,.7,.6,.12],[760,.9,.5,.09],[900,.8,.45,.09]];
+// forest, grass, rough, sand, water, paved, gravel, dirt, yard, bog.
+const steps=[[900,.7,.5,.11],[620,.6,.4,.12],[1300,.6,.55,.14],[1700,.5,.4,.13],[800,.9,.9,.2],[1900,1.3,.42,.05],[2600,.7,.6,.12],[760,.9,.5,.09],[900,.8,.45,.09],[520,.8,.75,.19]];
 const snowStep=[3100,1.1,.5,.17];
 // Snow covers natural ground. Paths are trodden and sound as in summer.
-export const stepSound=(ground,snow)=>snow&&(ground<4||ground===8)?snowStep:steps[ground]||steps[0];
+export const stepSound=(ground,snow)=>snow&&(ground<4||ground>=8)?snowStep:steps[ground]||steps[0];
 // Distance covered since the last step. Runners take longer strides when they are faster.
 export function pacer(){
  let run=0;

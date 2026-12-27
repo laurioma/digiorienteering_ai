@@ -14,12 +14,14 @@ export function landGrid(labels,water,size){
 // What the ground looks like, for rendering only. Classes in the ground mask are
 // 0 forest floor, 1 grass, 2 rough, 3 sand, 4 yard or building, 5 paved, 6 gravel
 // and 7 dirt path. Away from roads 7 means unmapped, which looks like grass.
-export function groundGrid(labels,classes,land,size){
+// Class 9 is wet ground, from its own mask.
+export function groundGrid(labels,classes,land,size,soaked){
   const values=[];
   for(let y=size-1;y>0;y-=2)for(let x=0;x<size;x+=2){
     const type=land[values.length],i=y*size+x;
     if(type===4)values.push(4);
     else if(type===5)values.push(Math.max(5,classes[[i,i+1,i-size,i-size+1].find(j=>labels[j]===5)]));
+    else if(soaked?.[i])values.push(9);
     else{const v=classes[i];values.push(v===7?1:v===4?8:v)}
   }
   return values;

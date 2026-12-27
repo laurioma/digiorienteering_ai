@@ -1,6 +1,7 @@
 import {thickets} from './woodland.mjs';
+import {noise} from './terrain.mjs';
 export const surfaces={trail:0xa78054,gravel:0xbdb29d,paved:0x626568,steps:0x94897b};
-export function detailModels({world,add,box,log,crown,at,tree,obstacle,surface,rand}){
+export function detailModels({world,add,box,log,crown,rock,at,tree,obstacle,surface,rand}){
  const {width:W,height:H}=world;
  const iron=0x48525a,wood=0x975e37;
  for(const {kind,x,z} of world.fixtures||[]){
@@ -122,6 +123,13 @@ export function detailModels({world,add,box,log,crown,at,tree,obstacle,surface,r
    if(floor&&bare(x,z))continue;
    const h=(type===3?1.2:.46)*(.5+rand());
    add('growth',crown,x,at(x,z)+h*.35,z,h*.78,h*.68,h*.71,rand()<.5?0x537838:0x698844);
+ }
+ // Stones to step over. Large boulders are mapped one by one and are solid.
+ for(const [k,p] of (world.stones||[]).entries())for(let i=0;i<46;i++){
+   const angle=i*2.4+noise(k,i,51),r=18*Math.sqrt((i+noise(k,i,52))/46),x=p.x+r*Math.cos(angle),z=p.z+r*Math.sin(angle);
+   if(x<0||z<0||x>=W||z>=H||surface(x,z)>=4)continue;
+   const size=.14+.42*noise(k,i,53)**2.2,tone=noise(k,i,54);
+   add('rock',rock,x,at(x,z)+size*.22,z,size*(1+.5*tone),size*.72,size,[0x74746d,0x85847b,0x676a66][Math.floor(tone*3)],tone*6);
  }
  for(const {x,z,height:h,shade} of thickets(world))
    add('growth',crown,x,at(x,z)+h*.3,z,h*.85,h*.7,h*.8,[0x4b6f33,0x537838,0x5f8440][Math.floor(shade*3)]);

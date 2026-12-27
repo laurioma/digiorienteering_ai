@@ -231,3 +231,14 @@ test('forest stands and springs come from the environment registers with their c
   const failed=(await offline(t,{nature:{'metsaregister:eraldis':()=>new Response('',{status:500})}})).pack;
   assert.deepEqual([failed.missing,failed.stands],[['forest register'],undefined]);
 });
+test('the sea, bogs and stony ground reach the map',async t=>{
+  const {pack}=await offline(t,{layers:{
+    '201_meri_a':collection(feature(1,'Polygon',[square(400,0,900,500)])),
+    '306_margala_a':collection(feature(2,'Polygon',[square(50,50,150,150)],{tyyp_tekst:'Raba'})),
+    '306_margala_ka':collection(feature(3,'Polygon',[square(350,50,400,150)],{tyyp_tekst:'Roostik'})),
+    '101_kivi_p':collection(feature(4,'Point',gps(250,300),{tyyp_tekst:'Kivine ala',korgus:0}))}});
+  assert.deepEqual(pack.areas.map(a=>a[0]).sort(),['marsh','marsh','water']);
+  const layer=surveyLayer(area,pack,{buildings:[],trees:[],rocks:[],landmarks:[],fences:[],lines:[]});
+  assert.deepEqual([layer.rocks,layer.stony.length],[[],1]);
+  assert.ok(Math.abs(layer.stony[0].x-512)<.1&&Math.abs(layer.stony[0].y-(1024-300*1024/500))<.1);
+});

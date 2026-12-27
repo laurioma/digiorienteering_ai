@@ -36,7 +36,7 @@ for the release checklist.
   Record false and missed features before wider rollout.
 - [ ] Estimate forest density, visibility and runnability from vegetation returns.
   Validate separately from decorative bushes and tree crowns.
-- [ ] Find a live source for single surveyed trees, and add ETAK marshes to the map.
+- [ ] Find a live source for single surveyed trees.
 - [ ] Explore small trails and marshes using terrain, aerial imagery and
   national datasets. Check licensing and avoid duplicating OSM features.
 
@@ -68,6 +68,7 @@ for the release checklist.
 - [x] Touch controls, full screen on Android, an Exit button, and a map that zooms
   by pinch, double-tap or to the current leg and keeps its view.
 - [x] Synthesised wind, birds and footsteps that follow the ground.
+- [x] Stony ground, bogs, reed beds and the sea for new maps in Estonia.
 - [x] Seasons chosen by the map maker, clouds, wind, moving water, falling snow and leaves.
 - [x] Measured tree heights, forest species and springs for new maps in Estonia.
 - [x] Analysis of any run on the leaderboard, without running first.

@@ -23,10 +23,13 @@ export function standAt(stands=[]){
 // 58 m², mostly 13 to 24 m tall, two thirds of them conifers. Positions depend
 // only on the place, so every runner meets the same trees. With a canopy model the
 // trees take its heights, leave its gaps open and also stand in parks and gardens.
-export function woodland({width,height,land,trees,features,spawn,controls,centre,canopy,stands},limit=40000){
+export function woodland({width,height,land,trees,features,spawn,controls,centre,canopy,stands,ground},limit=40000){
   if(!centre||!land||trees.some(t=>t.crown))return [];
   const type=(x,z)=>x>=0&&z>=0&&x<width&&z<height?
     land.values[Math.floor(z/height*land.rows)*land.cols+Math.floor(x/width*land.cols)]:4;
+  // Bogs and stony forest move like undergrowth, but their trees grow wild.
+  const floor=(x,z)=>ground?.values?.[Math.floor(z/height*ground.rows)*ground.cols+Math.floor(x/width*ground.cols)];
+  const natural=(x,z)=>type(x,z)===0||type(x,z)===2&&[0,9].includes(floor(x,z));
   const tall=canopy&&((x,z)=>canopy.values[Math.min(canopy.rows-1,Math.floor(z/canopy.cell))*canopy.cols+Math.min(canopy.cols-1,Math.floor(x/canopy.cell))]);
   const free=canopy?(x,z)=>type(x,z)<4:(x,z)=>type(x,z)===0;
   const wooded=canopy?canopy.values.reduce((n,v)=>n+(v>=3),0)*canopy.cell**2:
@@ -48,7 +51,7 @@ export function woodland({width,height,land,trees,features,spawn,controls,centre
     if(![[0,0],[1.3,0],[-1.3,0],[0,1.3],[0,-1.3]].every(([dx,dz])=>free(x+dx,z+dz))||!clear(x,z))return false;
     const top=tall?.(x,z);
     if(top<3)return false;
-    const wild=type(x,z)===0,h=tall?Math.max(3,top*(.86+.28*(noise(a,b,23)+noise(a,b,24))/2)):12+13*(noise(a,b,23)+noise(a,b,24))/2;
+    const wild=natural(x,z),h=tall?Math.max(3,top*(.86+.28*(noise(a,b,23)+noise(a,b,24))/2)):12+13*(noise(a,b,23)+noise(a,b,24))/2;
     const registered=stand(x,z);
     if(registered){
       const [other,share]=mixed[registered.species]||['KS',.85],species=noise(a,b,26)<share?registered.species:other;
@@ -63,7 +66,7 @@ export function woodland({width,height,land,trees,features,spawn,controls,centre
   // Single trees and avenues can fall between the points below, so their tops come first.
   if(canopy)for(let j=0;j<canopy.rows;j++)for(let i=0;i<canopy.cols;i++){
     const {cell,cols,rows,values}=canopy,k=j*cols+i,v=values[k];
-    if(v<3||type((i+.5)*cell,(j+.5)*cell)===0)continue;
+    if(v<3||natural((i+.5)*cell,(j+.5)*cell))continue;
     let top=true;
     for(let y=Math.max(0,j-1);y<=Math.min(rows-1,j+1);y++)for(let x=Math.max(0,i-1);x<=Math.min(cols-1,i+1);x++){
       const n=y*cols+x;

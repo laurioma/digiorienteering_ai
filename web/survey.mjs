@@ -22,12 +22,13 @@ export function surveyLayer(area,data,osm){
     check(points.length>=2&&points.every(validPoint));
     return {kind,points:points.map(paper)};
   });
-  const rocks=[],landmarks=[],fixtures=[];
+  const rocks=[],landmarks=[],fixtures=[],stony=[];
   for(const [kind,h,pt] of data.marks){
     check(validPoint(pt));
     const mark={...paper(pt),kind,height:h>0&&h<300?h:null};
     if(kind==='Üksik kivi'||kind==='Kivihunnik')rocks.push(mark);
     else if(['Torn','Korsten','Sidemast'].includes(kind))landmarks.push(mark);
+    else if(kind==='Kivine ala')stony.push({x:mark.x,y:mark.y});
     else if(kind==='Allikas')fixtures.push({x:mark.x,y:mark.y,kind:'spring'});
   }
   const stands=(data.stands??[]).map(([species,age,rings])=>{
@@ -77,11 +78,11 @@ export function surveyLayer(area,data,osm){
   const live=/DTM/.test(data.credits||'');
   return {source:live?'DTM · ETAK'+(canopy?' · DSM':''):'Geo3D · DTM · ETAK',
     credit:'Maa- ja Ruumiamet · '+(live?data.credits:'Geo3D, DTM, ETAK'+(data.credits?', '+data.credits:'')),
-    elevation,trees,rocks,landmarks,fixtures,stands,fences,buildings,landforms,areas,canopy,lines:merged.lines,merged:merged.report};
+    elevation,trees,rocks,landmarks,fixtures,stony,stands,fences,buildings,landforms,areas,canopy,lines:merged.lines,merged:merged.report};
 }
 
 // Optional keys. Packs and sessions saved before they existed simply lack them.
-const cover={forest:0,open:1,rough:1,sand:1,green:1,yard:1,parking:1,sport:1,water:4};
+const cover={forest:0,open:1,rough:1,sand:1,green:1,yard:1,parking:1,sport:1,marsh:2,water:4};
 function terrainDetail(data,{check,validPoint,paper,elevation,m}){
   const list=key=>{const v=data[key]??[];check(Array.isArray(v)&&v.every(Array.isArray));return v};
   const validRing=r=>Array.isArray(r)&&r.length>=4&&r.every(validPoint);
