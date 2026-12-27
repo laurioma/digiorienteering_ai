@@ -61,6 +61,13 @@ with sync_playwright() as pw:
         box = page.locator("#start").bounding_box()
         assert box["y"] + box["height"] <= height, box
         assert box["y"] + box["height"] <= page.locator("#panel").bounding_box()["y"] + page.locator("#panel").bounding_box()["height"]
+        # With browser bars a sideways phone can be this low. Nothing to press may need scrolling.
+        if height < 600:
+            page.set_viewport_size(dict(width=667, height=280))
+            for choice in ["#daylight label >> nth=0", "#daylight label >> nth=1", "#hear", "#start"]:
+                box = page.locator(choice).bounding_box()
+                assert box["y"] >= 0 and box["y"] + box["height"] <= 280 and box["height"] >= 44, (choice, box)
+            page.set_viewport_size(dict(width=width, height=height))
         page.locator("#start").tap()
         expect(page.locator("#touch-controls")).to_be_visible()
         expect(page.locator("#track")).to_be_hidden()

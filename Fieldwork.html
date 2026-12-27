@@ -830,7 +830,13 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .touch #msg{bottom:225px;max-width:94vw;white-space:normal}\r
 @media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;left:calc(max(16px,env(safe-area-inset-left)) + 76px);transform:none;--wide:calc(100vw - 260px);--cap:calc(100dvh - 32px);max-height:none}\r
 .touch.running.map-open #map{display:flex;align-items:flex-end;gap:8px}.touch.running.map-open #mapHint{display:none}.touch.running.map-open #map-tools{width:104px;min-width:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:0}.touch.running.map-open #map-notes{flex:none;flex-direction:column;align-items:stretch;gap:0}}\r
-@media(max-height:500px){.touch.embedded:not(.finished) aside{left:calc(84px + env(safe-area-inset-left))}.touch:not(.finished) aside{padding:12px 18px}.touch:not(.finished) h1{font-size:26px;margin:2px 0 4px}.touch:not(.finished) aside p{font-size:12.5px;line-height:1.35;margin:6px 0}.touch:not(.finished) #daylight legend{display:none}.touch:not(.finished) #start{padding:12px;margin-top:4px;position:sticky;bottom:0}}\r
+@media(max-height:500px){.touch.embedded:not(.finished) aside{left:calc(84px + env(safe-area-inset-left))}.touch:not(.finished) aside{padding:12px 18px}.touch:not(.finished) h1{font-size:26px;margin:2px 0 4px}.touch:not(.finished) aside p{font-size:12.5px;line-height:1.35;margin:6px 0}.touch:not(.finished) #daylight legend{display:none}\r
+/* Sideways phones: all choices and the start in one row that never scrolls away. */\r
+.touch:not(.finished) aside{max-width:max(400px,min(480px,100vw - 61vh - 110px));padding-bottom:0}\r
+.touch:not(.finished) #go{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;margin:0 -18px;padding:6px 18px 12px;background:#102e27}\r
+.touch:not(.finished) #daylight{margin:0;flex:none}.touch:not(.finished) #daylight span{padding:12px 9px;font-size:13px}\r
+.touch:not(.finished) #hear{margin:0;min-height:44px;gap:6px;font-size:13px}\r
+.touch:not(.finished) #start{flex:1;width:auto;margin:0;padding:12px 6px;font-size:15px;white-space:nowrap}}\r
 /* The closed map keeps its layout and is only scaled, so it shows the same part. */\r
 .running:not(.map-open) #map{top:auto;bottom:4vh;right:3vw;left:auto;transform:scale(.33);transform-origin:bottom right;overflow:visible;cursor:pointer;touch-action:none}\r
 .running:not(.map-open) #map *{pointer-events:none}\r
@@ -882,9 +888,9 @@ body:not(.finished) #turn{position:fixed;inset:0;z-index:10;display:flex;flex-di
 <aside id="panel"><small id="tag">ORIENTEERING &nbsp; / &nbsp; FIELD TEST</small><h1 id="heading">Find your line</h1>\r
 <p id="intro"></p><div id="legs" aria-label="Your leg times" hidden></div><p class="desktop-help">Move with WASD or \u2191 \u2193. Space jumps. Move the mouse to look. Esc releases it. Run 50% faster on roads and paths, 15% faster on open ground. Left-click or M for the map. It stays small in the corner when closed. The compass stays visible. Pass within 5 metres of each flag to punch automatically.</p>\r
 <p class="touch-help">The left thumb pad moves and dragging the scenery looks around. Tap the small map to open it, pinch to zoom, or tap Leg to see the way to the next flag. Flags within 5 metres punch by themselves. Jump does not clear fences.</p>\r
-<fieldset id="daylight"><legend>Time of day</legend><label><input type="radio" name="daylight" value="day" checked><span>\u2600 Day</span></label><label><input type="radio" name="daylight" value="night"><span>\u263E Night</span></label></fieldset>\r
+<div id="go"><fieldset id="daylight"><legend>Time of day</legend><label><input type="radio" name="daylight" value="day" checked><span>\u2600 Day</span></label><label><input type="radio" name="daylight" value="night"><span>\u263E Night</span></label></fieldset>\r
 <label id="hear"><input type="checkbox" id="sound"> Sound</label>\r
-<button id="start">Start course &nbsp; \u2192</button></aside>\r
+<button id="start">Start course &nbsp; \u2192</button></div></aside>\r
 <footer hidden>WASD / \u2191\u2193 move \xB7 Space jump \xB7 Left / M map \xB7 N sound</footer>\r
 <div id="msg" hidden></div>\r
 <button id="exit">Exit</button>\r
