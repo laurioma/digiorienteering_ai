@@ -375,20 +375,27 @@ function positionTrack(){
 const sight=mapView(),fingers=new Map();
 // following: keep showing the current leg, also after the next punch.
 let moved=false,following=false,tap=null;
+// aligned: turn the map so that up is the runner's heading. Bearings and the result
+// are read north up.
+let aligned=false,turned=null;
+const turnNow=()=>aligned&&active&&!navigation.setting?-yaw:null;
 // reading: the map is open. Otherwise it stays in the corner during a run, scaled down
 // by CSS as a whole, so it shows exactly the part that was open.
 let reading=true;
 const sizes=()=>[{width:view.clientWidth,height:view.clientHeight},{width:sheet.naturalWidth,height:sheet.naturalHeight}];
 function positionMap(){
  if(!sheet.naturalWidth)return;
- const t=sight.settle(...sizes());
- sheet.style.transform='translate('+t.x+'px,'+t.y+'px) scale('+t.zoom+')';
+ turned=turnNow();sight.turn(turned);
+ const t=sight.settle(...sizes()),turn=turned===null?'':'rotate('+turned+'rad) ';
+ el('north').style.transform=turn;
+ sheet.style.transform=turn+'translate('+t.x+'px,'+t.y+'px) scale('+t.zoom+')';
  navigation.layout();
  positionTrack();
 }
 function follow(on){following=on;el('leg').setAttribute('aria-pressed',String(on))}
 function fitMap(){
  fingers.clear();follow(false);sight.fit();sheet.style.transform='';navigation.layout();positionTrack();
+ if(aligned)positionMap();
 }
 function zoomMap(factor,cx=0,cy=0){
  follow(false);sight.scale(factor,cx,cy,...sizes());positionMap();
@@ -420,18 +427,20 @@ function toggleMap(){showMap(!reading)}
 map.onclick=e=>{if(active&&!reading&&e.target===map&&e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)toggleMap()};
 // The bearing tool is off until it is chosen under Options. A page that embeds the
 // game remembers the choice, because a sandboxed frame has no storage.
-let bearings=document.body.classList.contains('bearings');
-try{bearings||=localStorage.getItem('fieldwork-bearings')==='1'}catch{}
-function setBearings(on){
- bearings=on;document.body.classList.toggle('bearings',on);el('bearings').checked=on;
- navigation.mode(false);
+let bearings=false;
+function option(name,apply){
+ let on=document.body.classList.contains(name);
+ try{on||=localStorage.getItem('fieldwork-'+name)==='1'}catch{}
+ function set(value){document.body.classList.toggle(name,value);el(name).checked=value;apply(value)}
+ set(on);
+ el(name).onchange=e=>{
+  const on=e.target.checked;set(on);
+  try{localStorage.setItem('fieldwork-'+name,on?'1':'0')}catch{}
+  if(parent!==window)parent.postMessage({type:'course-option',name,on},'*');
+ };
 }
-setBearings(bearings);
-el('bearings').onchange=e=>{
- const on=e.target.checked;setBearings(on);
- try{localStorage.setItem('fieldwork-bearings',on?'1':'0')}catch{}
- if(parent!==window)parent.postMessage({type:'course-bearings',on},'*');
-};
+option('bearings',on=>{bearings=on;navigation.mode(false)});
+option('aligned',on=>{aligned=on;if(active)following?showLeg():positionMap()});
 function toggleBearing(){
  if(!bearings)return;
  const enter=!navigation.setting;
@@ -626,6 +635,7 @@ function frame(t){
  }
  const heading=((Math.round(yaw*180/Math.PI)%360)+360)%360;
  navigation.update(navigation.setting?0:heading);
+ if(turnNow()!==turned)positionMap();
  camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
  const pose=[x,z,yaw,pitch,innerWidth,innerHeight].join();
  if(frame.pose!==pose||stale){

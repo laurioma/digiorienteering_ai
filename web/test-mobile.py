@@ -113,7 +113,7 @@ with sync_playwright() as pw:
         # In the corner it shows the same part, small and clear of the other controls.
         small, corner = page.locator("#map").bounding_box(), shown()
         assert all(abs(corner[k] - zoomed[k]) < .005 for k in corner), (corner, zoomed)
-        assert small["width"] * small["height"] < .08 * width * height, small
+        assert .05 * width * height < small["width"] * small["height"] < .08 * width * height, small
         for selector in ["#hud", "#move", "#touch-actions", "#compass"]:
             box = page.locator(selector).bounding_box()
             assert (box["x"] >= small["x"] + small["width"] or box["x"] + box["width"] <= small["x"] or
@@ -171,7 +171,26 @@ with sync_playwright() as pw:
         for button in page.locator("#map-tools button").all():
             box = button.bounding_box()
             assert box["y"] + box["height"] <= height and box["x"] + box["width"] <= width and box["height"] >= 44, box
+        # An aligned map turns against the heading, like the compass rose, open or small.
+        turn = lambda: page.evaluate("""()=>{const m=new DOMMatrix(getComputedStyle(document.querySelector('#sheet')).transform);
+            return [Math.round(Math.atan2(m.b,m.a)*180/Math.PI),((-document.querySelector('#rose').getAttribute('transform').match(/-?\\d+/)[0]+540)%360)-180]}""")
+        page.locator("#map-notes label").tap()
         page.locator("#close").tap()
+        assert turn() == [0, 0], turn()
+        look = dict(x=width * .6, y=height * .4, id=4)
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchStart", touchPoints=[look]))
+        look["x"] += 100
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchMove", touchPoints=[look]))
+        cdp.send("Input.dispatchTouchEvent", dict(type="touchEnd", touchPoints=[]))
+        page.locator('#rose:not([transform="rotate(0)"])').wait_for()
+        page.wait_for_timeout(100)
+        assert turn()[0] == -turn()[1] and turn()[1] > 15, turn()
+        page.locator("#map").tap()
+        assert turn()[0] == -turn()[1] < -15, turn()
+        page.locator("#map-notes label").tap()
+        assert turn()[0] == 0, turn()
+        page.set_content(html)
+        page.locator("#start").tap()
         page.locator('#rose[transform="rotate(0)"]').wait_for()
         pad = page.locator("#move").bounding_box()
         stick = point(pad, dy=-pad["width"] * .32)

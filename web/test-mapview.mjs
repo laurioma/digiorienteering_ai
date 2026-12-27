@@ -35,3 +35,18 @@ test('the sheet cannot be dragged out of sight',()=>{
   map.fit();
   assert.deepEqual(map.settle(tall,sheet),{zoom:1,x:0,y:0});
 });
+
+test('a turned sheet follows the fingers and its corners can be reached',()=>{
+ const m=mapView(),view={width:100,height:100},sheet={width:100,height:100},near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' '+b);
+ // Facing east: the sheet is turned a quarter to the left and east is up.
+ m.turn(-Math.PI/2);
+ // Dragging down brings what lies further up, in the east, to the middle.
+ let t=m.pan(0,30,view,sheet);near(t.x,-30);near(t.y,0);
+ t=m.pan(0,900,view,sheet);near(t.x,-50);
+ // Zooming keeps the point under the fingers, here 20 above the middle.
+ m.fit();t=m.scale(2,0,-20,view,sheet);near(t.x,-20);near(t.y,0);
+ // A leg stays inside whichever way the sheet turns.
+ m.fit();t=m.show([{x:.4,y:.4},{x:.6,y:.6}],.1,view,sheet);
+ assert.ok(Math.hypot(.2,.2)*100*t.zoom<75);
+ m.turn(null);t=m.settle(view,sheet);assert.ok(Math.abs(t.x)<=(t.zoom-1)*50);
+});

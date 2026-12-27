@@ -22,12 +22,15 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 #map b{display:flex;justify-content:space-between;align-items:center;padding:5px;font-size:13px}
 #map-view{overflow:hidden;background:white;touch-action:none;user-select:none}
 #map-tools{display:none}
-.running #map{pointer-events:auto;transform:translateY(-50%);--wide:calc(min(92vw,86vh) - 16px);--cap:min(65vh,calc(100vh - 138px));padding:8px;z-index:1}
+.running #map{pointer-events:auto;transform:translateY(-50%);--wide:calc(min(92vw,86vh) - 16px);--cap:min(62vh,calc(100vh - 174px));padding:8px;z-index:1}
 .running #map-view{cursor:grab}
 .running #map-view:active{cursor:grabbing}
 .running #map-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px;font-size:12px}
 /* Room for two lines, so a longer hint does not move the map while a bearing is set. */
-#map-tools span{flex:1 1 120px;display:flex;align-items:center;min-height:32px;line-height:16px}
+#map-notes{flex:1 0 100%;display:flex;align-items:center;gap:10px}
+#map-notes span{flex:1;display:flex;align-items:center;min-height:32px;line-height:16px}
+#map-notes label{display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:650}#map-notes input{width:18px;height:18px;margin:0;accent-color:#13644e}
+#north{display:inline-block;font-style:normal}.finished #map-notes label{display:none}
 #map-tools button{margin:0;padding:5px 9px;width:auto;min-width:32px;background:#e4eed0;font-size:14px}
 #map-tools button:hover,#leg[aria-pressed=true]{background:#d8f78e}
 [hidden],body:not(.bearings) .bearing-only,body:not(.bearings) #touch-actions{display:none!important}
@@ -66,19 +69,19 @@ body:not(.bearings) #dial{cursor:default}
 .touch.setting #compass{bottom:auto}
 .touch #hud{z-index:2;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));font-size:13px;padding:8px 12px;gap:12px}
 .touch #map-tools{flex-wrap:wrap}
-.touch #map-tools span{flex-basis:100%}
+.touch #map-notes label{min-height:44px}
 .touch #map-tools button{min-width:44px;min-height:44px}
 .touch.running #map{left:50%;right:auto;top:max(52px,env(safe-area-inset-top));transform:translateX(-50%);--wide:calc(min(94vw,86vh) - 16px);--cap:calc(100dvh - 280px);max-height:calc(100dvh - 150px);overflow:auto}
 .touch aside{top:60px;bottom:auto;max-width:min(410px,92vw);max-height:calc(100dvh - 76px);overflow:auto}
-.touch #msg{bottom:200px;max-width:94vw;white-space:normal}
+.touch #msg{bottom:225px;max-width:94vw;white-space:normal}
 @media(max-height:500px){.touch.running #compass{bottom:158px;width:68px}.touch aside{top:12px;max-height:calc(100dvh - 24px)}.touch.running #map{top:8px;left:calc(max(16px,env(safe-area-inset-left)) + 76px);transform:none;--wide:calc(100vw - 260px);--cap:calc(100dvh - 32px);max-height:none}
-.touch.running.map-open #map{display:flex;align-items:flex-end;gap:8px}.touch.running.map-open #map>b,.touch.running.map-open:not(.setting) #mapHint{display:none}.touch.running.map-open #map-tools{width:104px;min-width:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:0}.touch.running.map-open #map-tools span{flex:none}}
+.touch.running.map-open #map{display:flex;align-items:flex-end;gap:8px}.touch.running.map-open #map>b,.touch.running.map-open:not(.setting) #mapHint{display:none}.touch.running.map-open #map-tools{width:104px;min-width:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:0}.touch.running.map-open #map-notes{flex:none;flex-direction:column;align-items:stretch;gap:0}}
 @media(max-height:500px){.touch.embedded:not(.finished) aside{left:calc(84px + env(safe-area-inset-left))}.touch:not(.finished) aside{padding:12px 18px}.touch:not(.finished) h1{font-size:26px;margin:2px 0 4px}.touch:not(.finished) aside p{font-size:12.5px;line-height:1.35;margin:6px 0}.touch:not(.finished) #daylight legend{display:none}.touch:not(.finished) #start{padding:12px;margin-top:4px}}
 /* The closed map keeps its layout and is only scaled, so it shows the same part. */
 .running:not(.map-open) #map{top:auto;bottom:4vh;right:3vw;left:auto;transform:scale(.33);transform-origin:bottom right;overflow:hidden;cursor:pointer;touch-action:none;padding:10px}
 .running:not(.map-open) #map *{pointer-events:none}
 .running:not(.map-open) #map>b,.running:not(.map-open) #map-tools{display:none}
-.touch.running:not(.map-open) #map{top:auto;bottom:max(12px,env(safe-area-inset-bottom));left:auto;right:max(12px,env(safe-area-inset-right))}
+.touch.running:not(.map-open) #map{top:auto;bottom:max(12px,env(safe-area-inset-bottom));left:auto;right:max(12px,env(safe-area-inset-right));transform:scale(.4)}
 .touch.bearings.running:not(.map-open) #map{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 54px)}
 @media(max-width:850px){body:not(.touch).running:not(.map-open) #map{bottom:calc(4vh + 56px)}}
 #track{position:absolute;pointer-events:none}
@@ -103,11 +106,11 @@ body.finished{overflow:auto}
 <circle r="5" fill="#172f29" stroke="#eee"/>
 <path d="M-6 -80H6L0 -69Z" fill="white"/>
 <g id="target" stroke="#caff58" stroke-width="3"><path d="M0 -70V-12" stroke-dasharray="4 4"/><path d="M-6 -63L0 -72L6 -63" fill="none"/></g></svg></div>
-<div id="map"><b><span id="title"></span><span>↑ N</span></b>
+<div id="map"><b><span id="title"></span><span><em id="north">↑</em> N</span></b>
 <div id="map-view"><div id="measure" hidden></div><img id="sheet" draggable="false" alt="Orienteering course map" src="data:image/png;base64,__PNG__">
 <svg id="track" hidden aria-label="Your completed track"><path class="track-outline" vector-effect="non-scaling-stroke"/><path class="track-line" vector-effect="non-scaling-stroke"/></svg></div>
 <b><span id="scale"></span><span id="contours"></span></b>
-<div id="map-tools"><span id="mapHint">Drag to pan</span>
+<div id="map-tools"><div id="map-notes"><span id="mapHint">Drag to pan</span><label title="Up on the map is the way you are facing"><input type="checkbox" id="aligned"> Align to compass</label></div>
 <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="leg" aria-pressed="false" title="Show the leg to the next control">Leg</button><button id="fit">Whole map</button>
 <button id="close" aria-label="Close map">Close</button></div></div>
 <aside id="panel"><small id="tag">ORIENTEERING &nbsp; / &nbsp; FIELD TEST</small><h1 id="heading">Find your line</h1>
