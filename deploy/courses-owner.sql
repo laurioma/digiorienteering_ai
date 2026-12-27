@@ -34,6 +34,12 @@ begin
 end;
 $$;
 
+-- The nickname on the caller's saved times, for use on another device.
+create or replace function public.my_nickname() returns text
+language sql stable security definer set search_path = '' as $$
+  select t.runner from orienteering.times t where t.player=auth.uid() limit 1;
+$$;
+
 create or replace function public.publish_course(course text,title text,metres int,flags int,preview text,content text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
@@ -133,8 +139,8 @@ $$;
 revoke all on function public.save_time(text,int,text,boolean,int[],int,text) from public,anon,authenticated;
 grant execute on function public.save_time(text,int,text,boolean,int[],int,text) to authenticated;
 grant execute on function public.course_scores(text),public.course_splits(text) to anon,authenticated;
-revoke all on function public.my_courses(),public.unpublish_course(text),public.rename_runner(text),
+revoke all on function public.my_courses(),public.my_nickname(),public.unpublish_course(text),public.rename_runner(text),
   public.publish_course(text,text,int,int,text,text) from public,anon,authenticated;
-grant execute on function public.my_courses(),public.unpublish_course(text),public.rename_runner(text),
+grant execute on function public.my_courses(),public.my_nickname(),public.unpublish_course(text),public.rename_runner(text),
   public.publish_course(text,text,int,int,text,text) to authenticated;
 commit;

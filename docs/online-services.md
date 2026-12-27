@@ -17,15 +17,17 @@ times, day or night labels and nickname changes were tested with a mock only.
 2. **Publish map** requires sign-in and confirmation that the course,
    location and map image can be shared. After a successful upload, the
    local snapshot is removed. Retain the editable session separately.
-3. A public finish offers **Save my time with Google**. The app holds
+3. A finish on a public course is saved at once for a signed-in player. Others
+   are offered to sign in, once per visit. **Save my time with Google** stays in
+   the result. The app holds
    the course ID, elapsed milliseconds, leg times, distance and encoded track
    in session storage when sign-in starts. If storage is full, it leaves out the
    track, then the leg times and distance. Sign-in continues in every case. The
    pending attempt expires after one hour. Reloading before starting sign-in can
    lose the displayed result.
-4. After the redirect, the player selects a public nickname of 1–24
-   characters. The browser remembers it for that account. Later signed-in
-   finishes with a remembered nickname submit automatically.
+4. The first saved time asks for a public nickname of 1–24 characters. The
+   browser remembers it for that account. On another device it comes from the
+   player's saved times. If saving fails, the result says so and can be sent again.
 5. The board shows the fastest 50 personal bests for that course. The public
    response exposes nicknames, times, day or night, leg times and distance.
    Google names and emails are not required as leaderboard labels.
@@ -87,6 +89,7 @@ adds the owner functions and publishing limits. The site calls these functions.
 | `publish_course` | Google-authenticated player | Insert a new snapshot owned by the account |
 | `course_splits` | Anyone | Up to 500 fastest runs with leg times: nickname, time, leg times, distance, day or night, and whether the run is the caller's own |
 | `save_time` | Google-authenticated player | Keep the fastest run for the course and account, with day or night, leg times, distance and track |
+| `my_nickname` | Signed-in player | The nickname on the account's saved times |
 | `my_courses` | Signed-in player | IDs of the account's published courses |
 | `unpublish_course` | Course owner | Delete the course and all its times |
 | `rename_runner` | Signed-in player | Change the nickname on all the account's times |

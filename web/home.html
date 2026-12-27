@@ -31,6 +31,8 @@ section{padding:22px}section+section{border-top:1px solid #dae1d9}section .row>d
 #legs [scope=col]~th,#legs [scope=col]{border:0;color:#547065;font-size:12px;font-weight:700}#legs [scope=row]{font-weight:700}
 #legs .best td:nth-child(2),#legs .best td:nth-child(3){background:#dff5b8;font-weight:750}#legs .ahead{color:#13644e}#legs .behind{color:#a33a12}
 #game{position:fixed;inset:0;background:#123831;z-index:3;display:flex;flex-direction:column}#game button{margin:5px auto 5px 8px;padding:6px 12px}
+dialog{border:0;border-radius:18px;padding:24px;width:min(430px,92vw);color:inherit}dialog::backdrop{background:#102e27ad}dialog .row{margin-top:16px;justify-content:flex-end}
+#offer-time{font-size:22px;font-weight:700;color:#143a33}#offer-yes{background:#c9f480;border:none}
 #version{text-align:right;font-size:12px;margin-top:26px}#version a{border:0;background:none;padding:0;font-weight:450;text-decoration:underline}
 iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
 @media(max-width:480px){#legs{font-size:13px}#legs th,#legs td{padding:7px 3px}}
@@ -51,5 +53,7 @@ iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
 <div id="splits" hidden><strong id="splits-title"></strong><p id="length"></p><p id="rival"></p><table id="legs" aria-label="Your leg times"></table></div>
 <p id="message"></p><div id="board"></div></section></article></div>
 <p id="version"></p></main>
+<dialog id="offer" aria-labelledby="offer-title"><h3 id="offer-title">Save your time?</h3><p id="offer-time"></p>
+<p id="offer-text"></p><div class="row"><button id="offer-no">Not now</button><button id="offer-yes">Sign in with Google</button></div></dialog>
 <div id="game" hidden><div id="bar"><button id="back">← Map browser</button><button id="full" hidden>Full screen</button></div></div>
 <script type="module">__STUDIO__</script></body></html>

@@ -151,7 +151,7 @@ function showResult(){
   $('hint').textContent=a.saved?'Personal best · '+time(a.saved)+(a.stored?' · Saved with your leg times and route. Others cannot see the route.':''):selected.created?'Publish this map to share your time.':
     !db?'Guest run · Online scores unavailable.':(user?'Only your fastest time counts.':'Use a nickname. Your Google name and email stay private.')+stores;
   $('submit').hidden=!!a.saved||!!selected.created||!db;
-  $('submit').textContent=user?'Save my time':'Save my time with Google';
+  $('submit').textContent=user?$('submit').disabled?'Saving…':'Save my time':'Save my time with Google';
 }
 async function signIn(){
   const settings=await fetch(SERVICE_URL+'/auth/v1/settings',{headers:{apikey:PUBLIC_KEY},signal:AbortSignal.timeout(10000)});
@@ -188,12 +188,17 @@ async function saveTime(a,nickname){
     return;
   }catch(e){if(e.code!=='PGRST202'||args===run)throw e}
 }
+// A nickname used on another device comes from the player's saved times.
+async function knownNickname(){
+  try{return await rpc('my_nickname')}
+  catch(e){if(e.code!=='PGRST202')throw e}
+}
 async function submit(){
   const a=attempt;
   if(!a||selected.id!==a.id||selected.created||a.saved)return;
   if(!user){keepPending(a);return signIn()}
   const key='runner:'+user.id;
-  const nickname=localStorage.getItem(key)||askNickname();
+  const nickname=localStorage.getItem(key)||await knownNickname()||askNickname();
   if(!nickname)return forgetPending(a.id);
   await saveTime(a,nickname);
   localStorage.setItem(key,nickname);forgetPending(a.id);
@@ -201,8 +206,30 @@ async function submit(){
 }
 $('submit').onclick=async()=>{
   $('submit').disabled=true;
-  try{await submit()}catch(e){error(e)}finally{$('submit').disabled=false}
+  if(attempt&&selected?.id===attempt.id)showResult();
+  let failure;
+  try{await submit()}catch(e){failure=e;error(e)}
+  $('submit').disabled=false;
+  if(!attempt||selected?.id!==attempt.id)return;
+  showResult();
+  if(failure&&user)$('hint').textContent='Your time is not saved yet. '+(failure.message||failure);
 };
+// Save a finished run at once for signed-in players. Others get one offer per visit.
+// The button in the result stays either way.
+let offered=false;
+function settleRun(){
+  const a=attempt;
+  if(!db||loading||!a||a.saved||selected?.id!==a.id||selected.created)return;
+  if(user)return $('submit').click();
+  if(offered)return;
+  offered=true;
+  $('offer-time').textContent=[time(a.elapsed),daylight(a.night),selected.name].filter(Boolean).join(' · ');
+  $('offer-text').textContent='Sign in to put it on the leaderboard. You choose a nickname. Your Google name and email stay private.'+
+    (a.splits||a.track?' Your leg times, distance and route are stored too. Others can see all but the route.':'');
+  $('offer').showModal();
+}
+$('offer-no').onclick=()=>$('offer').close();
+$('offer-yes').onclick=()=>{$('offer').close();$('submit').click()};
 $('login').onclick=async()=>{
   try{
     if(user){const {error}=await db.auth.signOut({scope:'local'});if(error)throw error;location.reload()}
@@ -326,7 +353,7 @@ window.addEventListener('message',e=>{
   resultMap=points?{...runningMap,id:running.id,track:points}:null;runs=null;
   attempt={id:running.id,elapsed,night:typeof night==='boolean'?night:undefined,...more};closeGame();reveal(running.id);
   $('result').scrollIntoView({block:'center'});
-  if(db&&user&&!selected.created&&localStorage.getItem('runner:'+user.id))$('submit').click();
+  settleRun();
 });
 async function loadOwned(){
   try{
@@ -370,7 +397,9 @@ async function init(){
   if(sessionStorage.getItem(publishKey)===publish)sessionStorage.removeItem(publishKey);
   // The player may have started another sign-in meanwhile. Only drop the finish loaded above.
   if(!user&&sessionStorage.getItem(pendingKey)===saved)sessionStorage.removeItem(pendingKey);
-  if(user&&returned&&attempt===returned&&selected?.id===returned.id)await submit();
+  // Someone who came back without signing in has already answered the offer.
+  if(returned&&!user)offered=true;
+  settleRun();
   if(user&&publish&&selected?.id===publish&&selected.created)$('publish').click();
 }
 showVersion($('version'));
