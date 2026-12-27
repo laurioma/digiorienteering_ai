@@ -2,7 +2,7 @@ import {compass} from './compass.js';
 import {detailModels,surfaces} from './details.mjs';
 import {barriers} from './barriers.mjs';
 import {architecture,waterways} from './structures.mjs';
-import {speedKmh,frameSteps,bump,bumps} from './movement.mjs';
+import {speedKmh,frameSteps,bump,bumps,leap,fly} from './movement.mjs';
 import {touchControls} from './touch.mjs';
 import {track,trackPath} from './track.mjs';
 import {mapView} from './mapview.mjs';
@@ -386,6 +386,10 @@ let x,z,yaw,pitch,index,start,last,active=false,until=0;
 // slowed: seconds left after a bump. twist: turn still to come. struck: the last tree hit.
 const firm=world.rules>=2;
 let slowed=0,twist=0,struck=null,brushing=false,held=null,warned=false;
+// hop: the jump under way. wish: seconds for which a press still counts, so one just before
+// landing or during a bump is not lost.
+let hop={height:0,rise:0},wish=0;
+const ask=()=>{if(active)wish=.3};
 const view=el('map-view'),sheet=el('sheet');
 const route=track(),trace=el('track');
 const showHeading=compass();
@@ -528,9 +532,9 @@ el('title').textContent=el('place').textContent=world.name;
 document.title=world.name+' · Orienteering';
 el('scale').textContent=Math.round(W)+' × '+Math.round(H)+' m';
 el('contours').textContent=world.interval?world.interval+' m contours':g?'Height grid':'Flat preview';
-el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.'+(world.rules>=2?' Trees turn you a little when you bump into them, and big ones slow you down, so check the compass.':'')+(lying.length?' Fallen trees in dense forest are not on the map. Go round them.':'');
+el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.'+(world.rules>=2?' Trees turn you when you bump into them, so check the compass.':'')+(lying.length?' Fallen trees are not on the map. Jump over them or go round.':'');
 function reset(){
- x=spawn.x;z=spawn.z; yaw=0;slowed=twist=0;struck=held=null;brushing=warned=false;pitch=-.056;index=0;start=performance.now();last=start;until=0;
+ x=spawn.x;z=spawn.z; yaw=0;slowed=twist=0;struck=held=null;brushing=warned=false;hop={height:0,rise:0};wish=0;pitch=-.056;index=0;start=performance.now();last=start;until=0;
  route.reset(x,z);trace.setAttribute('hidden','');el('legs').hidden=true;document.body.classList.remove('finished');
  keys.clear();touch.reset();msg.hidden=true;fitMap();
 }
@@ -539,6 +543,7 @@ const touch=touchControls({field,also:[[map,()=>{if(active&&!reading)toggleMap()
   if(!active||reading)return;
   yaw+=dx*.004;pitch=clamp(pitch-dy*.004,-1.3,1.3);
  }});
+el('jump').onpointerdown=e=>{e.preventDefault();ask()};
 // Nobody keeps running behind the request to turn the phone.
 matchMedia('(orientation:portrait)').addEventListener('change',()=>touch.reset());
 reset();
@@ -581,7 +586,11 @@ function punch(){
 window.onkeydown=e=>{
  if(!active)return;
  if(e.code.startsWith('Arrow'))e.preventDefault();
+ // With the map open, Space still presses a button that has the focus.
+ const space=e.code==='Space'&&!(reading&&e.target.matches?.('button,input'));
+ if(space)e.preventDefault();
  keys.add(e.code); if(e.repeat)return;
+ if(space)ask();
  if(e.code==='KeyM')toggleMap();
  if(e.code==='KeyN')el('mute').click();
  if(reading){
@@ -610,6 +619,13 @@ function advance(dt){
   const step=dt*speedKmh(surface(x,z))/3.6*(slowed>0?bumps.speed:brushing?bumps.brush:1);
   brushing=false;
   slowed-=dt;
+  if(wish>0){
+   if(!hop.height&&slowed<=0){hop={height:0,rise:leap.speed};wish=0}else wish-=dt;
+  }
+  if(hop.rise||hop.height){
+   hop=fly(hop,dt);
+   if(!hop.height){slowed=leap.landing;sound.step(surface(x,z)===4?4:Math.max(0,classAt(x,z)),air.snow.value)}
+  }
   if(twist){const turn=Math.abs(twist)<1e-4?twist:twist*Math.min(1,dt*6);yaw+=turn;twist-=turn}
   const forward=keys.has('KeyW')||keys.has('ArrowUp');
   const backward=keys.has('KeyS')||keys.has('ArrowDown');
@@ -633,18 +649,19 @@ function advance(dt){
       x=p.x+(x-p.x)*r/d;z=p.z+(z-p.z)*r/d}
     }
    }
-   if(lying.length){
+   if(hop.height>=leap.clear)held=null;
+   else if(lying.length){
     const way=pastTrunks(fromX,fromZ,x,z,Math.abs(b)>.3);
     x=way.x;z=way.z;
     if(way.stopped&&way.stopped!==held){
      sound.bump();
-     if(!warned){warned=true;until=performance.now()+2200;msg.textContent='A fallen tree. Go round it.'}
+     if(!warned){warned=true;until=performance.now()+2200;msg.textContent='A fallen tree. '+(touch.enabled?'Tap Jump':'Press Space to jump')+' or go round it.'}
     }
     held=way.stopped;
    }
    ({x,z}=limits.slide(fromX,fromZ,clamp(x,0,W),clamp(z,0,H)));
    route.add(x,z,ran());
-   if(paced(Math.hypot(x-fromX,z-fromZ),speedKmh(surface(x,z))))sound.step(surface(x,z)===4?4:Math.max(0,classAt(x,z)),air.snow.value);
+   if(!hop.height&&paced(Math.hypot(x-fromX,z-fromZ),speedKmh(surface(x,z))))sound.step(surface(x,z)===4?4:Math.max(0,classAt(x,z)),air.snow.value);
   }
   if(inRange())punch();
 }
@@ -677,8 +694,8 @@ function frame(t){
  const heading=((Math.round(yaw*180/Math.PI)%360)+360)%360;
  showHeading(heading);
  if(turnNow()!==turned)positionMap();
- camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
- const pose=[x,z,yaw,pitch,innerWidth,innerHeight].join();
+ camera.position.set(x,at(x,z)+1.72+hop.height,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
+ const pose=[x,z,hop.height,yaw,pitch,innerWidth,innerHeight].join();
  // Wind and snowfall go on while the runner stands still, at half the frame rate.
  const lively=active&&!reading&&level.wind&&!calm;
  if(frame.pose!==pose||stale||lively&&t-frame.at>30){

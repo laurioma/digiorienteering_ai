@@ -13,6 +13,7 @@ The first numbered flag is the first target.
 |---|---|---|
 | Running | Move mouse or use left/right arrows | Turn. Esc releases pointer lock. |
 | Running | WASD or up/down arrows | Move relative to heading |
+| Running or map open | Space | Jump |
 | Running or map open | Left-click or M | Open the map, or shrink it to the corner. Drag pans and wheel zooms. |
 | Map open | + and −, pinch or double-tap | Zoom. The view stays until the next run, also after closing the map or turning the phone. |
 | Map open | Leg or L | Show the current leg, and the next one after each punch. Zooming or dragging by hand ends this. |
@@ -24,7 +25,7 @@ Phones are played sideways. The homepage locks them to landscape in full screen 
 browser allows it, as on Android. Elsewhere the game is covered by a request to turn the
 phone, which stops the runner but not the clock. Tablets work both ways.
 
-On touch screens a thumb pad moves and dragging the scenery turns. Tapping the small
+On touch screens a **Jump** button stands above the small map, a thumb pad moves and dragging the scenery turns. Tapping the small
 map, **Close** and **Exit** replace the keys. There is
 no restart during a run. **Run again** appears after the finish. Touch
 mode starts when touch is the main input, or at the first touch on other devices
@@ -71,6 +72,13 @@ trunk, or who also holds a sideways key, slips along it. They keep away from pat
 flags, water and buildings, leave 2.6 m between each other and are not on the map. In
 200 random runs of 220 m near Harku, holding one key got through 50 times instead of
 150. A runner who steps aside lost 3 s on average.
+
+A jump is 0.9 m high and lasts two thirds of a second. It clears lying trunks only: fences,
+walls, cliffs, buildings and deep water stop the runner in the air too, and standing trees
+still turn the heading. The ground sets the speed as usual. Landing slows the runner for
+0.3 s, and the next jump has to wait for that. In the same runs a jump at every trunk
+took 30 s for 220 m, going round 34 s and jumping all the way 36 s. Every map has
+jumping, but only `rules: 3` has something to jump over.
 
 Trees without surveyed positions are planted when a map opens, not when it is saved. A
 change to their density therefore reaches published maps with measured tree heights and

@@ -25,3 +25,11 @@ export function bump(dx,dz,mx,mz,big=true){
   const hard=.4+.6*head;
   return {seconds:big?bumps.seconds*hard:0,turn:(dx*mz-dz*mx>0?-1:1)*bumps.turn*hard*(big?1:bumps.thin)};
 }
+// A jump clears fallen trees only. Fences, walls, cliffs and buildings stop the runner in the
+// air as well. Landing costs a moment, so jumping all the way is slower than running.
+export const leap={speed:5.4,gravity:16,clear:.45,landing:.3};
+// height, rise: metres above the ground and metres a second upwards. Both are 0 on the ground.
+export function fly({height,rise},dt){
+  const up=height+rise*dt-leap.gravity*dt*dt/2;
+  return up>0?{height:up,rise:rise-leap.gravity*dt}:{height:0,rise:0};
+}

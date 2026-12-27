@@ -82,7 +82,8 @@ for the release checklist.
 - [x] Synthesised wind, birds and footsteps that follow the ground.
 - [x] Dense forest with real tree heights and registered density, and trees that slow and
   turn the runner, for new maps. Saved courses carry the version of their rules.
-- [x] Fallen trees in the densest forest that have to be run round, for new maps.
+- [x] Fallen trees in the densest forest that have to be jumped or run round, for new maps.
+  Fences and walls cannot be jumped.
 - [x] Stony ground, bogs, reed beds and the sea for new maps in Estonia.
 - [x] Seasons and sunny or cloudy weather chosen by the map maker, or later on the admin
   page. A visible sun, clouds, wind, moving water, falling snow and leaves.

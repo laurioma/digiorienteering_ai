@@ -76,7 +76,8 @@ export function fallen({width,height,land,trees,spawn,controls,features=[],stone
   return result;
 }
 // Stops a runner on the way from one place to the next at a trunk. Moving away from it is
-// always free, so nobody gets caught, and someone nearly parallel slips along.
+// always free, so nobody gets caught, and someone nearly parallel slips along. A runner who
+// landed on a trunk steps off to either side.
 export function trunks(list){
   const cells=new Map();
   for(const s of list){
@@ -87,8 +88,8 @@ export function trunks(list){
   function hit(x,z,tx,tz){
     const i=Math.floor(tx/8),j=Math.floor(tz/8);
     for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++)for(const s of cells.get(u+','+v)||[]){
-      const d=gap(s,tx,tz);
-      if(d<s.r+windfall.body&&d<gap(s,x,z)-1e-9)return s;
+      const d=gap(s,tx,tz),before=gap(s,x,z),near=s.r+windfall.body;
+      if(d<near&&d<before-1e-9&&before>near-1e-6)return s;
     }
   }
   return (x,z,tx,tz,aside=false)=>{

@@ -38,6 +38,8 @@ test('a trunk stops a runner who holds one direction but never catches one',()=>
   assert.ok(run(ahead.x,ahead.z,0,-1).z<-20&&run(ahead.x,ahead.z,1,0).x>20);
   // A runner who somehow stands on it can leave.
   assert.ok(run(5,10.1,0,1).z>20);
+  // One who lands on it, before its middle, runs on.
+  assert.ok(run(5,9.8,0,1).z>20);
   // Long steps do not jump over it.
   assert.ok(move(5,0,5,40).stopped);
 });

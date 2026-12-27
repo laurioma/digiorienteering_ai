@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {speedKmh,frameSteps,bump,bumps} from './movement.mjs';
+import {speedKmh,frameSteps,bump,bumps,leap,fly} from './movement.mjs';
 
 test('roads and open ground are faster than forest, vegetation and water slower',()=>{
   assert.deepEqual([0,1,2,3,4,5].map(speedKmh),[1,1.15,.78,.48,.35,1.5].map(factor=>35*factor));
@@ -27,4 +27,18 @@ test('a bump turns the runner to the side on which they pass the tree',()=>{
   assert.ok(bump(.4,-.1,1,0).turn<0);
   assert.equal(bump(.4,.05,0,1),null);
   assert.equal(bump(0,-.4,0,1),null);
+});
+test('a jump clears a fallen tree and is the same at every frame rate',()=>{
+  const flight=dt=>{
+    let s={height:0,rise:leap.speed},t=0,top=0,over=0;
+    do{s=fly(s,dt);t+=dt;top=Math.max(top,s.height);if(s.height>=leap.clear)over+=dt}while(s.height&&t<5);
+    assert.deepEqual(s,{height:0,rise:0});
+    return {t,top,over};
+  };
+  const smooth=flight(1/240),slow=flight(.05);
+  assert.ok(Math.abs(smooth.t-slow.t)<.06&&Math.abs(smooth.top-slow.top)<.03);
+  // The thickest trunk is 1.3 m to pass, even through light green.
+  assert.ok(slow.over*speedKmh(2)/3.6>2.6);
+  // Jumping all the way loses a fifth of the speed.
+  assert.ok((smooth.t+leap.landing*bumps.speed)/(smooth.t+leap.landing)<.8);
 });
