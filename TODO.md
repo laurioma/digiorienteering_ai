@@ -60,7 +60,6 @@ for the release checklist.
 - [ ] A picture of the finished route with time, place and a link, for sharing.
 - [ ] A one-minute practice course, difficulty labels and help for lost runners.
 - [ ] A course of the week with its own leaderboard, and medal times for every map.
-- [ ] Refresh the map data in Fieldwork and keep the course, season and weather.
 - [ ] Finland: open 2 m heights, boulders, block fields, rock and bogs from the National
   Land Survey (CC BY 4.0) can be read by a browser. Tested near Kotka, not built.
 - [ ] Load smaller map thumbnails on the homepage only when they come into view.
@@ -75,6 +74,7 @@ for the release checklist.
   symbols, ground textures, varied trees, shadows, quality levels and night runs.
 - [x] Split times, distance and leg comparison with the winner. Tracks are
   public. Unpublishing, nickname changes and publishing limits.
+- [x] Update map: fresh map data for a published course, which keeps its link and times.
 - [x] Phone or computer shown for each time, with leaderboards for
   each and for day or night.
 - [x] The closed map stays small in the corner with the same zoom and view. On touch

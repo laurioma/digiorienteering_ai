@@ -169,8 +169,9 @@ hedges, water channels and cliffs. Roads use surface tags with road-class
 fallbacks. Surveyed building shapes take precedence. Window placements,
 fallback roofs, cliff geometry and undergrowth are illustrative.
 Older saved courses retain the map data and rules captured when they were created.
-Load the area again to get newly supported features, such as denser forest and fallen
-trees. This replaces the course, so note where the controls were.
+**Update map** on your published maps gives them newly supported features, such as denser
+forest and fallen trees, and keeps the course and times. Loading the area with **Change
+area** replaces the course.
 
 The browser blocks buildings, fences and cliffs at least 1.2 m high, and
 water polygons and large river channels. Mapped gates leave gaps. Road

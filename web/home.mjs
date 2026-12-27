@@ -1,6 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
 import {hostedSurvey} from './keskus.mjs';
-import {listMaps,saveMap,removeMap,unpack} from './library.mjs';
+import {listMaps,saveMap,removeMap,pack,unpack,updateKey} from './library.mjs';
 import {trackPath,readTrack} from './track.mjs';
 import {showReview} from './review.mjs';
 import {showVersion} from './version.mjs';
@@ -15,7 +15,7 @@ const member=()=>!!user&&!user.is_anonymous;
 const base=location.origin+location.pathname;
 const url=id=>base+'?map='+encodeURIComponent(id);
 const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0');
-let maps=[],selected,frame,user,attempt,running,starting,runningMap,resultMap;
+let maps=[],selected,frame,user,attempt,running,starting,runningMap,runningVersion,resultMap;
 // Runs with leg times and the leaderboard's fastest time, each for one course. Rows are null until loaded.
 let runs,fastest;
 // touched: the player chose something, so late online results must not move the selection.
@@ -35,7 +35,9 @@ async function coursePayload(m){
   return atob(content);
 }
 function stats(m){return m.distance+' m · '+m.controls+' controls + finish'}
-function label(m){return m.created?'On this device':'Community'}
+// The published course that a map made with Update map will replace.
+const replaced=m=>m.created&&m.replaces&&maps.find(v=>v.id===m.replaces&&!v.created);
+function label(m){return replaced(m)?'New version · not published':m.created?'On this device':'Community'}
 function element(tag,value){
   const e=document.createElement(tag);e.textContent=value;return e;
 }
@@ -70,6 +72,8 @@ function showActions(){
   const m=selected,owned=managed&&!!m?.mine;
   $('actions').hidden=!m?.created&&!owned;
   $('publish').hidden=!db||!m?.created;
+  $('publish').textContent=m&&replaced(m)?'Replace published map':'Publish map';
+  $('update').hidden=!owned||!m.version;
   $('remove').hidden=!m?.created;
   $('unpublish').hidden=!owned;
 }
@@ -121,7 +125,7 @@ async function pick(r){
   if(m!==selected||on!==board)return;
   const run=currentRun(m).rows.find(o=>['runner','elapsed','night','device'].every(key=>o[key]===r[key]));
   if(run)return analyse(run);
-  $('message').textContent='The time of '+r.runner+' was saved without leg times, so there is nothing to analyse.';
+  $('message').textContent='The time of '+r.runner+' has no leg times for this course, so there is nothing to analyse.';
 }
 // Only fetched when there is a run to compare, or when someone picks one.
 async function loadRuns(m,again,wanted){
@@ -263,7 +267,8 @@ function keepPending(a){
   for(const v of [run,light,bare])try{return sessionStorage.setItem(pendingKey,JSON.stringify(v))}catch{}
 }
 async function saveTime(a,nickname){
-  const {id,elapsed,night,splits,distance,track}=a,run={course:id,milliseconds:elapsed,nickname};
+  // The version tells which forest was run. The course may have been replaced meanwhile.
+  const {id,elapsed,night,splits,distance,track,version}=a,run={course:id,milliseconds:elapsed,nickname,...version&&{version}};
   // Databases without the current courses-owner.sql cannot store the leg times, or day and night.
   const calls=[{...run,night:night??null},run],more=!!splits||distance!=null||!!track;
   // Devices, day and night keep separate bests. share says that the page told the player who sees the route.
@@ -357,6 +362,7 @@ $('publish').onclick=async()=>{
   const m=selected;
   touched=true;
   if(!member()){sessionStorage.setItem('publish:'+base,m.id);return signIn().catch(error)}
+  if(replaced(m))return replace(m);
   if(!confirm('Make this course, location and map image public? Only publish content you have permission to share.'))return;
   $('publish').disabled=true;
   try{
@@ -365,6 +371,35 @@ $('publish').onclick=async()=>{
     await removeMap(m.id);
     reveal(selected?.id);
   }catch(e){error(e)}finally{$('publish').disabled=false}
+};
+// The course keeps its ID, so its link, place and times stay.
+async function replace(m){
+  const old=replaced(m);
+  if(!confirm('Replace the published map '+old.name+' with this one? Its link and all times stay.'))return;
+  $('publish').disabled=true;
+  try{
+    const next=unpack(m.payload),{world}=unpack(await coursePayload(old)),route=w=>[w.spawn,...w.controls];
+    // Leg times and routes only fit while start and controls are where they were.
+    const moved=route(world).length!==route(next.world).length||
+      route(world).some((p,i)=>Math.hypot(p.x-route(next.world)[i].x,p.z-route(next.world)[i].z)>.5);
+    const {name,distance,controls,thumb}=m,version=next.world.version=old.version+1;
+    await rpc('replace_course',{course:old.id,title:name,metres:distance,flags:controls,preview:thumb,content:btoa(pack(next)),version,moved});
+    Object.assign(old,{name,distance,controls,thumb,version,season:null,weather:null});
+    maps=maps.filter(v=>v!==m);
+    if([m.id,old.id].includes(attempt?.id))attempt=null;
+    runs=null;reveal(old.id);
+    await removeMap(m.id);
+  }catch(e){error(e)}finally{$('publish').disabled=false}
+}
+$('update').onclick=async()=>{
+  const m=selected;
+  $('update').disabled=true;
+  try{
+    const {world}=unpack(await coursePayload(m));
+    sessionStorage.setItem(updateKey(),JSON.stringify({id:m.id,name:m.name,area:world.centre,course:[world.spawn,...world.controls],
+      season:m.season||world.season,weather:m.weather||world.weather}));
+    location.href='studio/?update='+encodeURIComponent(m.id);
+  }catch(e){error(e)}finally{$('update').disabled=false}
 };
 $('unpublish').onclick=async()=>{
   const m=selected;
@@ -452,7 +487,7 @@ $('run').onclick=async()=>{
     frame=document.createElement('iframe');frame.title=m.name;
     frame.setAttribute('sandbox','allow-scripts allow-pointer-lock');
     frame.srcdoc=GAME_TEMPLATE.replace('<body>','<body'+Object.keys(gameOptions).map(name=>keptOption(name)?' data-'+name+'="'+keptOption(name)+'"':'').join('')+'>').replace('__PNG__',()=>image).replace('__WORLD__',()=>JSON.stringify(world).replaceAll('<','\\u003c'));
-    running=m;runningMap=sheetOf({image,world});
+    running=m;runningMap=sheetOf({image,world});runningVersion=world.version;
     $('game').append(frame);$('game').hidden=false;
   }catch(e){error(e)}finally{
     if(starting===start){starting=null;$('run').disabled=false}
@@ -476,7 +511,7 @@ window.addEventListener('message',e=>{
   count('finish',{...place,night:night===true});
   const {points,...more}=details(e.data,{...runningMap,controls:running.controls});
   resultMap=points?{...runningMap,id:running.id,track:points}:null;runs=null;
-  attempt={id:running.id,elapsed,night:typeof night==='boolean'?night:undefined,
+  attempt={id:running.id,elapsed,...runningVersion&&{version:runningVersion},night:typeof night==='boolean'?night:undefined,
     device:machine(e.data.device)?e.data.device:undefined,...more};
   // Show the new run: a filter that leaves it out is cleared.
   if(!fits(attempt))$('device').value=$('light').value='',board='/';

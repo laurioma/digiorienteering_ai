@@ -1,5 +1,5 @@
 import {drawCourse} from './course.mjs';
-import {saveMap,record} from './library.mjs';
+import {saveMap,record,updateKey} from './library.mjs';
 import {zipSync,strToU8,gunzipSync,strFromU8} from 'fflate';
 import {canvas} from './canvas.mjs';
 import {compose,size} from './layers.mjs';
@@ -25,6 +25,8 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 let state,scene,area,extract,drag,mode='pan',markers=true;
 let ox=0,oy=0,k=1,history=[],revision=0;
 let checker,issues=[],checking;
+// updating: the published course that the map on screen will replace. wanted: one still to be loaded.
+let updating=null,wantedUpdate=null;
 function say(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error)}
 function hideGame(){
   frame.hidden=true;frame.removeAttribute('srcdoc');$('play').textContent='▶  Run 3D';
@@ -71,6 +73,7 @@ function install(a,data,course,regional=null,wanted=!!regional,season=$('season'
   scene=next;area=a;extract=data;survey=regional;useSurvey=wanted;checker=null;
   state={course:course??scene.suggest(),box,metres:area.metres,ink:scene.ink,name:'Fieldwork '+area.lat.toFixed(5)+' '+area.lon.toFixed(5)};
   drag=null;history=[];
+  updating=null;$('updating').hidden=true;
   $('season').value=season;
   if(!$('season').value)$('season').value='auto';
   $('weather').value=weather==='cloudy'?'cloudy':'sunny';
@@ -90,7 +93,7 @@ $('changeArea').onclick=()=>{
   showAreaMap(area,scene.map);
 };
 $('cancelArea').onclick=()=>$('picker').close();
-$('picker').onclose=()=>{revision++;job?.abort();$('loading').hidden=true;$('useArea').disabled=false};
+$('picker').onclose=()=>{revision++;wantedUpdate=null;job?.abort();$('loading').hidden=true;$('useArea').disabled=false};
 // Prepared surveys also hold surveyed trees and detailed buildings, so they come first.
 // Everywhere else in Estonia the national services supply heights and map data.
 async function getSurvey(a,signal,progress){
@@ -122,7 +125,11 @@ let job;
 $('useArea').onclick=async()=>{
   const id=++revision,{signal}=job=new AbortController(),wanted=$('regional').checked;
   try{
-    const a={lat:$('lat').valueAsNumber,lon:$('lon').valueAsNumber,metres:Number($('area').value)};
+    let a={lat:$('lat').valueAsNumber,lon:$('lon').valueAsNumber,metres:Number($('area').value)};
+    // The picker may round the centre. The controls only fit the exact one.
+    const same=w=>w?.metres===a.metres&&Math.abs(w.lat-a.lat)<1e-6&&Math.abs(w.lon-a.lon)<1e-6;
+    const update=same(wantedUpdate?.area)?wantedUpdate:null;
+    if(update)a=update.area;
     queryFor(a.lat,a.lon,a.metres);
     const regional=wanted&&inEstonia(a);
     $('useArea').disabled=true;$('areaStatus').textContent='';$('loading').hidden=false;
@@ -147,8 +154,16 @@ $('useArea').onclick=async()=>{
     await new Promise(done=>requestAnimationFrame(()=>setTimeout(done)));
     if(id!==revision)return;
     const survey=pack instanceof Error?null:pack;
+    // A published map must not lose its heights because a service was slow.
+    if(update&&regional&&!survey)throw Error('Heights and Estonian map data did not arrive.');
     if(survey?.terrain)try{addLandforms(survey)}catch(e){console.warn('Landforms skipped:',e)}
-    install(a,data,undefined,survey,wanted);$('picker').close();
+    if(update){
+      const scale=size/a.metres;
+      install(a,data,update.course.map(p=>({x:clamp(p.x*scale,0,size-.01),y:clamp(size-p.z*scale,0,size-.01)})),survey,wanted,update.season??'auto',update.weather);
+      updating=update;$('updating').hidden=false;
+      $('updating').textContent='New version of '+update.name+'. Check the course and save it. The published map changes only when you replace it.';
+    }else install(a,data,undefined,survey,wanted);
+    $('picker').close();
     if(pack instanceof Error)say('Heights and Estonian map data could not be loaded. Loaded OpenStreetMap only. Load the area again to retry.',true);
     else if(survey?.missing?.length)say('Loaded, but some Estonian map layers did not answer: '+survey.missing.join(', ')+'.',true);
     else if(wanted&&!survey)say('No Estonian survey here. Loaded OpenStreetMap only.');
@@ -286,7 +301,10 @@ if(location.protocol.startsWith('http')){
     $('saveCheck').hidden=!fix.length;
     $('saveCheck').textContent=fix.map(i=>i.text).join(' ')+' Players can still punch from the outside, but may not see the flag.';
     $('confirmSave').textContent=fix.length?'Save anyway':'Save map';
-    $('mapName').value=extract===sample?'Nõmme':state.name;
+    $('mapName').value=updating?.name??(extract===sample?'Nõmme':state.name);
+    $('saveTitle').textContent=updating?'Save the new version':'Save to My maps';
+    $('saveText').textContent=updating?'It appears in the map browser on this device, where you can try it. Then choose Replace published map. The link and all times stay.':
+      'This playable course will appear in the map browser on this device. Export a Fieldwork session to keep an editable copy.';
     $('saveSeason').textContent='Season in 3D: '+$('season').selectedOptions[0].textContent.toLowerCase()+', '+$('weather').value+'.';
     $('saveDialog').showModal();$('mapName').select();
   };
@@ -298,7 +316,8 @@ if(location.protocol.startsWith('http')){
     try{
       const {image,data}=create();
       const map=await record(crypto.randomUUID(),name,image,JSON.parse(data));
-      await saveMap(map);
+      await saveMap({...map,...updating&&{replaces:updating.id}});
+      sessionStorage.removeItem(updateKey());
       count('map');
       location.href='../?map='+map.id;
     }catch(error){$('saveError').textContent=error.message}
@@ -315,3 +334,14 @@ showVersion($('version'));
 count('studio');
 new ResizeObserver(fit).observe($('board'));
 install(demo,sample,undefined,nommeSurvey);
+// Update map on the map browser leaves the course here and opens its area again.
+const asked=new URLSearchParams(location.search).get('update');
+if(asked){
+  const update=JSON.parse(sessionStorage.getItem(updateKey())||'null');
+  if(update?.id!==asked)say('Choose Update map in the map browser again.',true);
+  else{
+    $('changeArea').click();
+    $('lat').value=update.area.lat;$('lon').value=update.area.lon;$('area').value=update.area.metres;$('regional').checked=true;
+    wantedUpdate=update;$('useArea').click();
+  }
+}

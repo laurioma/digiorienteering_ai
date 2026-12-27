@@ -1,4 +1,5 @@
 """Optional end-to-end checks. Run after building Fieldwork with Playwright installed."""
+import gzip
 import json
 import os
 import re
@@ -177,8 +178,10 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     requests = []
     def respond(route):
         url = route.request.url
-        if url == 'http://fieldwork.test/studio/':
+        if url.split('?')[0] == 'http://fieldwork.test/studio/':
             route.fulfill(path=root/'Fieldwork.html',content_type='text/html')
+        elif url.startswith('http://fieldwork.test/?map='):
+            route.fulfill(body='Map browser',content_type='text/html')
         elif url.startswith('https://overpass-api.de/'):
             requests.append('osm')
             route.fulfill(path=root/'web'/'nomme.json',content_type='application/json',
@@ -258,6 +261,38 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     # The national grid is turned about two degrees here, so the corners reach a little further.
     assert 50 < high-low < 53, (low,high)
     assert 'DTM' in hosted.inner_text('#national')
+    # Update map: the same controls, season and weather on fresh data. A failed download changes nothing.
+    metres = [dict(x=100.5,z=400), dict(x=250,z=250), dict(x=400,z=120)]
+    hosted.evaluate("u=>sessionStorage.setItem('update:/',JSON.stringify(u))", dict(id='forest',name='Forest',
+        area=dict(lat=58.0550000004,lon=26.5,metres=500),course=metres,season='autumn',weather='cloudy'))
+    broken = lambda route: route.abort()
+    hosted.route('**/teenus.maaamet.ee/**', broken)
+    hosted.goto('http://fieldwork.test/studio/?update=forest')
+    hosted.wait_for_selector('#areaStatus:has-text("Heights and Estonian map data did not arrive. Try again.")')
+    assert hosted.is_visible('#picker') and hosted.is_hidden('#updating')
+    hosted.unroute('**/teenus.maaamet.ee/**', broken)
+    hosted.click('#useArea')
+    hosted.wait_for_selector('#updating:has-text("New version of Forest")')
+    assert hosted.is_hidden('#picker') and hosted.inner_text('#source') == 'OSM + survey'
+    assert hosted.input_value('#season') == 'autumn' and hosted.input_value('#weather') == 'cloudy'
+    hosted.wait_for_selector('#route li')
+    hosted.click('#save')
+    assert hosted.input_value('#mapName') == 'Forest' and hosted.inner_text('#saveTitle') == 'Save the new version'
+    # Browsers only have this on secure pages.
+    hosted.evaluate("crypto.randomUUID=()=>'draft'")
+    hosted.click('#confirmSave')
+    hosted.wait_for_url('**/?map=*')
+    hosted.goto('http://fieldwork.test/studio/')
+    stored = hosted.evaluate('''()=>new Promise(done=>{const open=indexedDB.open('orienteering:/',1);open.onsuccess=()=>{
+        const all=open.result.transaction('maps').objectStore('maps').getAll();all.onsuccess=()=>{open.result.close();done(all.result)}}})''')
+    assert len(stored) == 1 and stored[0]['replaces'] == 'forest' and stored[0]['id'] != 'forest'
+    new = json.loads(gzip.decompress(stored[0]['payload'].encode('latin1')))['world']
+    route = [new['spawn'], *new['controls']]
+    assert all(abs(p[k]-q[k]) < .001 for p,q in zip(route,metres) for k in 'xz') and len(route) == 3, route
+    assert new['rules'] >= 3 and new['season'] == 'autumn' and new['weather'] == 'cloudy' and new['centre']['lat'] == 58.0550000004
+    # Another area is a new map again.
+    hosted.wait_for_selector('#objects:not(:empty)')
+    assert hosted.is_hidden('#updating')
     # A fenced-in control stops saving. One that can be punched from outside only warns.
     fenced = json.loads((tmp/'failed.fieldwork').read_text(encoding='utf8'))
     corner = lambda dx, dy: dict(lat=fenced['area']['lat']+dy/111320, lon=fenced['area']['lon']+dx/56700)

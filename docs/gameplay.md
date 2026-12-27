@@ -52,7 +52,8 @@ cell covers 2 × 2 map pixels. A path touching any of them sets the cell.
 
 `rules` in a saved world says how trees treat the runner. New maps get 3. Older worlds
 keep their number, so their times stay comparable. Raise it when a change makes times
-incomparable.
+incomparable. The number changes only when the map is made again or
+[updated](online-services.md#user-flow). An updated map keeps its old times on purpose.
 
 | `rules` | Trees |
 |---|---|

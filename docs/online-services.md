@@ -39,7 +39,11 @@ changes were tested with a mock only.
    Google names and emails are not required as leaderboard labels.
 6. **Change name** updates the player's name on every board. The browser
    remembers the new name.
-7. **Unpublish** appears on the owner's public courses. After confirmation,
+7. **Update map** appears on the owner's public courses. It opens Fieldwork, downloads
+   the same area again and puts the course, season and weather back. Saving makes a
+   private map to try. **Replace published map** then puts it in the place of the public
+   one, which keeps its link, order and times.
+8. **Unpublish** appears on the owner's public courses. After confirmation,
    the browser saves a private copy, then deletes the public course and its
    leaderboard permanently. If deletion fails, the course stays public.
    Publishing the private copy again starts an empty board.
@@ -56,6 +60,12 @@ times and distance. They can also read the track. Tracks saved before
 27 December 2026, or from a page that did not say others can see them, stay
 hidden. People with access to the Supabase project can. Unpublishing a course
 deletes all of its runs.
+
+Each time also has the version of the course it was run on, which goes up when the
+course is replaced. The site does not show it: the leaderboard has all times together,
+although new versions can have harder forest. A run that started before a replacement is
+stored with the version that was run. If the replacement moved the start or a control,
+earlier runs keep their times but their legs and routes can no longer be analysed.
 
 ## Comparing legs
 
@@ -124,6 +134,7 @@ adds the owner functions and publishing limits. The site calls these functions.
 | `course_route` | Anyone | A shared track or the caller's own, found by course, nickname and time |
 | `my_track` | Signed-in player | The track of the own best run, for pages loaded before `course_route` existed |
 | `my_courses` | Signed-in player | IDs of the account's published courses |
+| `replace_course` | Course owner | Put a new version in the place of a published course. Refused if someone else replaced it meanwhile |
 | `unpublish_course` | Course owner | Delete the course and all its times |
 | `rename_runner` | Signed-in player | Change the nickname on all the account's times |
 
@@ -144,8 +155,8 @@ tenths of a second, each stored as the difference from the previous point.
 
 The map browser lists only published courses and courses saved on the device.
 Databases created before 27 December 2026 also contain an unused `nomme-v1` row.
-A changed route should be published as a new course so the old board remains
-meaningful.
+A different route should be published as a new course so the old board remains
+meaningful. Use **Update map** for fresh map data under the same route.
 Times are client-reported. Identity and database checks cannot prove a
 player completed a run legitimately.
 
@@ -187,6 +198,7 @@ player completed a run legitimately.
 | Times have no Phone or Computer label | They were saved before `courses-owner.sql` was updated. They count only under **All devices**. |
 | Times have no Day or Night label | They were saved before `courses-owner.sql` was run. |
 | Only own legs are shown | Run the current `courses-owner.sql`. Other runners appear after they save a faster time. |
+| This map was changed or removed meanwhile | The map was replaced or unpublished elsewhere. Reload the page. |
 | No **Unpublish** or **Change name** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |
 | No **Admin** button | Run `courses-owner.sql`, [add your account](privacy.md#reading-the-statistics), sign in and reload. |
 | No weather list on the admin page | Run the current `courses-owner.sql`. |

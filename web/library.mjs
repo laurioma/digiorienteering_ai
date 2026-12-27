@@ -11,14 +11,19 @@ export async function record(id,name,image,world){
   const route=[world.spawn,...world.controls];
   const distance=Math.round(world.controls.reduce((d,p,i)=>d+Math.hypot(p.x-route[i].x,p.z-route[i].z),0));
   return {id,name,distance,controls:world.controls.length-1,thumb:thumbnail.toDataURL('image/jpeg',.82).split(',')[1],
-    payload:strFromU8(gzipSync(strToU8(JSON.stringify({image,world}))),true)};
+    payload:pack({image,world})};
 }
+export const pack=content=>strFromU8(gzipSync(strToU8(JSON.stringify(content))),true);
 export function unpack(payload){
   return JSON.parse(strFromU8(gunzipSync(strToU8(payload,true))));
 }
+// The path of the map browser, also seen from Fieldwork one folder below.
+export const homePath=()=>new URL(location.pathname.endsWith('/studio/')?'../':'./',location.href).pathname;
+// What Fieldwork needs to make a new version of a published course.
+export const updateKey=()=>'update:'+homePath();
 async function access(method,...args){
   const db=await new Promise((resolve,reject)=>{
-    const req=indexedDB.open('orienteering:'+new URL(location.pathname.endsWith('/studio/')?'../':'./',location.href).pathname,1);
+    const req=indexedDB.open('orienteering:'+homePath(),1);
     req.onupgradeneeded=()=>req.result.createObjectStore('maps',{keyPath:'id'});
     req.onerror=()=>reject(req.error);
     req.onsuccess=()=>resolve(req.result);

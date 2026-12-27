@@ -56,6 +56,8 @@ class Site:
                 return route.fulfill(body=self.html, content_type='text/html; charset=utf-8')
             if url.path == '/admin/':
                 return route.fulfill(body=admin_html, content_type='text/html; charset=utf-8')
+            if url.path == '/studio/':
+                return route.fulfill(body='Fieldwork', content_type='text/html')
             return route.fulfill(status=404)
         assert url.netloc == 'backend.test', route.request.url
         name = url.path.split('/')[-1]
@@ -98,6 +100,9 @@ class Site:
             body = {**session, 'user': {**user, 'id': guest, 'app_metadata': {}, 'is_anonymous': True}}
         elif name == 'save_time':
             body = self.calls[-1][1]['milliseconds']
+        elif name == 'replace_course':
+            sent = self.calls[-1][1]
+            next(c for c in self.public if c['id'] == sent['course']).update(name=sent['title'], version=sent['version'])
         elif name == 'unpublish_course':
             self.public, self.owned = [], []
         route.fulfill(status=status, json=body, headers={'Access-Control-Allow-Origin': '*'})
@@ -219,6 +224,72 @@ def unpublish(browser, html):
     expect(page.locator('#unpublish')).to_be_visible()
     assert s.named('publish_course')[-1]['content'] == payload
     s.close()
+
+
+def updating(browser, html):
+    global payload
+    kept = payload
+    def packed(**more):
+        return gzip.compress(json.dumps(dict(image=png, world={**world, 'centre': dict(lat=59, lon=24, metres=100), 'rules': 2, **more})).encode())
+    payload = base64.b64encode(packed(season='summer')).decode()
+    s = Site(browser, html, signed_in=True)
+    page = s.page
+    s.public = [dict(s.public[0], version=1, season='winter', weather=None), dict(s.public[0], id='other', name='Other', version=1)]
+    s.scores = [dict(runner='Mari', elapsed=60000, night=True, device='phone')]
+    page.goto(site)
+    s.name('Forest')
+    # Fieldwork gets the area, the course and what an administrator chose.
+    page.click('#update')
+    page.wait_for_url('**/studio/?update=' + forest)
+    page.goto(site)
+    left = json.loads(page.evaluate("sessionStorage.getItem('update:/')"))
+    assert left == dict(id=forest, name='Forest', area=dict(lat=59, lon=24, metres=100), course=[dict(x=50, z=50), dict(x=50, z=90)], season='winter'), left
+    page.click('.card:has-text("Other")')
+    expect(page.locator('#update')).to_be_hidden()
+    # The new version waits on this device until it replaces the published one.
+    def draft(**more):
+        page.evaluate('''map=>new Promise(done=>{const open=indexedDB.open('orienteering:/',1);open.onsuccess=()=>{
+            const put=open.result.transaction('maps','readwrite');put.oncomplete=()=>{open.result.close();done()};
+            put.objectStore('maps').put(map)}})''', dict(local, id='draft', name='Forest 2', replaces=forest, payload=packed(rules=3, **more).decode('latin1')))
+        page.goto(site + '?map=draft')
+        expect(page.locator('#source')).to_have_text('New version · not published')
+        expect(page.locator('#publish')).to_have_text('Replace published map')
+    draft()
+    s.fail['replace_course'] = (400, dict(code='P0001', message='This map was changed or removed meanwhile. Reload the page.', details=None, hint=None))
+    page.click('#publish')
+    expect(page.locator('#notice')).to_contain_text('Reload the page')
+    expect(page.locator('#source')).to_have_text('New version · not published')
+    s.fail.clear()
+    page.click('#publish')
+    s.name('Forest 2')
+    expect(page.locator('#source')).to_have_text('Community')
+    expect(page.locator('.card')).to_have_count(2)
+    assert page.url == site + '?map=' + forest
+    sent = s.named('replace_course')[-1]
+    assert (sent['course'], sent['version'], sent['moved'], sent['title']) == (forest, 2, False, 'Forest 2'), sent
+    new = json.loads(gzip.decompress(base64.b64decode(sent['content'])))['world']
+    assert new['rules'] == 3 and new['version'] == 2 and not s.named('publish_course')
+    # The times stay on the one leaderboard. A run on the new version says so to the database only.
+    expect(page.locator('#board')).to_have_text('1.Mari☾ Night · 📱 Phone1:00.000')
+    payload = sent['content']
+    page.reload()
+    expect(page.locator('.card')).to_have_count(2)
+    page.evaluate("localStorage.setItem('runner-name:/','Jaan')")
+    finish(page, elapsed=61234, night=False)
+    expect(page.locator('#hint')).to_contain_text('Saved as Jaan')
+    assert s.named('save_time')[-1]['version'] == 2
+    assert 'ersion' not in page.inner_text('#details')
+    # Moved controls are reported. Without the published map the draft is an ordinary private map.
+    draft(controls=[dict(x=50, z=80)])
+    page.click('#publish')
+    expect(page.locator('#source')).to_have_text('Community')
+    assert s.named('replace_course')[-1]['moved'] is True and s.named('replace_course')[-1]['version'] == 3
+    draft()
+    s.public = s.public[1:]
+    page.reload()
+    expect(page.locator('#publish')).to_have_text('Publish map')
+    s.close()
+    payload = kept
 
 
 def day_and_night(browser, html):
@@ -492,7 +563,7 @@ def picking(browser, html):
     expect(page.locator('#review-note')).to_have_text('The route of Jaan is not public. It was saved before routes were shared.')
     page.click('#review-close')
     page.click('#board button:has-text("Early")')
-    expect(page.locator('#message')).to_have_text('The time of Early was saved without leg times, so there is nothing to analyse.')
+    expect(page.locator('#message')).to_have_text('The time of Early has no leg times for this course, so there is nothing to analyse.')
     expect(page.locator('#review')).to_be_hidden()
     assert len(s.named('course_splits')) == 1
     expect(page.locator('#splits')).to_be_hidden()
@@ -892,7 +963,7 @@ with tempfile.TemporaryDirectory(dir=root / 'Builds') as folder, sync_playwright
     admin_html = (home.parent / 'Admin.html').read_text(encoding='utf8')
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),
                                  args=['--enable-unsafe-swiftshader'])
-    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, analysis, picking, devices, saving, statistics, admin, pending_details:
+    for test in hung_backend, shared_link, before_owner_sql, unpublish, updating, day_and_night, nickname, pending_finish, splits, analysis, picking, devices, saving, statistics, admin, pending_details:
         test(browser, html)
         print(test.__name__, 'passed')
     browser.close()
