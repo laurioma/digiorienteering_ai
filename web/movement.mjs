@@ -11,15 +11,15 @@ export function speedKmh(surface){
   return 35*factor*boost;
 }
 // Worlds made with rules 2 have trees that matter. Running into a grown tree or a boulder
-// slows the runner and turns the heading a few degrees to the side on which they pass, so
-// holding one direction no longer leads to a flag. Trees under 9 m are too thin for that,
-// but pushing through their branches is slow.
-export const bumps={brush:.55,from:.081,extra:.1,speed:.3,seconds:.6,turn:4*Math.PI/180};
+// slows the runner and turns the heading to the side on which they pass, so holding one
+// direction no longer leads to a flag. Trees under 9 m turn the runner less and do not
+// stop them, but pushing through their branches is slow.
+export const bumps={brush:.55,from:.081,extra:.1,speed:.3,seconds:.6,turn:10*Math.PI/180,thin:.5};
 // dx, dz: from the runner to the trunk. mx, mz: unit direction of travel.
 // Returns the seconds of slow running and the turn in radians, or null for a glance.
-export function bump(dx,dz,mx,mz){
+export function bump(dx,dz,mx,mz,big=true){
   const d=Math.hypot(dx,dz)||1,head=(dx*mx+dz*mz)/d;
   if(head<=.3)return null;
   const hard=.4+.6*head;
-  return {seconds:bumps.seconds*hard,turn:(dx*mz-dz*mx>0?-1:1)*bumps.turn*hard};
+  return {seconds:big?bumps.seconds*hard:0,turn:(dx*mz-dz*mx>0?-1:1)*bumps.turn*hard*(big?1:bumps.thin)};
 }

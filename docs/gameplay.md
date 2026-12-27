@@ -48,10 +48,11 @@ cell covers 2 × 2 map pixels. A path touching any of them sets the cell.
 
 Worlds saved with `rules: 2` have firm trees. Running into a trunk of a tree over
 about 9 m, or a boulder, slows the runner for up to 0.6 s and turns the heading by up
-to 4° to the side on which they pass. In a simulated pine forest near Harku a runner
+to 10° to the side on which they pass. In a simulated pine forest near Harku a runner
 who held the key hit a flag 200 m away every time before and in about a quarter of the
 runs now. Slowing alone did not change that. Older worlds keep their rules, so their
-times stay comparable. Lower trees do not turn the runner, but pushing through their
+times stay comparable. In the Harku forest that is about 6 bumps in 100 m, which leave a
+runner who never corrects 14 m to the side. Lower trees turn the runner up to 5° without a stop, and pushing through their
 branches takes 45% of the speed. `rules: 3` adds trunks lying on the ground
 ([fallen.mjs](../web/fallen.mjs)) where there is less than 11 m² for each tree, and in
 mapped scrub. They are 5 to 14 m long and stop a runner who meets them. Someone within

@@ -527,7 +527,7 @@ el('title').textContent=el('place').textContent=world.name;
 document.title=world.name+' · Orienteering';
 el('scale').textContent=Math.round(W)+' × '+Math.round(H)+' m';
 el('contours').textContent=world.interval?world.interval+' m contours':g?'Height grid':'Flat preview';
-el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.'+(world.rules>=2?' Big trees slow you down and turn you a little, so check the compass.':'')+(lying.length?' Fallen trees in dense forest are not on the map. Go round them.':'');
+el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.'+(world.rules>=2?' Trees turn you a little when you bump into them, and big ones slow you down, so check the compass.':'')+(lying.length?' Fallen trees in dense forest are not on the map. Go round them.':'');
 function reset(){
  x=spawn.x;z=spawn.z; yaw=0;slowed=twist=0;struck=held=null;brushing=warned=false;pitch=-.056;index=0;start=performance.now();last=start;until=0;
  route.reset(x,z);trace.setAttribute('hidden','');el('legs').hidden=true;document.body.classList.remove('finished');
@@ -615,7 +615,7 @@ function advance(dt){
   yaw+=dt*1.7*(keys.has('ArrowRight')-keys.has('ArrowLeft'));
   if(a||b){
    const fromX=x,fromZ=z;
-   const v=step/Math.max(1,Math.hypot(a,b)),pace=Math.hypot(a,b);
+   const v=step/Math.max(1,Math.hypot(a,b)),pace=Math.hypot(a,b),ahead=a>0;
    const mx=(a*Math.sin(yaw)+b*Math.cos(yaw))/pace,mz=(a*Math.cos(yaw)-b*Math.sin(yaw))/pace;
    x+=(a*Math.sin(yaw)+b*Math.cos(yaw))*v;z+=(a*Math.cos(yaw)-b*Math.sin(yaw))*v;
    const i=Math.floor(x/12),j=Math.floor(z/12);
@@ -625,8 +625,8 @@ function advance(dt){
      const big=firm&&p.r>=bumps.from,d=distance(p),r=p.r+.22+(big?bumps.extra:0);
      if(firm&&d<p.brush+.2)brushing=true;
      if(d<r&&d>.001){
-      const hit=big&&struck!==p&&bump(p.x-x,p.z-z,mx,mz);
-      if(hit){struck=p;slowed=hit.seconds;if(a>0)twist+=hit.turn;sound.bump()}
+      const hit=firm&&struck!==p&&bump(p.x-x,p.z-z,mx,mz,big);
+      if(hit){struck=p;if(ahead)twist+=hit.turn;if(big){slowed=hit.seconds;sound.bump()}}
       x=p.x+(x-p.x)*r/d;z=p.z+(z-p.z)*r/d}
     }
    }

@@ -20,6 +20,9 @@ test('a bump turns the runner to the side on which they pass the tree',()=>{
   const right=bump(.1,.4,0,1),left=bump(-.1,.4,0,1),centre=bump(0,.4,0,1);
   assert.ok(right.turn<0&&left.turn>0&&Math.abs(right.turn+left.turn)<1e-12);
   assert.ok(centre.seconds>right.seconds&&centre.seconds<=bumps.seconds+1e-9);
+  // A thin tree turns less and does not slow.
+  const thin=bump(.1,.4,0,1,false);
+  assert.ok(thin.seconds===0&&thin.turn<0&&thin.turn>right.turn);
   // Running east, a tree ahead and to the south, on the right.
   assert.ok(bump(.4,-.1,1,0).turn<0);
   assert.equal(bump(.4,.05,0,1),null);
