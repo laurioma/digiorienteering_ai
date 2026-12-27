@@ -1,5 +1,5 @@
 // also: [element, action] pairs. A drag on them looks around and a tap runs the action.
-export function touchControls({field,also=[],pad,knob,buttons,look}){
+export function touchControls({field,also=[],pad,knob,look}){
  const doc=pad.ownerDocument,win=doc.defaultView;
  // Laptops with a touchscreen keep mouse capture until the screen is touched.
  let enabled=win.matchMedia('(pointer: coarse)').matches;
@@ -54,18 +54,6 @@ export function touchControls({field,also=[],pad,knob,buttons,look}){
    if(tap)tapped?.();
   });
  }
- function actionButton(button,action){
-  button.addEventListener('pointerup',e=>{
-   if(e.pointerType!=='touch')return;
-   const r=button.getBoundingClientRect();
-   if(e.clientX>=r.left&&e.clientX<=r.left+r.width&&e.clientY>=r.top&&e.clientY<=r.top+r.height)
-    action();
-  });
-  button.addEventListener('click',e=>{
-   if(e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)action();
-  });
- }
- for(const [button,action] of buttons)actionButton(button,action);
  win.addEventListener('blur',reset);
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)reset()});
  return {reset,get enabled(){return enabled},get forward(){return forward},

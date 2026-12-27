@@ -377,7 +377,7 @@ $('full').onclick=enterFull;
 // iPhones have no full screen for web pages, only for sites on the home screen.
 $('homescreen').hidden=!phone||document.fullscreenEnabled||matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
 // Choices made in the game, whose sandboxed frame cannot store them.
-const gameOptions=['bearings','aligned'];
+const gameOptions=['aligned'];
 function closeGame(){
   frame?.remove();frame=null;$('game').hidden=true;$('back').hidden=false;updateBar();leaveFull();
 }

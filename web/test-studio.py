@@ -55,8 +55,6 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
 
     page.click('#play')
     preview = page.frame_locator('#game')
-    preview.locator('#options summary').click()
-    preview.locator('#bearings').check()
     preview.locator('#start').click()
     page.keyboard.press('v')
     assert preview.locator('#locator').count() == 0
@@ -64,30 +62,11 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     assert preview.locator('#compass').is_visible()
     page.keyboard.press('c')
     preview.locator('#compass').wait_for()
-    page.keyboard.press('b')
-    preview.locator('.setting #map').wait_for()
-    bounds = preview.locator('#map-view').bounding_box()
-    x, y = bounds['x'] + bounds['width']/3, bounds['y'] + bounds['height']/2
-    page.mouse.move(x,y)
-    dial = preview.locator('#dial')
-    def centre():
-        rect = dial.bounding_box()
-        return (rect['x']+rect['width']/2,rect['y']+rect['height']/2)
-    assert all(abs(a-b)<2 for a,b in zip(centre(),(x,y)))
-    page.mouse.click(x,y)
-    fixed = centre()
-    page.mouse.move(x+80,y)
-    assert centre() == fixed
-    page.mouse.click(x+80,y)
-    assert '090°' in dial.get_attribute('aria-label')
-    page.keyboard.press('b')
-    preview.locator('.running:not(.map-open) #map').wait_for()
     page.keyboard.down('ArrowRight')
     try:
         preview.locator('#rose:not([transform="rotate(0)"])').wait_for(timeout=4000)
     finally:
         page.keyboard.up('ArrowRight')
-    assert '090°' in dial.get_attribute('aria-label')
     page.keyboard.press('m')
     preview.locator('.map-open #map').wait_for()
     page.click('#play')

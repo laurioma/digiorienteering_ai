@@ -58,22 +58,13 @@ with sync_playwright() as pw:
         assert page.evaluate("innerWidth") == width
         box = page.locator("#start").bounding_box()
         assert box["y"] + box["height"] <= page.locator("#panel").bounding_box()["y"] + page.locator("#panel").bounding_box()["height"]
-        # The bearing tool is an option. Without it the small map has the corner to itself.
-        page.locator("#start").tap()
-        expect(page.locator("#touch-controls")).to_be_visible()
-        expect(page.locator("#touch-bearing")).to_be_hidden()
-        page.locator("#dial").tap()
-        expect(page.locator("#dial")).to_have_attribute("aria-label", "Compass")
-        box = page.locator("#map").bounding_box()
-        assert height - 14 < box["y"] + box["height"] < height and width - 14 < box["x"] + box["width"] < width, box
-        page.set_content(html)
-        page.locator("#options summary").tap()
-        page.locator("#bearings").tap()
         page.locator("#start").tap()
         expect(page.locator("#touch-controls")).to_be_visible()
         expect(page.locator("#track")).to_be_hidden()
         assert not page.evaluate("!!document.pointerLockElement")
-        for selector in ["#move", "#touch-bearing"]:
+        box = page.locator("#map").bounding_box()
+        assert height - 14 < box["y"] + box["height"] < height and width - 14 < box["x"] + box["width"] < width, box
+        for selector in ["#move", "#compass"]:
             box = page.locator(selector).bounding_box()
             assert 0 <= box["x"] and box["x"] + box["width"] <= width, selector
             assert 0 <= box["y"] and box["y"] + box["height"] <= height, selector
@@ -114,7 +105,7 @@ with sync_playwright() as pw:
         small, corner = page.locator("#map").bounding_box(), shown()
         assert all(abs(corner[k] - zoomed[k]) < .005 for k in corner), (corner, zoomed)
         assert .05 * width * height < small["width"] * small["height"] < .08 * width * height, small
-        for selector in ["#hud", "#move", "#touch-actions", "#compass"]:
+        for selector in ["#hud", "#move", "#compass"]:
             box = page.locator(selector).bounding_box()
             assert (box["x"] >= small["x"] + small["width"] or box["x"] + box["width"] <= small["x"] or
                     box["y"] >= small["y"] + small["height"] or box["y"] + box["height"] <= small["y"]), selector
@@ -143,21 +134,6 @@ with sync_playwright() as pw:
         expect(page.locator("#leg")).to_have_attribute("aria-pressed", "true")
         page.locator("#fit").tap()
         expect(page.locator("#leg")).to_have_attribute("aria-pressed", "false")
-        page.locator("#touch-bearing").tap()
-        sheet = page.locator("#sheet").bounding_box()
-        side = min(sheet["width"], sheet["height"])
-        left = sheet["x"] + (sheet["width"] - side) / 2
-        top = sheet["y"] + (sheet["height"] - side) / 2
-        page.touchscreen.tap(left + side * .3, top + side * .45)
-        page.touchscreen.tap(left + side * .7, top + side * .45)
-        expect(page.locator("#dial")).to_have_attribute("aria-label", "Compass. Bearing 090°")
-        page.locator("#touch-bearing").tap()
-        expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
-        dial = page.locator("#dial")
-        for label in ["Compass. Drag to set a bearing.", "Compass. Bearing "]:
-            dial.tap()
-            assert dial.get_attribute("aria-label").startswith(label), dial.get_attribute("aria-label")
-        assert page.locator("#touch-actions button").count() == 1
         # The map window has the shape of the sheet: no bars, open or small.
         def bars():
             page.locator("body").evaluate("document.fonts.ready")
@@ -238,18 +214,12 @@ with sync_playwright() as pw:
         light = brightness(page)
         assert light > 120, light
         assert not errors, errors
-        print(f"{width}x{height}: touch look, map, zoom, bearing, movement-to-finish and night start passed")
+        print(f"{width}x{height}: touch look, map, zoom, movement-to-finish and night start passed")
         context.close()
 
     context = browser.new_context(viewport=dict(width=1280, height=800))
     page = context.new_page()
     page.set_content(html)
-    page.locator("#start").click()
-    page.keyboard.press("b")
-    expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
-    page.set_content(html)
-    page.locator("#options summary").click()
-    page.locator("#bearings").check()
     page.locator("#start").click()
     expect(page.locator("#touch-controls")).to_be_hidden()
     page.keyboard.press("m")
@@ -257,9 +227,7 @@ with sync_playwright() as pw:
     page.keyboard.press("+")
     expect(page.locator("#sheet")).to_have_attribute("style", "transform: translate(0px, 0px) scale(1.5);")
     page.keyboard.press("0")
-    page.keyboard.press("b")
-    assert page.locator("body").evaluate("el => el.classList.contains('setting')")
-    page.keyboard.press("b")
+    page.keyboard.press("m")
     expect(page.locator("body")).not_to_have_class(re.compile("map-open"))
     page.keyboard.down("w")
     page.locator('#tag:has-text("COURSE COMPLETE")').wait_for()
@@ -272,7 +240,7 @@ with sync_playwright() as pw:
     page.locator("#start").click()
     expect(page.locator("#panel")).to_be_hidden()
     assert brightness(page) < 60
-    print("Desktop map, bearing, keyboard movement-to-finish and night start passed")
+    print("Desktop map, keyboard movement-to-finish and night start passed")
     context.close()
 
     # The homepage receives splits, distance and a timed track from the frame.

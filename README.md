@@ -149,17 +149,13 @@ controls do not require mouse capture. The editor remains desktop-first;
 real-device performance and offline installation are not yet verified.
 
 Left-click or M toggles the map. The compass stays visible during the run.
-The bearing tool is off until you turn it on under **Options** on the start
-panel. Then double-click, press B or tap Bearing to set a bearing. The compass
-follows the mouse. Click your estimated position on the north-up map to pin its centre. Aim at
-the destination and click again to set the bearing. Press B to resume.
 Drag the map to pan or scroll to zoom. L shows the current leg and 0 the whole
 map. When closed, it stays small in the corner
 with the same view. Esc releases the mouse.
 
 Use WASD or ↑/↓ to run at 35 km/h in forest, 40.25 km/h on open ground and 52.5 km/h on roads and paths. Vegetation and water slow you down. Turn with ←/→ or the mouse. Press M
 to read the map. Controls and finish register automatically within 5 metres. The timer
-includes map reading. The north-up map hides your location.
+includes map reading. The map hides your location.
 
 ### Browser map detail
 
@@ -183,7 +179,7 @@ and movement code.
 |---|---|
 | How do the homepage, studio and runner fit together? | [Architecture](docs/architecture.md) |
 | Which source owns each feature and how do coordinates line up? | [Map generation](docs/map-generation.md) |
-| How do bearings, speed, controls and barriers work? | [Gameplay](docs/gameplay.md) |
+| How do the map, speed, controls and barriers work? | [Gameplay](docs/gameplay.md) |
 | What gets stored, shared or scored? | [Online services](docs/online-services.md) |
 | What should we work on next? | [TODO](TODO.md) |
 

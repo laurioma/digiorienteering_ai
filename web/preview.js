@@ -362,7 +362,7 @@ const keys=new Set(),panel=el('panel'),map=el('map'),msg=el('msg'),foot=document
 let x,z,yaw,pitch,index,start,last,active=false,until=0;
 const view=el('map-view'),sheet=el('sheet');
 const route=track(),trace=el('track');
-const navigation=compass(view);
+const showHeading=compass();
 function positionTrack(){
  if(trace.hasAttribute('hidden')||!sheet.naturalWidth)return;
  const r=sheet.getBoundingClientRect(),v=view.getBoundingClientRect();
@@ -375,10 +375,9 @@ function positionTrack(){
 const sight=mapView(),fingers=new Map();
 // following: keep showing the current leg, also after the next punch.
 let moved=false,following=false,tap=null;
-// aligned: turn the map so that up is the runner's heading. Bearings and the result
-// are read north up.
+// aligned: turn the map so that up is the runner's heading. The result is north up.
 let aligned=false,turned=null;
-const turnNow=()=>aligned&&active&&!navigation.setting?-yaw:null;
+const turnNow=()=>aligned&&active?-yaw:null;
 // reading: the map is open. Otherwise it stays in the corner during a run, scaled down
 // by CSS as a whole, so it shows exactly the part that was open.
 let reading=true;
@@ -389,12 +388,11 @@ function positionMap(){
  const t=sight.settle(...sizes()),turn=turned===null?'':'rotate('+turned+'rad) ';
  el('north').style.transform=turn;
  sheet.style.transform=turn+'translate('+t.x+'px,'+t.y+'px) scale('+t.zoom+')';
- navigation.layout();
  positionTrack();
 }
 function follow(on){following=on;el('leg').setAttribute('aria-pressed',String(on))}
 function fitMap(){
- fingers.clear();follow(false);sight.fit();sheet.style.transform='';navigation.layout();positionTrack();
+ fingers.clear();follow(false);sight.fit();sheet.style.transform='';positionTrack();
  if(aligned)positionMap();
 }
 function zoomMap(factor,cx=0,cy=0){
@@ -405,18 +403,17 @@ function showLeg(){
  follow(true);sight.show(leg,140/Math.max(W,H),...sizes());positionMap();
 }
 const field=renderer.domElement;
-let clickTimer;
 function look(){
  field.focus({preventScroll:true});
  if(touch.enabled)return;
  // Fall back to ordinary mouse movement if the browser denies pointer lock.
  if(!document.pointerLockElement)field.requestPointerLock?.()?.catch(()=>{});
 }
-function showMap(open,setting=false){
- clearTimeout(clickTimer);clickTimer=null;fingers.clear();tap=null;
+function showMap(open){
+ fingers.clear();tap=null;
  touch.reset();document.body.classList.toggle('map-open',open);
  reading=open;
- navigation.mode(setting);
+ el('mapHint').textContent=touch.enabled?'Pinch or double-tap to zoom':'Drag to pan · Scroll to zoom · L for this leg';
  if(open){
   if(document.pointerLockElement)document.exitPointerLock();
   if(following)showLeg();else positionMap();
@@ -425,9 +422,8 @@ function showMap(open,setting=false){
 function toggleMap(){showMap(!reading)}
 // Fingers are handled by touchControls.
 map.onclick=e=>{if(active&&!reading&&e.target===map&&e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)toggleMap()};
-// The bearing tool is off until it is chosen under Options. A page that embeds the
-// game remembers the choice, because a sandboxed frame has no storage.
-let bearings=false;
+// A page that embeds the game remembers the choice, because a sandboxed frame has no
+// storage.
 function option(name,apply){
  let on=document.body.classList.contains(name);
  try{on||=localStorage.getItem('fieldwork-'+name)==='1'}catch{}
@@ -439,13 +435,7 @@ function option(name,apply){
   if(parent!==window)parent.postMessage({type:'course-option',name,on},'*');
  };
 }
-option('bearings',on=>{bearings=on;navigation.mode(false)});
 option('aligned',on=>{aligned=on;if(active)following?showLeg():positionMap()});
-function toggleBearing(){
- if(!bearings)return;
- const enter=!navigation.setting;
- showMap(enter,enter);
-}
 view.addEventListener('wheel',e=>{
  e.preventDefault();
  zoomMap(Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1),-200,200)*.0025),
@@ -478,8 +468,7 @@ view.onpointermove=e=>{
 };
 view.onpointerup=e=>{
  if(!fingers.delete(e.pointerId)||moved)return;
- if(navigation.setting)navigation.pick(e);
- else if(e.pointerType!=='touch')handleClick();
+ if(e.pointerType!=='touch')handleClick();
  else if(tap&&e.timeStamp-tap.time<320&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<30){
   tap=null;
   if(sight.zoom>=5)fitMap();else zoomMap(2.2,...offset(e.clientX,e.clientY));
@@ -506,10 +495,9 @@ el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the 
 function reset(){
  x=spawn.x;z=spawn.z; yaw=0;pitch=-.056;index=0;start=performance.now();last=start;until=0;
  route.reset(x,z);trace.setAttribute('hidden','');el('legs').hidden=true;document.body.classList.remove('finished');
- clearTimeout(clickTimer);clickTimer=null;navigation.reset();keys.clear();touch.reset();msg.hidden=true;fitMap();
+ keys.clear();touch.reset();msg.hidden=true;fitMap();
 }
 const touch=touchControls({field,also:[[map,()=>{if(active&&!reading)toggleMap()}]],pad:el('move'),knob:el('knob'),
- buttons:[[el('touch-bearing'),toggleBearing]],
  look:(dx,dy)=>{
   if(!active||reading)return;
   yaw+=dx*.004;pitch=clamp(pitch-dy*.004,-1.3,1.3);
@@ -530,7 +518,7 @@ function ran(){return Math.max(1,Math.round(performance.now()-start))}
 function punch(){
  if(++index===controls.length){
   route.add(x,z,ran(),true);
-  clearTimeout(clickTimer);navigation.mode(false);document.exitPointerLock?.();
+  document.exitPointerLock?.();
   active=false;touch.reset();panel.hidden=false;foot.hidden=true;reading=true;msg.hidden=true;fitMap();
   document.body.classList.remove('running');document.body.classList.add('finished');
   trace.setAttribute('viewBox','0 0 '+W+' '+H);
@@ -556,7 +544,6 @@ window.onkeydown=e=>{
  if(e.code.startsWith('Arrow'))e.preventDefault();
  keys.add(e.code); if(e.repeat)return;
  if(e.code==='KeyM')toggleMap();
- if(e.code==='KeyB')toggleBearing();
  if(reading){
   if(e.key==='+'||e.key==='=')zoomMap(1.5);
   if(e.key==='-')zoomMap(1/1.5);
@@ -565,18 +552,13 @@ window.onkeydown=e=>{
  }
 };
 window.onkeyup=e=>keys.delete(e.code);
-window.onblur=()=>{keys.clear();fingers.clear();clearTimeout(clickTimer);clickTimer=null};
+window.onblur=()=>{keys.clear();fingers.clear()};
 window.oncontextmenu=e=>{if(active)e.preventDefault()};
-field.onclick=e=>{if(e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)handleClick()};
-function handleClick(){
- if(!active)return;
- // Without bearings a click need not wait for a second one.
- if(!bearings)return toggleMap();
- if(clickTimer){toggleBearing();return}
- clickTimer=setTimeout(()=>{clickTimer=null;toggleMap()},300);
-}
+// While the mouse is captured, Chromium also sends a click for the right button.
+field.onclick=e=>{if(e.button===0&&e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)handleClick()};
+function handleClick(){if(active)toggleMap()}
 field.onmousemove=e=>{
- if(e.sourceCapabilities?.firesTouchEvents||!active||reading||clickTimer)return;
+ if(e.sourceCapabilities?.firesTouchEvents||!active||reading)return;
  yaw+=e.movementX*.004;pitch=clamp(pitch-e.movementY*.004,-1.3,1.3);
 };
 function showNext(){
@@ -625,7 +607,7 @@ function frame(t){
  requestAnimationFrame(frame);
  const elapsed=t-last,steps=frameSteps(elapsed/1000),followed=frame.drawn;last=t;frame.drawn=false;
  if(active)el('time').textContent=clock(Math.max(0,t-start));
- if(active&&!navigation.setting){
+ if(active){
   for(const dt of steps){
    advance(dt);
    if(!active)break;
@@ -634,7 +616,7 @@ function frame(t){
   msg.hidden=!active||t>until;
  }
  const heading=((Math.round(yaw*180/Math.PI)%360)+360)%360;
- navigation.update(navigation.setting?0:heading);
+ showHeading(heading);
  if(turnNow()!==turned)positionMap();
  camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
  const pose=[x,z,yaw,pitch,innerWidth,innerHeight].join();

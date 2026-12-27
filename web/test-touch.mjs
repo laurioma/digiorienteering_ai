@@ -18,16 +18,15 @@ function fixture(coarse=true,touchPoints=0){
    setAttribute(name,value){this.attributes[name]=value},
    getBoundingClientRect(){return {left:0,top:0,width:100,height:100}}};
  }
- const win=element(),doc=element(),pad=element(),knob=element(),field=element(),button=element();
+ const win=element(),doc=element(),pad=element(),knob=element(),field=element();
  win.matchMedia=()=>({matches:coarse});
  win.navigator={maxTouchPoints:touchPoints};
  const classes=new Set();
  doc.body={classList:{add:name=>classes.add(name)}};
  doc.defaultView=win;pad.ownerDocument=doc;
- const turns=[];let actions=0;
- const input=touchControls({field,pad,knob,buttons:[[button,()=>actions++]],
-  look:(dx,dy)=>turns.push([dx,dy])});
- return {input,pad,field,knob,doc,win,button,turns,classes,get actions(){return actions}};
+ const turns=[];
+ const input=touchControls({field,pad,knob,look:(dx,dy)=>turns.push([dx,dy])});
+ return {input,pad,field,knob,doc,win,turns,classes};
 }
 
 test('thumb pad and look drag work independently and normalize diagonal movement',()=>{
@@ -70,14 +69,6 @@ test('a touchscreen laptop keeps mouse input until first touch',()=>{
  f.pad.emit('pointerdown',{clientY:0});
  assert.equal(f.input.enabled,true);
  assert.ok(f.classes.has('touch'));
- f.button.emit('pointerup');
- assert.equal(f.actions,1);
- f.button.emit('click');
- assert.equal(f.actions,1);
- f.button.emit('pointerup',{clientX:120});
- assert.equal(f.actions,1);
- f.button.emit('click',{pointerType:'mouse'});
- assert.equal(f.actions,2);
 });
 
 test('centred stick has a dead zone and ignores a second movement finger',()=>{

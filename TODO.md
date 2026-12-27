@@ -66,7 +66,7 @@ for the release checklist.
 - [x] Phone or computer shown for each time, with leaderboards for
   each and for day or night.
 - [x] The closed map stays small in the corner with the same zoom and view. On touch
-  screens a tap opens it. It can turn with the runner. The bearing tool is an option.
+  screens a tap opens it. It can turn with the runner.
 - [x] Touch controls, full screen on Android, an Exit button, and a map that zooms
   by pinch, double-tap or to the current leg and keeps its view.
 - [x] Run analysis: place and time behind at every control, slowest legs against your
@@ -80,7 +80,7 @@ for the release checklist.
 - [x] OSM base, optional Estonian surveys, offline Nõmme demo and hosted
   Nõmme keskus terrain. Retired Pine Ridge and Harku demo entry points.
 - [x] Guest runs, visible START flag, ordered automatic punches, always-visible
-  compass, two-click bearing mode and terrain-dependent running.
+  compass and terrain-dependent running. The bearing tool was removed for now.
 - [x] Phase 1 initial implementation — road surfaces, stairs, vegetation,
   street furniture, gates, poles, pylons and wires ([2c350e5](https://github.com/laurioma/digiorienteering_ai/commit/2c350e5)).
 - [x] Phase 2 initial implementation — building details, walls, fences,

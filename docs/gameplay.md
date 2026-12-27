@@ -7,7 +7,7 @@ terrain. Players estimate their position. There is no live position marker,
 direction hint or distance to the target. The START flag is a visual reference.
 The first numbered flag is the first target.
 
-## Inputs and bearing state
+## Inputs
 
 | State | Action | Result |
 |---|---|---|
@@ -18,18 +18,9 @@ The first numbered flag is the first target.
 | Map open | Leg or L | Show the current leg, and the next one after each punch. Zooming or dragging by hand ends this. |
 | Map open | Whole map or 0 | Show the whole sheet |
 | Map open | Align to compass | Turn the open and the small map so that up is the heading. The browser remembers it. |
-| Running or map open | Double-click or B | Enter bearing mode with the north-up map visible |
-| Choosing origin | Move mouse, then click | Compass follows the pointer, then pins to the estimated position |
-| Choosing destination | Aim and click again | Preview the direction, then retain the selected azimuth |
-| Bearing set | Click another point or press B | Start another measurement or resume with the bearing retained |
-| Running | Drag the compass, or click its centre | Set a bearing, or lock the current heading and clear it again |
-
-The bearing tool is off by default. **Options** on the start panel turns it on, and
-the browser remembers it. Until then the bearing rows above do nothing, the compass
-only shows the heading, and a click opens the map at once.
 
 On touch screens a thumb pad moves and dragging the scenery turns. Tapping the small
-map, **Close**, **Bearing** and **Exit** replace the keys. There is
+map, **Close** and **Exit** replace the keys. There is
 no restart during a run. **Run again** appears after the finish. Touch
 mode starts when touch is the main input, or at the first touch on other devices
 ([touch.mjs](../web/touch.mjs)). [mapview.mjs](../web/mapview.mjs) keeps the map
@@ -39,19 +30,13 @@ screens. On touch
 screens a tap opens it and a drag still turns the view. CSS scales the same
 element, so zoom and visible part are those of the open map.
 
-[preview.js](../web/preview.js) separates a single click from a double-click
-with a 300 ms delay when the bearing tool is on. Movement pauses in bearing mode. The race clock keeps
-running. The compass remains visible during the run, including map reading.
+The race clock keeps running while the map is open. The compass
+([compass.js](../web/compass.js)) shows the heading and remains visible during the
+run, including map reading.
 
 An aligned map turns around the middle of its window, so the corners of the whole
-sheet can leave it. They can be dragged into view. Bearing mode and the result are
-always north up.
-
-[compass.js](../web/compass.js) stores points relative to the displayed square
-so zooming and panning preserve the anchor. On the north-up sheet, use
-`atan2(dx, -dy)` in degrees clockwise from north. Wrap to 0–359°. During a
-run the target shows the shortest turn from the current heading. Test east
-at 090°, and check that turning from 359° toward 001° gives a 2° correction.
+sheet can leave it. They can be dragged into view. The result is always north
+up.
 
 ## Movement and punching
 
