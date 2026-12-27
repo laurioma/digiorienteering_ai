@@ -17,6 +17,7 @@ user = dict(id='22222222-2222-4222-8222-222222222222', aud='authenticated', app_
 session = dict(access_token='test', refresh_token='test', token_type='bearer',
                expires_in=10**9, expires_at=10**10, user=user)
 
+guest = '55555555-5555-4555-8555-555555555555'
 
 world = dict(name='Mine', width=100, height=100, spawn=dict(x=50, z=50), controls=[dict(x=50, z=90)], flatByChoice=True,
              features=[], trees=[], buildings=[], fences=[], landmarks=[], fixtures=[], details=[])
@@ -82,6 +83,8 @@ class Site:
             body = self.report
         elif name == 'course_route':
             body = self.routes.get(self.calls[-1][1]['runner'])
+        elif name == 'signup':
+            body = {**session, 'user': {**user, 'id': guest, 'app_metadata': {}, 'is_anonymous': True}}
         elif name == 'save_time':
             body = self.calls[-1][1]['milliseconds']
         elif name == 'unpublish_course':
@@ -239,7 +242,6 @@ def nickname(browser, html):
 
 def pending_finish(browser, html):
     s = Site(browser, html, signed_in=True)
-    s.answer = 'Mari'
     s.fail['course_list'] = (500, dict(code='XX000', message='Offline', details=None, hint=None))
     s.page.goto(site)
     expect(s.page.locator('#notice')).to_have_text('Offline')
@@ -249,13 +251,15 @@ def pending_finish(browser, html):
     expect(s.page.locator('#notice')).to_have_text('Offline')
     assert not s.named('save_time')
     s.fail.clear()
+    s.page.evaluate("localStorage.setItem('runner-name:/','Mari')")
     s.page.reload()
-    expect(s.page.locator('#hint')).to_have_text('Personal best · 0:05.000')
+    expect(s.page.locator('#hint')).to_have_text('Personal best · 0:05.000 · Saved as Mari.')
     assert s.named('save_time') == [dict(course=forest, milliseconds=5000, nickname='Mari', night=True)]
     assert s.page.evaluate("sessionStorage.getItem('finish:/')") is None
     s.close()
 
 
+no_guests = (422, dict(code=422, error_code='anonymous_provider_disabled', msg='Anonymous sign-ins are disabled'))
 missing = (404, dict(code='PGRST202', message='Could not find the function', details=None, hint=None))
 rivals = [dict(runner='Mari', elapsed=60000, splits=[10000, 20000, 30000, 45000, 60000], distance=1100, night=True, mine=False),
           dict(runner='Jaan', elapsed=61000, splits=[9000, 21000, 32000, 44000, 61000], distance=None, night=None, mine=False)]
@@ -325,7 +329,7 @@ def splits(browser, html):
         reply(route, name)
     s.reply = old
     finish(page, **run)
-    expect(page.locator('#hint')).to_have_text('Personal best · 1:00.500')
+    expect(page.locator('#hint')).to_have_text('Personal best · 1:00.500 · Saved as Mari.')
     assert [len(c) for c in s.named('save_time')] == [8, 7, 4, 3]
     assert table(page)[0] == ['Control', 'Leg', 'Time'] and len(table(page)) == 6
     expect(page.locator('#rival')).to_have_text('')
@@ -343,7 +347,7 @@ def splits(browser, html):
     s.runs = [dict(s.runs[2], elapsed=59000, splits=[9000, 20000, 31000, 44000, 59000])] + rivals
     finish(page, **{**run, 'elapsed': 59000, 'splits': [9000, 20000, 31000, 44000, 59000],
                     'track': [dict(x=50, z=50, t=0), dict(x=50, z=85, t=59000)]})
-    expect(page.locator('#hint')).to_contain_text('Personal best · 0:59.000 · Saved with your leg times')
+    expect(page.locator('#hint')).to_contain_text('Personal best · 0:59.000 · Saved as Me with your leg times')
     expect(page.locator('#rival')).to_contain_text('You lead. Compared with the next fastest: Mari')
     assert table(page)[-1][-1] == '1/3'
     saved = s.named('save_time')[-1]
@@ -505,10 +509,11 @@ def saving(browser, html):
         s.page.wait_for_selector('iframe')
         s.page.frames[1].evaluate("elapsed=>parent.postMessage({type:'course-finished',elapsed,night:true},'*')", elapsed)
         s.page.wait_for_selector('iframe', state='detached')
-    # A guest gets one offer. Saying no leaves the button in the result.
+    # A guest is asked for a name once per visit. The button in the result stays.
     s = Site(browser, html)
     s.page.goto(site)
     s.name('Forest')
+    expect(s.page.locator('#login')).to_have_text('Sign in to publish maps')
     run(s, 61234)
     expect(s.page.locator('#offer')).to_be_visible()
     expect(s.page.locator('#offer-time')).to_have_text('1:01.234 · ☾ Night · Forest')
@@ -516,12 +521,51 @@ def saving(browser, html):
     run(s, 60000)
     s.page.wait_for_timeout(200)
     expect(s.page.locator('#offer')).to_be_hidden()
-    expect(s.page.locator('#submit')).to_have_text('Save my time with Google')
-    assert not s.named('save_time')
+    assert not s.named('save_time') and not s.named('signup')
+    s.page.click('#submit')
+    s.page.fill('#offer-name', '   ')
+    s.page.click('#offer-yes')
+    expect(s.page.locator('#offer')).to_be_visible()
+    s.page.fill('#offer-name', ' Mari ')
+    s.page.keyboard.press('Enter')
+    expect(s.page.locator('#hint')).to_have_text('Personal best · 1:00.000 · Saved as Mari.')
+    # The next run, also on a later visit, is saved under the same name and account.
+    run(s, 59000)
+    expect(s.page.locator('#hint')).to_contain_text('0:59.000 · Saved as Mari')
+    s.page.reload()
+    s.name('Forest')
+    expect(s.page.locator('#rename')).to_be_visible()
+    run(s, 58000)
+    expect(s.page.locator('#hint')).to_contain_text('0:58.000 · Saved as Mari')
+    assert [a['nickname'] for a in s.named('save_time')] == ['Mari'] * 3 and len(s.named('signup')) == 1
+    assert not any(e['member'] for e in s.named('log_event')) and not s.named('usage_report')
+    # Publishing still needs Google.
+    s.save_local()
+    s.page.reload()
+    s.page.click('.card:has-text("%s")' % local['name'])
+    expect(s.page.locator('#login')).to_have_text('Sign in to publish maps')
+    s.fail['settings'] = (200, dict(external=dict(google=False)))
+    s.page.click('#publish')
+    expect(s.page.locator('#notice')).to_contain_text('Google sign-in is not enabled yet')
+    assert not s.named('publish_course')
     s.close()
-    # Saying yes keeps the finish for after the sign-in.
+    # A refused save keeps the name and can be repeated.
+    s = Site(browser, html)
+    s.fail['signup'] = (429, dict(code=429, error_code='over_request_rate_limit', msg='Request rate limit reached'))
+    s.page.goto(site)
+    s.name('Forest')
+    run(s, 61234)
+    s.page.fill('#offer-name', 'Mari')
+    s.page.click('#offer-yes')
+    expect(s.page.locator('#hint')).to_have_text('Your time is not saved yet. Request rate limit reached')
+    s.fail.clear()
+    s.page.click('#submit')
+    expect(s.page.locator('#hint')).to_contain_text('Saved as Mari')
+    s.close()
+    # Without anonymous accounts the finish waits for Google. Coming back without signing in asks nothing.
     s = Site(browser, html)
     reply = s.reply
+    s.fail['signup'] = no_guests
     def google(route, name):
         if name == 'settings':
             return route.fulfill(json=dict(external=dict(google=True)), headers={'Access-Control-Allow-Origin': '*'})
@@ -530,11 +574,17 @@ def saving(browser, html):
     s.page.goto(site)
     s.name('Forest')
     run(s, 61234)
+    s.page.fill('#offer-name', 'Mari')
     s.page.click('#offer-yes')
     s.page.wait_for_url('https://backend.test/**')
-    s.html = 'Empty page with the same storage'
+    s.html, kept_html = 'Empty page with the same storage', s.html
     s.page.goto(site)
     assert json.loads(s.page.evaluate("sessionStorage.getItem('finish:/')"))['elapsed'] == 61234
+    s.html = kept_html
+    s.page.reload()
+    s.name('Forest')
+    s.page.wait_for_timeout(300)
+    assert s.page.url.startswith(site)
     s.close()
     # Signed in: saved without a click, with the nickname from another device.
     s = Site(browser, html, signed_in=True)
@@ -555,14 +605,16 @@ def saving(browser, html):
     s.close()
     # A first run, on a database without my_nickname: asked once, then remembered.
     s = Site(browser, html, signed_in=True)
-    s.answer = 'Jaan'
     s.fail['my_nickname'] = (404, dict(code='PGRST202', message='Could not find the function', details=None, hint=None))
     s.page.goto(site)
     expect(s.page.locator('#unpublish')).to_be_visible()
     for elapsed in 61234, 60000:
         run(s, elapsed)
+        if elapsed == 61234:
+            s.page.fill('#offer-name', 'Jaan')
+            s.page.click('#offer-yes')
         expect(s.page.locator('#hint')).to_contain_text('Personal best')
-    assert len(s.prompts) == 1 and [a['nickname'] for a in s.named('save_time')] == ['Jaan', 'Jaan']
+    assert [a['nickname'] for a in s.named('save_time')] == ['Jaan', 'Jaan']
     s.close()
     payload = kept
 
@@ -649,7 +701,10 @@ def pending_details(browser, html):
         expect(page.locator('#rival')).to_contain_text('Mari')
         page.evaluate("""limit=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){
             if(this===sessionStorage&&v.length>limit)throw new DOMException('Full','QuotaExceededError');set.call(this,k,v)}}""", limit)
+        s.fail['signup'] = no_guests
         page.click('#submit')
+        page.fill('#offer-name', 'Mari')
+        page.click('#offer-yes')
         page.wait_for_url('https://backend.test/**')
         assert len(visits) == 1
         s.html = 'Empty page with the same storage'

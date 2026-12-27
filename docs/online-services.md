@@ -14,27 +14,30 @@ times, day or night labels and nickname changes were tested with a mock only.
 
 1. Anyone can browse and run a public course. **On this device** identifies
    a private IndexedDB snapshot. It has no shared leaderboard.
-2. **Publish map** requires sign-in and confirmation that the course,
+2. **Publish map** requires signing in with Google and confirmation that the course,
    location and map image can be shared. After a successful upload, the
    local snapshot is removed. Retain the editable session separately.
-3. A finish on a public course is saved at once for a signed-in player. Others
-   are offered to sign in, once per visit. **Save my time with Google** stays in
-   the result. The app holds
-   the course ID, elapsed milliseconds, leg times, distance and encoded track
-   in session storage when sign-in starts. If storage is full, it leaves out the
-   track, then the leg times and distance. Sign-in continues in every case. The
-   pending attempt expires after one hour. Reloading before starting sign-in can
-   lose the displayed result.
-4. The first saved time asks for a public nickname of 1–24 characters. The
-   browser remembers it for that account. On another device it comes from the
-   player's saved times. If saving fails, the result says so and can be sent again.
+3. Saving a time needs only a name. After the first finish on a public course the
+   page asks for one of 1–24 characters, once per visit. **Save my time** stays in
+   the result. Later finishes in the same browser are saved at once under that name.
+4. Behind the name, Supabase gives the browser an anonymous account, kept in local
+   storage. It lets only this browser improve or rename its times. Clearing the
+   site's data, or using another browser, starts a new player, and the old times
+   stay. Names are not unique and are not checked. If saving fails, the result says
+   so and can be sent again. A signed-in player's times belong to the Google account,
+   and the name comes along to other devices. Times saved before signing in stay with
+   the anonymous account.
+
+   If anonymous accounts are switched off, the finish waits in session storage while
+   the player signs in with Google. If storage is full, it leaves out the track, then
+   the leg times and distance. It expires after one hour.
 5. The board shows the fastest 50 personal bests for that course. Two menus limit
    it, and the leg comparison, to phones or computers and to day or night. A run with touch controls
    counts as a phone, also on a tablet. The public
    response exposes nicknames, times, day or night, leg times and distance.
    Google names and emails are not required as leaderboard labels.
-6. **Change nickname** updates the player's name on every board. The browser
-   remembers the new name for that account.
+6. **Change name** updates the player's name on every board. The browser
+   remembers the new name.
 7. **Unpublish** appears on the owner's public courses. After confirmation,
    the browser saves a private copy, then deletes the public course and its
    leaderboard permanently. If deletion fails, the course stays public.
@@ -57,7 +60,7 @@ deletes all of its runs.
 
 After a finish the map browser shows each leg with its rank, the difference
 from the winner on that leg, the time so far and the place at that control.
-Guests see it before saving. A signed-in player also sees it for a stored run.
+Guests see it before saving. A player with a saved run also sees it on later visits.
 [splits.mjs](../web/splits.mjs) contains the calculations.
 
 - The comparison covers runs with leg times for the same number of controls, up
@@ -106,7 +109,7 @@ adds the owner functions and publishing limits. The site calls these functions.
 | `course_scores` | Anyone | Each player's best time with nickname, day or night, and phone or computer. `on_device` and `at_night` limit it |
 | `publish_course` | Google-authenticated player | Insert a new snapshot owned by the account |
 | `course_splits` | Anyone | Up to 500 fastest runs with leg times: nickname, time, leg times, distance, day or night, phone or computer, whether the run is the caller's own and whether its track is shared. `on_device` and `at_night` work here too |
-| `save_time` | Google-authenticated player | Keep the fastest run for the course, account, device, and day or night, with day or night, leg times, distance and track |
+| `save_time` | Anonymous or Google-authenticated player | Keep the fastest run for the course, account, device, and day or night, with day or night, leg times, distance and track |
 | `my_nickname` | Signed-in player | The nickname on the account's saved times |
 | `log_event` | Anyone | Add one to the daily totals. See [privacy](privacy.md) |
 | `usage_report` | Administrator | Totals for the last 30 days. Empty for everyone else |
@@ -118,7 +121,7 @@ adds the owner functions and publishing limits. The site calls these functions.
 
 An account can publish 10 courses and 40 MB of encoded data in total. If
 `my_courses` is missing (`PGRST202`), the site hides **Unpublish** and
-**Change nickname**. Everything else keeps working, without account limits.
+**Change name**. Everything else keeps working, without account limits.
 
 `save_time` accepts splits only if they increase, end at the elapsed time and
 match the course's number of controls. Distance is limited to 2,000 km and the
@@ -138,8 +141,12 @@ meaningful.
 Times are client-reported. Identity and database checks cannot prove a
 player completed a run legitimately.
 
-## Enabling and testing Google
+## Enabling and testing sign-in
 
+- In Supabase, open **Authentication**, then **Sign In / Providers**, and turn on
+  **Allow anonymous sign-ins**. Supabase limits new anonymous accounts per network
+  address and hour. Raise the limit under **Rate Limits** before an event where many
+  people share one network.
 - Create a Google web OAuth client. Register the callback shown by Supabase
   for this project, `https://sxkxjdkxcenhxagwqdmu.supabase.co/auth/v1/callback`.
   Enter the client ID and secret in the Supabase Google provider settings.
@@ -150,9 +157,9 @@ player completed a run legitimately.
   overrides. Local builds read `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`
   at build time. Keep privileged keys, client secrets and database passwords
   out of source control, frontend bundles and screenshots.
-- In a clean browser, test guest play, sign-in after finishing, nickname
+- In a clean browser, test guest play, saving with a name, nickname
   selection, a slower second run, sign-out and a different map. Check that
-  guest writes remain blocked and published data loads in a second profile.
+  publishing stays blocked for guests and published data loads in a second profile.
   Then change the nickname and unpublish a disposable course.
 - After `npm run studio`, run `python web/test-online.py` for the mocked backend
   test. It needs Playwright. `CHROMIUM` can point to an installed browser.
@@ -163,13 +170,16 @@ player completed a run legitimately.
 |---|---|
 | Private course | Confirm the selected card is a local snapshot. Publish only with permission. |
 | Online scores are currently unavailable | Check that both public build variables were supplied. Rebuild and reload. |
+| Saving a time leads to Google | Turn on **Allow anonymous sign-ins**. |
+| Your time is not saved yet. Sign in with Google | Run the current `courses-owner.sql`. |
+| Your time is not saved yet. Request rate limit reached | Many new players on one network. Try again later or raise the limit. |
 | Google sign-in is not enabled yet | Check the provider settings and the Auth settings request. |
 | Online courses are not responding | Check the Supabase project status and the `course_list` request. Local courses still run. |
 | Publishing limit reached | The account has 10 courses or would exceed 40 MB. Unpublish one first. |
 | Times have no Phone or Computer label | They were saved before `courses-owner.sql` was updated. They count only under **All devices**. |
 | Times have no Day or Night label | They were saved before `courses-owner.sql` was run. |
 | Only own legs are shown | Run the current `courses-owner.sql`. Other runners appear after they save a faster time. |
-| No **Unpublish** or **Change nickname** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |
+| No **Unpublish** or **Change name** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |
 | No **Statistics** button | Run `courses-owner.sql`, [add your account](privacy.md#reading-the-statistics), sign in and reload. |
 | The route of this run is not available | Run the current `courses-owner.sql`. Runs saved without a track have no route. |
 | No times yet | A successful leaderboard query returned no scores for that course. |

@@ -9,7 +9,7 @@ for the release checklist.
 - [ ] **Finish checking live accounts.** Sign-in, publishing, unpublishing and
   saving a time have been used on the live site. Still confirm there: a day or
   night label and leg times on a new best, a slower run that changes nothing,
-  a nickname change and a finish that survives signing in.
+  a name change, and saving with just a name once anonymous sign-ins are on.
 - [ ] **Retain unsent results.** A finish survives signing in, but an ordinary
   reload still loses it. Test refresh, cancelled login and publishing a private
   course after finishing it. Never attach a result to another map.
@@ -28,7 +28,7 @@ for the release checklist.
 - [ ] Decide how to version competitive courses when terrain, routes, collision
   rules or speed changes make existing times incomparable. Keep old results accessible.
 - [ ] Evaluate server-side run validation before treating scores as competitive.
-  Google verifies the account. Elapsed time still comes from the browser.
+  Players need only a name, so anyone can use any name. Elapsed time still comes from the browser.
 
 ## Phase 3 · Investigate higher-detail data
 
@@ -71,7 +71,8 @@ for the release checklist.
   by pinch, double-tap or to the current leg and keeps its view.
 - [x] Run analysis: place and time behind at every control, slowest legs against your
   own average, a graph, and your route beside the winner's on the map.
-- [x] Times saved automatically when signed in, and a sign-in offer after a run.
+- [x] Times saved with just a name, remembered by the browser. Google sign-in is only
+  for publishing maps.
 - [x] Visit and run statistics without cookies or identifiers ([privacy](docs/privacy.md)).
 - [x] Published version at the bottom of the homepage and Fieldwork.
 - [x] Map browser homepage, Fieldwork under `/studio/`, local snapshots,

@@ -12,7 +12,7 @@ starting a run, finishing a run and saving a map. Each adds one to a total for:
   maps, without their name, place or content.
 - phone or computer
 - day or night running
-- signed in or not
+- signed in with Google or not
 
 No cookie or identifier is set for this. To count a person once a day, the
 database combines the network address, the browser's name, the event and the
@@ -25,12 +25,17 @@ their own logs.
 Browsers that send Global Privacy Control or Do Not Track are not counted. Local
 builds and exported games never count anything.
 
-## Stored when signed in
+## Stored with a saved time
 
-Signing in with Google creates an account in Supabase with the e-mail address
-and the profile details Google provides. A finish while signed in is saved
-automatically: nickname, time, phone or computer, day or night, leg times, distance and the track
-run on the virtual map. Everyone can see all of these. Only the best run on
+Saving a time needs only a name. The database stores the name, time, phone or
+computer, day or night, leg times, distance and the track run on the virtual map.
+The browser remembers the name and the key of an anonymous account, which holds no
+e-mail address or profile. Later finishes in that browser are saved automatically.
+
+Signing in with Google is needed only to publish maps. It creates an account in
+Supabase with the e-mail address and the profile details Google provides.
+
+Everyone can see all of these. Only the best run on
 each course is kept, separately for phone and
 computer and for day and night.
 

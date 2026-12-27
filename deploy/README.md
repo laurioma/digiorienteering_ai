@@ -28,7 +28,8 @@ To change the limits, edit the `published>=10` and `40000000` check in
 `publish_course` and run the file again. Apply it before enabling sign-in.
 Until then the site works without the owner controls, account limits and leg comparison.
 
-Enable only
+Turn on **Allow anonymous sign-ins** under **Authentication**, **Sign In / Providers**,
+so players can save times with just a name. For publishing maps, enable
 [Google login](https://supabase.com/docs/guides/auth/social-login/auth-google).
 Configure the Google web client with the callback URL shown by Supabase.
 Keep the Google client secret in Supabase. Set the Supabase site URL and

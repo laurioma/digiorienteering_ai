@@ -86,7 +86,7 @@ create or replace function public.usage_report() returns jsonb
 language sql stable security definer set search_path = '' as $$
   with recent as (select * from orienteering.usage u where u.day>(now() at time zone 'Europe/Tallinn')::date-30)
   select jsonb_build_object(
-    'accounts',(select count(*) from auth.users),
+    'accounts',(select count(*) from auth.users u where not coalesce(u.is_anonymous,false)),
     'players',(select count(distinct t.player) from orienteering.times t),
     'courses',(select count(*) from orienteering.courses c where c.owner_id is not null),
     'events',coalesce((select jsonb_object_agg(e.event,to_jsonb(e)-'event') from (select r.event,sum(r.total) total,sum(r.people) people,
@@ -220,8 +220,11 @@ declare
   best int;
   flags int;
 begin
-  if auth.uid() is null or (auth.jwt()->'app_metadata'->>'provider') is distinct from 'google' then
-    raise exception 'Sign in with Google';
+  -- Players without an account get an anonymous one for their browser. It can save times,
+  -- but publishing a course needs Google.
+  if auth.uid() is null or (auth.jwt()->'app_metadata'->>'provider') is distinct from 'google'
+    and coalesce((auth.jwt()->>'is_anonymous')::boolean,false) is false then
+    raise exception 'Sign in first';
   end if;
   -- Unusable extras are dropped, so a fault in them never costs a player the time.
   select c.controls into flags from orienteering.courses c where c.id=course;

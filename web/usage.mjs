@@ -16,7 +16,7 @@ export function reportTables({accounts,players,courses,events,days,played}){
   const get=name=>events[name]||{total:0,people:0,phone:0,member:0,night:0};
   const visit=get('visit'),run=get('run'),finish=get('finish');
   return [
-    {title:'Totals',rows:[['Accounts',accounts],['Players with a saved time',players],['Public courses',courses]]},
+    {title:'Totals',rows:[['Google accounts',accounts],['Players with a saved time',players],['Public courses',courses]]},
     {title:'Last 30 days',rows:[['Daily visitors, added up',visit.people],['Runs started',run.total],
       ['Runs finished',finish.total+' ('+percent(finish.total,run.total)+')'],['Night runs',percent(run.night,run.total)],
       ['Visits on a phone or tablet',percent(visit.phone,visit.total)],['Visits signed in',percent(visit.member,visit.total)],

@@ -9,7 +9,9 @@ import {clock,gap,extra,details,compare} from './splits.mjs';
 
 const $=id=>document.getElementById(id);
 const db=SERVICE_URL&&PUBLIC_KEY?createClient(SERVICE_URL,PUBLIC_KEY,{auth:{flowType:'pkce',storageKey:'orienteering-'+location.pathname}}):null;
-const pendingKey='finish:'+location.pathname;
+const pendingKey='finish:'+location.pathname,nameKey='runner-name:'+location.pathname;
+// Players without an account have an anonymous one. Only Google accounts can publish.
+const member=()=>!!user&&!user.is_anonymous;
 const base=location.origin+location.pathname;
 const url=id=>base+'?map='+encodeURIComponent(id);
 const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0');
@@ -216,10 +218,10 @@ function showResult(){
   }
   $('finish').textContent=['Your time',time(a.elapsed),daylight(a.night),machine(a.device)].filter(Boolean).join(' · ');
   const stores=a.splits||a.track?' Saving also stores your leg times, distance and route. Others can see them.':'';
-  $('hint').textContent=a.saved?['Personal best',a.device&&conditions(a.device,a.night),'· '].filter(Boolean).join(' ')+time(a.saved)+(a.stored?' · Saved with your leg times and route.':''):selected.created?'Publish this map to share your time.':
-    !db?'Guest run · Online scores unavailable.':(user?'Only your fastest time counts.':'Use a nickname. Your Google name and email stay private.')+stores;
+  $('hint').textContent=a.saved?['Personal best',a.device&&conditions(a.device,a.night),'· '].filter(Boolean).join(' ')+time(a.saved)+' · Saved as '+a.runner+(a.stored?' with your leg times and route.':'.'):selected.created?'Publish this map to share your time.':
+    !db?'Guest run · Online scores unavailable.':'Only your fastest time counts.'+stores;
   $('submit').hidden=!!a.saved||!!selected.created||!db;
-  $('submit').textContent=user?$('submit').disabled?'Saving…':'Save my time':'Save my time with Google';
+  $('submit').textContent=$('submit').disabled?'Saving…':'Save my time';
 }
 async function signIn(){
   const settings=await fetch(SERVICE_URL+'/auth/v1/settings',{headers:{apikey:PUBLIC_KEY},signal:AbortSignal.timeout(10000)});
@@ -232,8 +234,8 @@ async function signIn(){
   if(error)throw error;
 }
 function askNickname(current=''){
-  const nickname=prompt('Choose your public nickname (1–24 characters)',current)?.trim();
-  if(nickname?.length>24)throw Error('Nickname must be at most 24 characters.');
+  const nickname=prompt('Your public name (1–24 characters)',current)?.trim();
+  if(nickname?.length>24)throw Error('The name must be at most 24 characters.');
   return nickname;
 }
 function forgetPending(id){
@@ -265,15 +267,29 @@ async function knownNickname(){
   try{return await rpc('my_nickname')}
   catch(e){if(e.code!=='PGRST202')throw e}
 }
+function rememberName(nickname){
+  localStorage.setItem('runner:'+user.id,nickname);localStorage.setItem(nameKey,nickname);
+}
+// An anonymous account belongs to this browser, so nobody else can change its times.
+async function startGuest(a){
+  const {data,error:failure}=await db.auth.signInAnonymously();
+  if(!failure){user=data.user;loadOwned().catch(error);return true}
+  if(failure.code!=='anonymous_provider_disabled')throw failure;
+  // The project does not allow them. The finish waits for Google instead.
+  keepPending(a);await signIn();
+}
+function askName(a){
+  $('offer-time').textContent=[time(a.elapsed),daylight(a.night),selected.name].filter(Boolean).join(' · ');
+  $('offer').showModal();
+}
 async function submit(){
   const a=attempt;
   if(!a||selected.id!==a.id||selected.created||a.saved)return;
-  if(!user){keepPending(a);return signIn()}
-  const key='runner:'+user.id;
-  const nickname=localStorage.getItem(key)||await knownNickname()||askNickname();
-  if(!nickname)return forgetPending(a.id);
+  const nickname=user&&(localStorage.getItem('runner:'+user.id)||await knownNickname())||localStorage.getItem(nameKey);
+  if(!nickname)return askName(a);
+  if(!user&&!await startGuest(a))return;
   await saveTime(a,nickname);
-  localStorage.setItem(key,nickname);forgetPending(a.id);
+  a.runner=nickname;rememberName(nickname);forgetPending(a.id);
   if(selected?.id===a.id){showResult();await leaderboard(selected,true)}
 }
 $('submit').onclick=async()=>{
@@ -284,27 +300,31 @@ $('submit').onclick=async()=>{
   $('submit').disabled=false;
   if(!attempt||selected?.id!==attempt.id)return;
   showResult();
-  if(failure&&user)$('hint').textContent='Your time is not saved yet. '+(failure.message||failure);
+  if(failure)$('hint').textContent='Your time is not saved yet. '+(failure.message||failure);
 };
-// Save a finished run at once for signed-in players. Others get one offer per visit.
+// Save a finished run at once when the name is known. Others are asked once per visit.
 // The button in the result stays either way.
-let offered=false;
+let nameAsked=false;
 function settleRun(){
   const a=attempt;
   if(!db||loading||!a||a.saved||selected?.id!==a.id||selected.created)return;
-  if(user)return $('submit').click();
-  if(offered)return;
-  offered=true;
-  $('offer-time').textContent=[time(a.elapsed),daylight(a.night),selected.name].filter(Boolean).join(' · ');
-  $('offer-text').textContent='Sign in to put it on the leaderboard. You choose a nickname. Your Google name and email stay private.'+
-    (a.splits||a.track?' Your leg times, distance and route are stored too. Others can see them.':'');
-  $('offer').showModal();
+  if(!user&&!localStorage.getItem(nameKey)){
+    if(nameAsked)return;
+    nameAsked=true;
+  }
+  $('submit').click();
 }
-$('offer-no').onclick=()=>$('offer').close();
-$('offer-yes').onclick=()=>{$('offer').close();$('submit').click()};
+$('offer-no').onclick=()=>{$('offer').close();if(attempt)forgetPending(attempt.id)};
+$('offer-form').onsubmit=e=>{
+  e.preventDefault();
+  const nickname=$('offer-name').value.trim();
+  if(!nickname)return;
+  localStorage.setItem(nameKey,nickname);
+  $('offer').close();$('submit').click();
+};
 $('login').onclick=async()=>{
   try{
-    if(user){const {error}=await db.auth.signOut({scope:'local'});if(error)throw error;location.reload()}
+    if(member()){const {error}=await db.auth.signOut({scope:'local'});if(error)throw error;location.reload()}
     else await signIn();
   }catch(e){error(e)}
 };
@@ -314,14 +334,14 @@ $('rename').onclick=async()=>{
     const nickname=askNickname(localStorage.getItem(key)||'');
     if(!nickname)return;
     await rpc('rename_runner',{nickname});
-    localStorage.setItem(key,nickname);
+    rememberName(nickname);
     if(selected)await leaderboard(selected,true);
   }catch(e){error(e)}
 };
 $('publish').onclick=async()=>{
   const m=selected;
   touched=true;
-  if(!user){sessionStorage.setItem('publish:'+base,m.id);return signIn().catch(error)}
+  if(!member()){sessionStorage.setItem('publish:'+base,m.id);return signIn().catch(error)}
   if(!confirm('Make this course, location and map image public? Only publish content you have permission to share.'))return;
   $('publish').disabled=true;
   try{
@@ -421,7 +441,7 @@ window.addEventListener('message',e=>{
   if(e.data?.type==='course-exit')return closeGame();
   if(e.data?.type==='course-option')return void(gameOptions.includes(e.data.name)&&localStorage.setItem(e.data.name,e.data.on===true?'1':'0'));
   if(e.data?.type==='course-ready'){$('back').hidden=phone;return updateBar()}
-  const place={course:running.created?'private':running.id,member:!!user};
+  const place={course:running.created?'private':running.id,member:member()};
   if(e.data?.type==='course-started')return count('run',{...place,night:e.data.night===true});
   if(e.data?.type!=='course-finished')return;
   const {elapsed,night}=e.data;
@@ -474,25 +494,25 @@ async function init(){
     signInError=session.error;
     user=session.data.session?.user;
     $('login').hidden=false;
-    if(user)$('login').textContent='Sign out';
+    if(member())$('login').textContent='Sign out';
     const remote=await rpc('course_list');
     maps=maps.filter(l=>!remote.some(m=>m.id===l.id)).concat(remote);
     loading=false;tell('');
     if(signInError)error(signInError);
   }catch(e){error(e)}finally{clearTimeout(slow);waiting=false}
-  count('visit',{member:!!user});
+  count('visit',{member:member()});
   if(touched)reveal(selected?.id);else render(wanted);
   if(loading)return;
-  if(user){loadOwned().catch(error);loadReport().catch(error)}
+  if(user)loadOwned().catch(error);
+  if(member())loadReport().catch(error);
   // Without an answer about the session, or during a run, sign-in results wait for the next visit.
   if(signInError||frame)return;
   if(sessionStorage.getItem(publishKey)===publish)sessionStorage.removeItem(publishKey);
   // The player may have started another sign-in meanwhile. Only drop the finish loaded above.
   if(!user&&sessionStorage.getItem(pendingKey)===saved)sessionStorage.removeItem(pendingKey);
-  // Someone who came back without signing in has already answered the offer.
-  if(returned&&!user)offered=true;
-  settleRun();
-  if(user&&publish&&selected?.id===publish&&selected.created)$('publish').click();
+  // Someone who came back from Google without signing in must not be sent there again.
+  if(user||!returned)settleRun();
+  if(member()&&publish&&selected?.id===publish&&selected.created)$('publish').click();
 }
 showVersion($('version'));
 init().catch(error);
