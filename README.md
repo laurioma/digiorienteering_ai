@@ -41,7 +41,9 @@ API. Standalone pages try Overpass directly, subject to browser and service rest
 2. Check the generated navigation map. It uses the same OSM and survey data as
    the 3D world.
 3. Choose **New course**, click the start, controls and finish, then choose **Pan**
-   to move markers. Review suggested controls for access and reachability.
+   to move markers. The route is checked after every change against the walls,
+   fences and water that stop the runner. A control nobody can punch blocks
+   saving. One inside a building, in deep water or behind a fence gives a warning.
 4. **Run 3D** opens the browser preview. Press M for the navigation map.
    The START flag marks the departure area and requires no punch.
    Flags can stand up to 3.2 m beside an obstacle. The 5 m punch radius

@@ -20,7 +20,8 @@
    mask. The same geometry produces the 3D world. Roads take precedence over
    water in the movement grid. Buildings also have vector boundaries.
 5. [world.mjs](../web/world.mjs) suggests a route near paths and rocks.
-   A suggestion can still cross an impassable obstacle. Review every leg in 3D.
+   [route.mjs](../web/route.mjs) then checks that every control can be punched.
+   It cannot judge how good a leg is, so try the course in 3D.
 
 ## Coordinates to preserve
 

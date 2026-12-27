@@ -4,7 +4,7 @@ export const impassable=f=>(f.height??1.5)>=1.2;
 export function barriers(world){
  const {land,width,height}=world;
  const water=new Set(land?.deep);
- const cells=new Map();
+ const cells=new Map(),walls=[];
  const fixtures=world.fixtures||[];
  const gates=fixtures.filter(p=>['gate','lift_gate','kissing_gate'].includes(p.kind));
  const opening=(x,z)=>gates.some(g=>Math.hypot(x-g.x,z-g.z)<1.55);
@@ -13,6 +13,7 @@ export function barriers(world){
      const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
      if(!len2)continue;
      const s={a,dx,dz,len2,radius,gated};
+     walls.push(s);
      const n=Math.ceil(Math.sqrt(len2)/6);
      for(let k=0;k<=n;k++){
        const u=Math.floor((a.x+dx*k/n)/8),v=Math.floor((a.z+dz*k/n)/8);
@@ -55,5 +56,5 @@ export function barriers(world){
    }
    return {x,z};
  }
- return {blocked,opening,slide};
+ return {blocked,opening,slide,walls};
 }

@@ -166,6 +166,20 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     page.wait_for_selector('#source:not(:has-text("survey"))')
     assert exported('flat-again.zip') == flat_export
 
+    # Route check: demo buildings, seen from the editor. The markers never reach the exported map.
+    page.set_input_files('#file', tmp/'edit.fieldwork')
+    page.wait_for_selector('#route .ok')
+    houses = [b['points'] for b in world['buildings']]
+    middle = lambda ring: (sum(p['x'] for p in ring[:-1])/len(ring[:-1]), sum(p['z'] for p in ring[:-1])/len(ring[:-1]))
+    size = lambda ring: max(p['x'] for p in ring)-min(p['x'] for p in ring)
+    x, z = middle(min(houses, key=size))
+    inside = json.loads(json.dumps(saved))
+    inside['course'].insert(1, dict(x=x*1024/500, y=1024-z*1024/500))
+    page.set_input_files('#file', {'name':'inside.fieldwork','mimeType':'application/json','buffer':json.dumps(inside).encode()})
+    page.wait_for_selector('#route li:has-text("Control 1")')
+    assert 'inside a building' in page.inner_text('#route')
+    assert exported('inside.zip')[1] == exported('inside-again.zip')[1]
+
     # A routed HTTP origin exercises hosted requests without contacting any service.
     hosted = browser.new_page(viewport={'width': 1380, 'height': 910})
     hosted.on('pageerror', lambda e: errors.append(str(e)))
@@ -205,6 +219,23 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     assert hosted.inner_text('#source') == 'OpenStreetMap'
     hosted.click('#changeArea')
     assert hosted.is_checked('#regional')
+    hosted.click('#cancelArea')
+    hosted.wait_for_timeout(200)
+    # A fenced-in control stops saving. One that can be punched from outside only warns.
+    fenced = json.loads((tmp/'failed.fieldwork').read_text(encoding='utf8'))
+    corner = lambda dx, dy: dict(lat=fenced['area']['lat']+dy/111320, lon=fenced['area']['lon']+dx/56700)
+    for half, level, label in (20, '.fail', None), (3, '.fix', 'Save anyway'):
+        ring = [corner(x*half, y*half) for x, y in ((-1,-1),(1,-1),(1,1),(-1,1),(-1,-1))]
+        fenced['extract'] = dict(elements=[dict(type='way', id=1, tags=dict(barrier='fence'), geometry=ring)])
+        fenced['course'] = [dict(x=200,y=200), dict(x=512,y=512), dict(x=800,y=800)]
+        hosted.set_input_files('#file', {'name':'fence.fieldwork','mimeType':'application/json','buffer':json.dumps(fenced).encode()})
+        hosted.wait_for_selector('#route '+level)
+        hosted.click('#save')
+        assert hosted.locator('#saveDialog').is_visible() == bool(label)
+        if label:
+            assert hosted.inner_text('#confirmSave') == label and 'behind a fence' in hosted.inner_text('#saveCheck')
+        else:
+            assert 'Fix the route before saving' in hosted.inner_text('#status.error')
     game = browser.new_page()
     game.on('pageerror',lambda e: errors.append(str(e)))
     game.set_content((tmp/'run.html').read_text(encoding='utf8'))

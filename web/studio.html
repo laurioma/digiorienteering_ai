@@ -22,6 +22,7 @@ article{min-width:0;min-height:0;display:grid;grid-template-rows:auto 1fr auto}
 #board{position:relative;flex:1;min-width:0}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #tip{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#123a32f5;color:white;padding:9px 16px;border-radius:10px;pointer-events:none;max-width:95%;width:max-content;font-size:12px;text-align:center}
 iframe{width:53%;border:0;border-left:3px solid #38594d;background:#123a32}footer{min-height:44px;border-top:1px solid var(--line);font-size:12px}
+#route{list-style:none;margin:8px 0 0;padding:0;font-size:13px}#route li{padding:3px 0}#route .ok{color:#1b6654}#route .fix{color:#8a5a00}#route .fail{color:#ae3d1a;font-weight:600}#route .note{color:#597169}
 #status{font-weight:550}#status.error{color:#ae3d1a}
 #zoom{font-size:12px;min-width:43px;text-align:center}
 #exportMenu{position:fixed;right:14px;top:61px;z-index:4;border:1px solid var(--line);border-radius:12px;background:#fff;padding:14px;width:265px;box-shadow:0 10px 38px #123a3226}
@@ -49,6 +50,7 @@ a{color:inherit}#source{font-size:13px;font-weight:600}
 <dialog id="saveDialog"><form id="saveForm"><h2>Save to My maps</h2>
 <label>Map name <input required maxlength="70" id="mapName"></label>
 <p>This playable course will appear in the map browser on this device. Export a Fieldwork session to keep an editable copy.</p>
+<p id="saveCheck" hidden></p>
 <p id="saveError" role="alert"></p><div class="row"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary" id="confirmSave">Save map</button></div></form></dialog>
 <dialog id="picker">
 <h2>Choose an OpenStreetMap area</h2>
@@ -74,6 +76,7 @@ a{color:inherit}#source{font-size:13px;font-weight:600}
 </section>
 <section><h2><span>02</span> Course</h2>
 <div id="summary"></div>
+<ul id="route" role="status"></ul>
 <div class="row"><button id="course">New course</button><button id="suggest">Suggest</button></div>
 <p>Click start, controls, then finish. In Pan mode, drag a marker to move it. Check suggested routes for margins and restricted areas.</p>
 </section>

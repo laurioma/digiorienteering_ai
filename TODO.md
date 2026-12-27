@@ -29,8 +29,6 @@ for the release checklist.
 
 ## Follow-up on Phases 1 and 2
 
-- [ ] Check route feasibility after placing controls. Warn about unreachable
-  legs, missing gates or a start inside an obstacle. Keep manual editing available.
 - [ ] Distinguish mapped bridges and fords from roads merely overlapping water.
   Test narrow gaps, high-speed diagonal movement and riverbanks on all three scales.
 - [ ] Review clipping and duplicate objects at survey boundaries. Test offset
@@ -63,6 +61,8 @@ for the release checklist.
 
 ## Delivered in the browser
 
+- [x] Route check in Fieldwork: controls out of reach, inside buildings, in deep
+  water or behind fences, and a closed-in start ([route.mjs](web/route.mjs)).
 - [x] Small landforms, ETAK layers and canopy heights around Nõmme, IOF map
   symbols, ground textures, varied trees, shadows, quality levels and night runs.
 

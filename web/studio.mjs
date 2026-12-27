@@ -8,6 +8,7 @@ import sample from './nomme.json';
 import {surveyLayer} from './survey.mjs';
 import {hostedSurvey} from './keskus.mjs';
 import {showAreaMap} from './area-map.mjs';
+import {routeChecker} from './route.mjs';
 
 const $=id=>document.getElementById(id);
 const nommeSurvey=JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(NOMME_SURVEY),c=>c.charCodeAt(0)))));
@@ -19,6 +20,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 let state,scene,area,extract,drag,mode='pan',markers=true;
 let ox=0,oy=0,k=1,history=[],revision=0;
+let checker,issues=[],checking;
 function say(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error)}
 function hideGame(){
   frame.hidden=true;frame.removeAttribute('srcdoc');$('play').textContent='▶  Run 3D';
@@ -33,8 +35,24 @@ function setMode(m){
   $('tip').textContent=m==='pan'?'Drag markers or pan · Wheel to zoom':'Click start, controls and finish · Select Pan when done';
   update();
 }
+// The barriers depend on the area only, so one checker serves every edit.
+function checkRoute(){
+  clearTimeout(checking);checking=null;
+  const scale=area.metres/size,metres=p=>({x:p.x*scale,z:(size-p.y)*scale}),ready=state.course.length>1;
+  if(ready)checker??=routeChecker(scene.world([{x:0,y:0},{x:1,y:1}]));
+  issues=ready?checker(state.course.map(metres)):[];
+  const lines=issues.map(({level,text})=>[level,text]);
+  if(ready&&!issues.some(i=>i.level!=='note'))lines.unshift(['ok','✓ Every control can be reached and punched.']);
+  $('route').replaceChildren(...lines.map(([level,text])=>{
+    const item=document.createElement('li');item.className=level;item.textContent=text;return item;
+  }));
+  draw();
+  return issues;
+}
 function update(){
   const route=state.course;
+  issues=[];$('route').replaceChildren();
+  clearTimeout(checking);checking=setTimeout(checkRoute,120);
   $('undo').disabled=!history.length;
   $('markers').classList.toggle('active',markers);
   $('summary').textContent=route.length<2?'Place a start and finish':(route.length-2)+' controls + finish · '+Math.round(route.slice(1).reduce((sum,p,i)=>sum+dist(p,route[i]),0)*area.metres/size)+' m';
@@ -46,7 +64,7 @@ function install(a,data,course,regional=null,wanted=!!regional){
   const next=compose(a,regional?[osm,surveyLayer(a,regional,osm)]:[osm]);
   if(course!==undefined&&(!Array.isArray(course)||course.length>2000||!course.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<size&&p.y>=0&&p.y<size)))throw Error('Invalid course.');
   hideGame();
-  scene=next;area=a;extract=data;survey=regional;useSurvey=wanted;
+  scene=next;area=a;extract=data;survey=regional;useSurvey=wanted;checker=null;
   state={course:course??scene.suggest(),box,metres:area.metres,ink:scene.ink,name:'Fieldwork '+area.lat.toFixed(5)+' '+area.lon.toFixed(5)};
   drag=null;history=[];
   $('source').textContent=(data===sample?'Nõmme · ':'')+(regional?'OSM + survey':'OpenStreetMap');
@@ -132,7 +150,16 @@ function draw(){
   view.width=Math.round(view.clientWidth*d);view.height=Math.round(view.clientHeight*d);
   ctx.setTransform(k*d,0,0,k*d,ox*d,oy*d);
   ctx.beginPath();ctx.rect(0,0,size,size);ctx.clip();
-  ctx.drawImage(scene.map,0,0);if(markers)drawCourse(ctx,state);
+  ctx.drawImage(scene.map,0,0);if(markers){
+    drawCourse(ctx,state);
+    // Mark problems on screen only. Saved and exported maps stay clean.
+    for(const {index,level} of issues)if(level!=='note'){
+      const p=state.course[index],r=11/k;
+      ctx.beginPath();ctx.arc(p.x,p.y,r,0,2*Math.PI);ctx.fillStyle=level==='fail'?'#c8321a':'#e08a00';ctx.fill();
+      ctx.lineWidth=2/k;ctx.strokeStyle='white';ctx.stroke();
+      ctx.fillStyle='white';ctx.font='bold '+16/k+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('!',p.x,p.y+1/k);
+    }
+  }
   $('zoom').textContent=Math.round(k*100)+'%';
 }
 function zoom(f,x=view.clientWidth/2,y=view.clientHeight/2){
@@ -214,6 +241,11 @@ if(location.protocol.startsWith('http')){
   $('library').hidden=$('save').hidden=false;
   $('save').onclick=()=>{
     if(state.course.length<2)return say('Place a start and finish first.',true);
+    const found=checkRoute(),failed=found.filter(i=>i.level==='fail'),fix=found.filter(i=>i.level==='fix');
+    if(failed.length)return say('Fix the route before saving. '+failed[0].text,true);
+    $('saveCheck').hidden=!fix.length;
+    $('saveCheck').textContent=fix.map(i=>i.text).join(' ')+' Players can still punch from the outside, but may not see the flag.';
+    $('confirmSave').textContent=fix.length?'Save anyway':'Save map';
     $('mapName').value=extract===sample?'Nõmme':state.name;
     $('saveDialog').showModal();$('mapName').select();
   };
