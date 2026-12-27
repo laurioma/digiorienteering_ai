@@ -9,6 +9,8 @@ import {surveyLayer} from './survey.mjs';
 import {hostedSurvey} from './keskus.mjs';
 import {showAreaMap} from './area-map.mjs';
 import {routeChecker} from './route.mjs';
+import {inEstonia,liveSurvey,addLandforms} from './live.mjs';
+import {progressView} from './progress.mjs';
 
 const $=id=>document.getElementById(id);
 const nommeSurvey=JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(NOMME_SURVEY),c=>c.charCodeAt(0)))));
@@ -69,6 +71,7 @@ function install(a,data,course,regional=null,wanted=!!regional){
   drag=null;history=[];
   $('source').textContent=(data===sample?'Nõmme · ':'')+(regional?'OSM + survey':'OpenStreetMap');
   $('national').hidden=!regional;
+  $('sources').textContent=/DTM/.test(regional?.credits||'')?regional.credits:'Geo3D · DTM · ETAK';
   $('dimensions').textContent=area.metres+' × '+area.metres+' m · '+scene.relief;
   $('detail').textContent='North up · '+scene.legend+(regional?'':' · Flat terrain');
   $('objects').textContent=scene.summary;
@@ -77,48 +80,80 @@ function install(a,data,course,regional=null,wanted=!!regional){
 $('changeArea').onclick=()=>{
   $('regional').checked=useSurvey;
   $('lat').value=area.lat;$('lon').value=area.lon;$('area').value=area.metres;
-  $('areaStatus').textContent='Loading an area replaces the course. Survey coverage includes central Nõmme. The full square must fit inside the survey.';
+  $('areaStatus').textContent='Loading an area replaces the course. Areas in Estonia get real heights and national map data.';
   $('picker').showModal();
   showAreaMap(area,scene.map);
 };
 $('cancelArea').onclick=()=>$('picker').close();
-$('picker').onclose=()=>{revision++;$('useArea').disabled=false};
+$('picker').onclose=()=>{revision++;job?.abort();$('loading').hidden=true;$('useArea').disabled=false};
 $('sample').onclick=()=>{
   install(demo,sample,undefined,$('regional').checked?nommeSurvey:null);
   $('picker').close();
 };
-async function getSurvey(a){
+// Prepared surveys also hold surveyed trees and detailed buildings, so they come first.
+// Everywhere else in Estonia the national services supply heights and map data.
+async function getSurvey(a,signal,progress){
   if(a.lat===demo.lat&&a.lon===demo.lon&&a.metres===demo.metres)return nommeSurvey;
-  if(!local)return hostedSurvey(a);
-  const res=await fetch('/survey?'+new URLSearchParams(a),{signal:AbortSignal.timeout(30000)});
-  if(res.status===204)return null;
-  if(!res.ok)throw Error('Survey unavailable');
-  return res.json();
+  try{
+    const res=local?await fetch('/survey?'+new URLSearchParams(a),{signal}):null;
+    const pack=res?res.status===200?await res.json():null:await hostedSurvey(a);
+    if(pack)return pack;
+  }catch(e){signal.throwIfAborted();console.warn('Prepared survey unavailable:',e)}
+  return liveSurvey(a,{signal,progress});
 }
+async function getExtract(a,signal,progress){
+  const query=queryFor(a.lat,a.lon,a.metres);
+  const url=local?'/osm?'+new URLSearchParams(a):endpoint+encodeURIComponent(query);
+  const res=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(40000)])});
+  if(!res.ok)throw Error('OpenStreetMap returned '+res.status+'.');
+  const parts=[];
+  let loaded=0;
+  for(const reader=res.body.getReader();;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    parts.push(value);progress(loaded+=value.length);
+  }
+  const data=JSON.parse(await new Blob(parts).text());
+  if(!data.elements?.length)throw Error('No map objects found here.');
+  return data;
+}
+let job;
 $('useArea').onclick=async()=>{
-  const id=++revision;
+  const id=++revision,{signal}=job=new AbortController(),wanted=$('regional').checked;
   try{
     const a={lat:$('lat').valueAsNumber,lon:$('lon').valueAsNumber,metres:Number($('area').value)};
-    const query=queryFor(a.lat,a.lon,a.metres);
-    $('useArea').disabled=true;$('areaStatus').textContent='Reading OpenStreetMap features…';
-    const url=local?'/osm?'+new URLSearchParams(a):endpoint+encodeURIComponent(query);
-    const res=await fetch(url,{signal:AbortSignal.timeout(28000)});
-    if(!res.ok)throw Error('Overpass returned '+res.status);
-    const data=await res.json();
+    queryFor(a.lat,a.lon,a.metres);
+    const regional=wanted&&inEstonia(a);
+    $('useArea').disabled=true;$('areaStatus').textContent='';$('loading').hidden=false;
+    const step=progressView($('bar'),$('steps'),[{key:'osm',label:'OpenStreetMap',weight:4,unit:'bytes'},
+      ...regional?[{key:'heights',label:'Ground heights',weight:3,unit:'bytes'},{key:'map',label:'Estonian map data',weight:2,unit:'parts'}]:[],
+      {key:'draw',label:'Drawing the map',weight:1}]);
+    const failed=e=>{signal.throwIfAborted();console.warn('Survey unavailable:',e);
+      for(const key of ['heights','map'])step(key,{state:'failed'});return e};
+    step('osm',{state:'working'});
+    if(regional)step('heights',{state:'working'});
+    const [data,pack]=await Promise.all([
+      getExtract(a,signal,loaded=>step('osm',{loaded})).then(data=>{step('osm',{state:'done'});return data}),
+      regional?getSurvey(a,signal,(key,loaded,total)=>{
+        if(key==='map')step('heights',{state:'done'});
+        step(key,{state:'working',loaded,total});
+      }).then(pack=>{for(const key of ['heights','map'])step(key,pack?{state:'done'}:{state:'failed',note:'No data here'});return pack},failed):null
+    ]);
     if(id!==revision)return;
-    if(!data.elements?.length)throw Error('No map objects found here.');
-    const wanted=$('regional').checked;
-    $('areaStatus').textContent='Checking terrain, buildings and vegetation…';
-    let pack=null,failed=false;
-    if(wanted)try{pack=await getSurvey(a)}catch(e){failed=true;console.warn('Survey unavailable:',e)}
+    step('draw',{state:'working'});
+    // Let the browser paint the last step before the map takes over the thread.
+    await new Promise(done=>requestAnimationFrame(()=>setTimeout(done)));
     if(id!==revision)return;
-    install(a,data,undefined,pack,wanted);$('picker').close();
-    if(failed)say('Survey data could not be loaded. Loaded OpenStreetMap only. Load the area again to retry.',true);
-    else if(wanted&&!pack)say('No survey available for this area. Loaded OpenStreetMap only.');
+    const survey=pack instanceof Error?null:pack;
+    if(survey?.terrain)try{addLandforms(survey)}catch(e){console.warn('Landforms skipped:',e)}
+    install(a,data,undefined,survey,wanted);$('picker').close();
+    if(pack instanceof Error)say('Heights and Estonian map data could not be loaded. Loaded OpenStreetMap only. Load the area again to retry.',true);
+    else if(survey?.missing?.length)say('Loaded, but some Estonian map layers did not answer: '+survey.missing.join(', ')+'.',true);
+    else if(wanted&&!survey)say('No Estonian survey here. Loaded OpenStreetMap only.');
   }catch(e){
     if(id!==revision)return;
-    $('useArea').disabled=false;
-    $('areaStatus').textContent=e.message+' Try again or open the offline demo.';
+    job.abort();$('loading').hidden=true;$('useArea').disabled=false;
+    $('areaStatus').textContent=(e.name==='TimeoutError'?'OpenStreetMap did not answer in time.':e.message)+' Try again or open the offline demo.';
   }
 };
 async function openFile(file){

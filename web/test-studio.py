@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import struct
 from pathlib import Path
 import tempfile
 from zipfile import ZipFile
@@ -197,6 +198,27 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
                 requests.append('survey')
             route.abort()
     hosted.route(re.compile('^https?:'),respond)
+    # National services with made-up terrain: a slope that rises 1 m every 10 m to the east.
+    held = []
+    hosted.hold = False
+    def national(route):
+        url = route.request.url
+        if hosted.hold:
+            return held.append(route)
+        query = dict(q.split('=',1) for q in url.split('?')[1].split('&'))
+        cors = {'Access-Control-Allow-Origin':'*'}
+        if 'wfs' in url:
+            return route.fulfill(json=dict(type='FeatureCollection',features=[]),headers=cors)
+        w, h = int(query['width']), int(query['height'])
+        west, _, east, north = map(float, query['bbox'].split(','))
+        row = struct.pack('<%df'%w, *(100+(east-west)/w*(i+.5)/10 for i in range(w)))
+        tags = [(256,w),(257,h),(258,32),(259,1),(262,1),(277,1),(278,h),(339,3)]
+        place = struct.pack('<9d',(east-west)/w,(east-west)/w,0,0,0,0,west,north,0)
+        at = 8+2+12*(len(tags)+4)+4
+        head = at+len(place)
+        entries = sorted([(k,3 if v<65536 else 4,1,v) for k,v in tags]+[(273,4,1,head),(279,4,1,4*w*h),(33550,12,3,at),(33922,12,6,at+24)])
+        route.fulfill(content_type='image/tiff',headers=cors,body=b'II*\0'+struct.pack('<IH',8,len(entries))
+                      +b''.join(struct.pack('<HHII',*e) for e in entries)+struct.pack('<I',0)+place+row*h)
     hosted.goto('http://fieldwork.test/studio/')
     hosted.wait_for_selector('#objects:not(:empty)')
     hosted.click('#changeArea')
@@ -204,8 +226,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     hosted.fill('#lon','24.6905')
     hosted.click('#useArea')
     hosted.wait_for_selector('#picker',state='hidden')
-    assert requests == ['osm','survey']
-    assert 'Survey data could not be loaded' in hosted.inner_text('#status.error')
+    assert sorted(requests) == ['osm','survey']
+    assert 'Heights and Estonian map data could not be loaded' in hosted.inner_text('#status.error')
     assert hosted.inner_text('#source') == 'OpenStreetMap'
     assert not hosted.inner_text('#objects').startswith('0 paths')
     hosted.click('#export')
@@ -215,12 +237,34 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     hosted.click('#course')
     hosted.set_input_files('#file', tmp/'failed.fieldwork')
     hosted.wait_for_selector(opened)
-    assert requests == ['osm','survey']
+    assert sorted(requests) == ['osm','survey']
     assert hosted.inner_text('#source') == 'OpenStreetMap'
     hosted.click('#changeArea')
     assert hosted.is_checked('#regional')
     hosted.click('#cancelArea')
     hosted.wait_for_timeout(200)
+    # The same area again, now with the national services answering. The first try is cancelled.
+    hosted.hold = True
+    hosted.route(re.compile('^https://(teenus.maaamet.ee|gsavalik.envir.ee)/'),national)
+    def load():
+        hosted.click('#changeArea')
+        hosted.fill('#lat','58.055')
+        hosted.fill('#lon','26.5')
+        hosted.click('#useArea')
+    load()
+    hosted.wait_for_selector('#steps .working:has-text("Ground heights")')
+    hosted.wait_for_selector('#steps .done:has-text("OpenStreetMap")')
+    assert 0 < hosted.eval_on_selector('#bar','b=>b.value') < 1
+    hosted.click('#cancelArea')
+    assert hosted.inner_text('#source') == 'OpenStreetMap'
+    hosted.hold = False
+    load()
+    hosted.wait_for_selector('#picker',state='hidden')
+    assert hosted.inner_text('#source') == 'OSM + survey'
+    low, high = map(float, re.findall(r'[\d.]+(?= m elevation|–)', hosted.inner_text('#dimensions')))
+    # The national grid is turned about two degrees here, so the corners reach a little further.
+    assert 50 < high-low < 53, (low,high)
+    assert 'DTM' in hosted.inner_text('#national')
     # A fenced-in control stops saving. One that can be punched from outside only warns.
     fenced = json.loads((tmp/'failed.fieldwork').read_text(encoding='utf8'))
     corner = lambda dx, dy: dict(lat=fenced['area']['lat']+dy/111320, lon=fenced['area']['lon']+dx/56700)

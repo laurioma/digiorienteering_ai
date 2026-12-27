@@ -58,10 +58,14 @@ API. Standalone pages try Overpass directly, subject to browser and service rest
 
 ### Regional survey data
 
-The local server can add survey data to custom areas between Harku and Nõmme.
-The whole square must fit inside the available terrain sheets and the study
-bounds (59.366–59.400 N, 24.560–24.706 E). Municipal datasets can have gaps.
-Try 59.380, 24.600 with 2 km selected. Other locations use OSM alone.
+Loading an area anywhere in Estonia downloads ground heights and national map
+data straight from the services of Maa- ja Ruumiamet, about 5 MB for 1 km. A bar
+shows the progress. Forest there gets trees at typical, not real, positions.
+Two prepared sources add surveyed trees and detailed buildings: central Nõmme
+on the live site, and Harku to Nõmme (59.366–59.400 N, 24.560–24.706 E) on a
+local server with the cache below. Outside Estonia maps use OSM alone.
+The data is free to use under its [open data licence](https://geoportaal.maaruum.ee/opendata-licence),
+which asks for the source, the date and a link to the licence.
 Static hosting includes the offline demo plus a 2.1 km survey square centred
 at 59.39038, 24.67894. Rebuild that file with `python tools/estonia.py keskus`.
 Sessions that include survey data retain it when reopened offline.

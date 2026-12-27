@@ -7,7 +7,7 @@ export function surveyLayer(area,data,osm){
   const validPoint=p=>Array.isArray(p)&&p.length>=2&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<10000);
   const check=ok=>{if(!ok)throw Error('Invalid regional survey data.')};
   check(data.area[0]===area.lat&&data.area[1]===area.lon&&data.area[2]===m);
-  check(data.cm.length===n*n&&data.cm.every(v=>Number.isInteger(v)&&v>=-2000&&v<=20000));
+  check(data.cm.length===n*n&&data.cm.every(v=>Number.isInteger(v)&&v>=-2000&&v<=35000));
   const elevation={rows:n,cols:n,values:data.cm.map(v=>v/100)};
   const paper=([x,z])=>({x:x*k,y:1024-z*k});
   const trees=data.trees.map(t=>{
@@ -68,7 +68,10 @@ export function surveyLayer(area,data,osm){
       if(cells.get(i+','+j)?.some(q=>near(p,q,Math.min(6,q.crown/2))))p.mapOnly=true;
   }
   const merged=mergeLines(osm.lines||[],lines,k);
-  return {source:'Geo3D · DTM · ETAK',credit:'Maa- ja Ruumiamet · Geo3D, DTM, ETAK'+(data.credits?', '+data.credits:''),
+  // Packs downloaded live hold no Geo3D data and name their own sources with the date.
+  const live=/DTM/.test(data.credits||'');
+  return {source:live?'DTM · ETAK':'Geo3D · DTM · ETAK',
+    credit:'Maa- ja Ruumiamet · '+(live?data.credits:'Geo3D, DTM, ETAK'+(data.credits?', '+data.credits:'')),
     elevation,trees,rocks,landmarks,fences,buildings,landforms,areas,canopy,lines:merged.lines,merged:merged.report};
 }
 

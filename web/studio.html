@@ -37,6 +37,8 @@ dialog input[type=number]{width:118px}
 #areaMap:after{content:"";position:absolute;z-index:500;left:50%;top:50%;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);background:#ad0067;border:2px solid white;pointer-events:none}
 #areaMap .leaflet-control-attribution{font-size:11px}
 #tileMessage{color:#93401b}
+#bar{width:100%;height:12px;margin-top:10px;accent-color:#1b6654}#steps{list-style:none;margin:6px 0 0;padding:0;font-size:13px}
+#steps li{display:flex;justify-content:space-between;padding:2px 0;color:#597169}#steps .working{color:#123a32;font-weight:600}#steps .done span:before{content:'✓ '}#steps .failed span{color:#ae3d1a}
 a{color:inherit}#source{font-size:13px;font-weight:600}
 #attribution{font-size:11px}
 @media(max-width:850px){header{flex-wrap:wrap;height:auto;padding:8px}header b{display:none}}
@@ -62,6 +64,7 @@ a{color:inherit}#source{font-size:13px;font-weight:600}
 <label><input id="regional" type="checkbox" checked> Use Estonian survey data where available</label></div>
 <details><summary>Offline option</summary><p>This opens a fixed area instead of the pink square.</p><button type="button" id="sample">Open Nõmme demo · 500 m</button></details>
 <p id="areaStatus" role="status"></p>
+<div id="loading" hidden><progress id="bar" max="1" value="0" aria-label="Loading the area"></progress><ul id="steps"></ul></div>
 <div class="row"><button id="cancelArea">Cancel</button><button class="primary" id="useArea">Load area</button></div>
 </dialog>
 <div id="exportMenu" hidden><button id="unity">Unity assets &nbsp;·&nbsp; ZIP</button><p>World.json and Map.png for Assets/Resources.</p>
@@ -70,7 +73,7 @@ a{color:inherit}#source{font-size:13px;font-weight:600}
 <main><aside>
 <section><h2><span>01</span> Map area</h2>
 <div id="source"></div><p id="dimensions"></p><p id="objects"></p>
-<p id="national" hidden>Geo3D · DTM · ETAK © Maa- ja Ruumiamet</p>
+<p id="national" hidden><span id="sources"></span> © <a href="https://geoportaal.maaruum.ee/opendata-licence" target="_blank" rel="noopener">Maa- ja Ruumiamet · open data licence</a></p>
 <div class="row"><button id="changeArea">Change area</button></div>
 <p id="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></p>
 </section>

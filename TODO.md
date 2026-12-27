@@ -44,6 +44,7 @@ for the release checklist.
   Record false and missed features before wider rollout.
 - [ ] Estimate forest density, visibility and runnability from vegetation returns.
   Validate separately from decorative bushes and tree crowns.
+- [ ] Find a live source for surveyed trees, and add ETAK marshes to the map.
 - [ ] Explore small trails and marshes using terrain, aerial imagery and
   national datasets. Check licensing and avoid duplicating OSM features.
 
@@ -61,6 +62,8 @@ for the release checklist.
 
 ## Delivered in the browser
 
+- [x] Heights, ETAK map data and landforms downloaded live for any area in
+  Estonia, with a progress bar and cancelling.
 - [x] Route check in Fieldwork: controls out of reach, inside buildings, in deep
   water or behind fences, and a closed-in start ([route.mjs](web/route.mjs)).
 - [x] Small landforms, ETAK layers and canopy heights around Nõmme, IOF map

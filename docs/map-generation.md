@@ -86,8 +86,20 @@ Load the area again to retry. Sessions open as saved, without a survey request.
 | Nõmme demo, 59.392584, 24.690785, 500 m | Embedded survey, available offline |
 | 59.39038, 24.67894, 1 km | Hosted survey, approximately 23.3–63.4 m |
 | 59.3887851, 24.6834469, 500 m | Hosted survey, approximately 30.2–62.5 m |
-| Other areas | Check full-square coverage and the local cache. OSM alone gives flat terrain. |
+| Elsewhere in Estonia | Heights and ETAK downloaded live. A message says if a service did not answer. |
+| Outside Estonia | OSM alone, flat terrain |
 
+## Live download
+
+[live.mjs](../web/live.mjs) reads the national 1 m height model (WCS) and ETAK
+(WFS) in the browser when an area is loaded, and returns the same pack format
+as the prepared surveys. [landforms.mjs](../web/landforms.mjs) is the browser
+version of the landform detector. Heights are required. A map layer that fails
+or may be cut off is left out and named. Live packs hold no surveyed trees, no
+canopy heights and no detailed building models. The finished pack is stored in
+sessions and saved courses, so players never contact these services.
+
+Prepared surveys come first where they cover the whole square.
 The hosted [regional adapter](../web/keskus.mjs) crops a 2.1 km square and
 interpolates a 1051 × 1051 grid. A smaller output spacing cannot recover finer
 source detail. The optional local Python service reads the original terrain
