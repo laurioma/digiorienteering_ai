@@ -42,7 +42,7 @@ gl_FragColor=vec4(vec3(1.,.72,.38)*(a*a*.55+smoothstep(.16,.05,d)*.6)*glow,1.);}
   on=value;mood.value=on?1:0;
   const light=daylight();
   if(!on)aimSun(light.sun[2],light.sun[3]);
-  sky.paint(on?dark:light);shadows.turn();shadows.enable(!on);
+  sky.paint(on?dark:light);shadows.turn();shadows.enable(!on&&!light.overcast);
   head.visible=on;for(const l of pool)l.visible=on;
   if(bulbs)bulbs.visible=halos.visible=on;
  }

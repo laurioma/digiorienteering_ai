@@ -127,9 +127,11 @@ mapped cover. Saved courses without that grid use their movement classes.
 ones. The data only tells conifers from broadleaf trees, so pine or spruce is a
 guess from height and position. Trunk positions and radii come from the data.
 [look.mjs](../web/look.mjs) holds the season, light and wind for all shaders. The
-map maker picks the season in Fieldwork. Otherwise it follows the calendar and the
-latitude. An administrator can change it for a
-published course. Players cannot. It changes colours only: speeds, the haze and the size of tree crowns
+map maker picks the season and sunny or cloudy weather in Fieldwork. Otherwise the
+season follows the calendar and the latitude, and the sky is sunny. An administrator can
+change both for a published course. Players cannot. A sunny sky has the sun in the south,
+low enough to see, and clouds part around it. A cloudy one has no sun or shadows. They
+change light and colours only: speeds, the haze and the size of tree crowns
 stay the same, so results are comparable.
 Wind, falling snow and leaves stop for players who ask for reduced motion, and the
 lowest quality level has no wind.

@@ -85,8 +85,9 @@ class Site:
             body = self.report is not None
         elif name == 'usage_report':
             body = self.report
-        elif name == 'admin_set_season':
-            next(c for c in self.public if c['id'] == self.calls[-1][1]['course'])['season'] = self.calls[-1][1]['season'] or None
+        elif name in ('admin_set_season', 'admin_set_weather'):
+            key = name.removeprefix('admin_set_')
+            next(c for c in self.public if c['id'] == self.calls[-1][1]['course'])[key] = self.calls[-1][1][key] or None
         elif name == 'admin_order_courses':
             self.public.sort(key=lambda c: self.calls[-1][1]['ids'].index(c['id']))
         elif name == 'admin_results':
@@ -519,13 +520,14 @@ def devices(browser, html):
     page.select_option('#device', 'phone')
     expect(board).to_have_text('1.Jaan☀ Day · 📱 Phone1:10.000')
     assert s.named('course_scores')[-1] == dict(course=forest, on_device='phone')
-    # The game gets the season that an administrator chose.
-    s.public[0]['season'] = 'autumn'
+    # The game gets the season and weather that an administrator chose.
+    s.public[0].update(season='autumn', weather='cloudy')
     page.reload()
     page.select_option('#device', 'phone')
     page.click('#run')
     page.wait_for_selector('iframe')
     assert page.frames[1].evaluate("JSON.parse(document.querySelector('#data').textContent).season") == 'autumn'
+    assert page.frames[1].evaluate("JSON.parse(document.querySelector('#data').textContent).weather") == 'cloudy'
     page.click('#back')
     # A finish on a phone stays on that board and is compared there.
     finish(page, elapsed=71000, night=False, device='phone', splits=[900, 2000, 3000, 4000, 71000])
@@ -775,11 +777,20 @@ def admin(browser, html):
         page.wait_for_timeout(300)
         page.screenshot(path=os.environ['SHOT'], full_page=True)
     # The season of a published map. A refused change goes back.
+    # An older database has no weather to set.
+    expect(page.locator('[aria-label="Weather of Easy"]')).to_have_count(0)
+    for c in s.public:
+        c['weather'] = None
+    page.reload()
+    page.select_option('[aria-label="Weather of Easy"]', 'cloudy')
+    expect(page.locator('[aria-label="Weather of Easy"]')).to_be_enabled()
+    assert s.named('admin_set_weather') == [dict(course='Easy', weather='cloudy')]
     page.select_option('[aria-label="Season of Easy"]', 'winter')
     expect(page.locator('[aria-label="Season of Easy"]')).to_be_enabled()
     assert s.named('admin_set_season') == [dict(course='Easy', season='winter')]
     page.reload()
     expect(page.locator('[aria-label="Season of Easy"]')).to_have_value('winter')
+    expect(page.locator('[aria-label="Weather of Easy"]')).to_have_value('cloudy')
     expect(page.locator('[aria-label="Season of Hard"]')).to_have_value('')
     s.fail['admin_set_season'] = (400, dict(code='P0001', message='Not now', details=None, hint=None))
     page.select_option('[aria-label="Season of Hard"]', 'autumn')

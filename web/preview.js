@@ -331,11 +331,12 @@ function flagSite(p,start=false){
  }
  return p;
 }
-// The map maker sets the season. Without one it follows the calendar. Speeds never change.
+// The map maker sets the season and weather. Without a season it follows the calendar.
+// Speeds never change.
 const season=seasons.includes(world.season)?world.season:seasonNow(new Date(),world.centre?.lat??59);
 setSeason(season);
 const sky=outdoors(scene,camera,level),shadows=sunShadows({sun:sky.sun,renderer,at,level});
-const night=nightRun({scene,camera,renderer,world,at,level,sky,shadows,on:readNight(()=>localStorage),daylight:()=>moodOf(season)}),flakes=drift(scene,camera,renderer);
+const night=nightRun({scene,camera,renderer,world,at,level,sky,shadows,on:readNight(()=>localStorage),daylight:()=>moodOf(season,world.weather)}),flakes=drift(scene,camera,renderer);
 const cloth=reflective(new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),night.mood);
 const flags=[flagSite(spawn,true),...controls.map(p=>flagSite(p))];
 for(const [number,{x,z}] of flags.entries()){

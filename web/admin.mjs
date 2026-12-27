@@ -72,18 +72,25 @@ async function loadMaps(){
     const image=new Image();image.alt='';image.src='data:image/jpeg;base64,'+m.thumb;
     const up=button('↑','Move '+m.name+' up',()=>move(i,i-1)),down=button('↓','Move '+m.name+' down',()=>move(i,i+1));
     up.disabled=!i;down.disabled=i===maps.length-1;
-    const season=make('select');season.setAttribute('aria-label','Season of '+m.name);
-    for(const [value,name] of [['','As made'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]){
-      const option=make('option',name);option.value=value;season.append(option);
-    }
-    season.value=m.season||'';
-    season.onchange=async()=>{
-      season.disabled=true;
-      try{await rpc('admin_set_season',{course:m.id,season:season.value});m.season=season.value;$('notice').textContent=''}
-      catch(e){season.value=m.season||'';tell(e)}
-      season.disabled=false;
+    // Saves at once. A refused change goes back.
+    const choice=(key,title,names)=>{
+      const select=make('select');select.setAttribute('aria-label',title+' of '+m.name);
+      for(const name of ['',...names]){
+        const option=make('option',name?name[0].toUpperCase()+name.slice(1):title+' as made');option.value=name;select.append(option);
+      }
+      select.value=m[key]||'';
+      select.onchange=async()=>{
+        select.disabled=true;
+        try{await rpc('admin_set_'+key,{course:m.id,[key]:select.value});m[key]=select.value;$('notice').textContent=''}
+        catch(e){select.value=m[key]||'';tell(e)}
+        select.disabled=false;
+      };
+      return select;
     };
-    return make('li',[image,make('span',[i+1+'. '+m.name,make('small',m.distance+' m · '+m.controls+' controls')]),season,up,down]);
+    // Databases without the current courses-owner.sql have no weather.
+    const looks=[choice('season','Season',['summer','autumn','winter'])];
+    if('weather' in m)looks.push(choice('weather','Weather',['sunny','cloudy']));
+    return make('li',[image,make('span',[i+1+'. '+m.name,make('small',m.distance+' m · '+m.controls+' controls')]),...looks,up,down]);
   }));
 }
 async function loadResults(){results=await rpc('admin_results');showResults()}

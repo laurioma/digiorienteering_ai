@@ -63,7 +63,7 @@ function update(){
   say('OpenStreetMap · '+area.lat.toFixed(5)+', '+area.lon.toFixed(5));
   draw();
 }
-function install(a,data,course,regional=null,wanted=!!regional,season=$('season').value){
+function install(a,data,course,regional=null,wanted=!!regional,season=$('season').value,weather=$('weather').value){
   const osm=osmLayer(a,data);
   const next=compose(a,regional?[osm,surveyLayer(a,regional,osm)]:[osm]);
   if(course!==undefined&&(!Array.isArray(course)||course.length>2000||!course.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<size&&p.y>=0&&p.y<size)))throw Error('Invalid course.');
@@ -73,6 +73,7 @@ function install(a,data,course,regional=null,wanted=!!regional,season=$('season'
   drag=null;history=[];
   $('season').value=season;
   if(!$('season').value)$('season').value='auto';
+  $('weather').value=weather==='cloudy'?'cloudy':'sunny';
   $('source').textContent=(data===sample?'Nõmme · ':'')+(regional?'OSM + survey':'OpenStreetMap');
   $('national').hidden=!regional;
   $('sources').textContent=/DTM/.test(regional?.credits||'')?regional.credits:'Geo3D · DTM · ETAK';
@@ -167,7 +168,7 @@ async function openFile(file){
     if(s.version!==2)throw Error('Use an OSM session. Earlier image-only sessions have no world coordinates.');
     if(id!==revision)return;
     // Open sessions as saved. Adding survey data here would change the course.
-    install(s.area,s.extract,s.course,s.survey??null,s.useSurvey??(!!s.survey||useSurvey),s.season??'auto');
+    install(s.area,s.extract,s.course,s.survey??null,s.useSurvey??(!!s.survey||useSurvey),s.season??'auto',s.weather);
     if(s.image)say('Session opened without its image. Navigation images are no longer supported.');
   }catch(e){say(e.message,true)}
 }
@@ -233,7 +234,7 @@ view.onlostpointercapture=()=>{drag=null;update()};
 $('pan').onclick=()=>setMode('pan');
 $('fit').onclick=fit;$('minus').onclick=()=>zoom(.8);$('plus').onclick=()=>zoom(1.25);
 $('markers').onclick=()=>{markers=!markers;update()};
-$('season').onchange=hideGame;
+$('season').onchange=$('weather').onchange=hideGame;
 $('undo').onclick=()=>{if(history.length){hideGame();state.course=history.pop();update()}};
 $('course').onclick=()=>{snapshot();state.course=[];setMode('course')};
 $('suggest').onclick=()=>{snapshot();state.course=scene.suggest();setMode('pan')};
@@ -241,6 +242,7 @@ function create(){
   const world=scene.world(state.course);
   if(!survey)world.flatByChoice=true;
   if($('season').value!=='auto')world.season=$('season').value;
+  world.weather=$('weather').value;
   const sheet=canvas(size,size),c=sheet.getContext('2d');
   c.drawImage(scene.map,0,0);drawCourse(c,state);
   c.fillStyle='#fffe';c.fillRect(0,size-24,size,24);
@@ -248,7 +250,7 @@ function create(){
   return {image:sheet.toDataURL().split(',')[1],data:JSON.stringify(world)};
 }
 function session(){
-  return {version:2,area,extract,survey,useSurvey,course:state.course,season:$('season').value};
+  return {version:2,area,extract,survey,useSurvey,course:state.course,season:$('season').value,weather:$('weather').value};
 }
 function download(blob,name){
   const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(blob);link.click();
@@ -285,7 +287,7 @@ if(location.protocol.startsWith('http')){
     $('saveCheck').textContent=fix.map(i=>i.text).join(' ')+' Players can still punch from the outside, but may not see the flag.';
     $('confirmSave').textContent=fix.length?'Save anyway':'Save map';
     $('mapName').value=extract===sample?'Nõmme':state.name;
-    $('saveSeason').textContent='Season in 3D: '+$('season').selectedOptions[0].textContent.toLowerCase()+'.';
+    $('saveSeason').textContent='Season in 3D: '+$('season').selectedOptions[0].textContent.toLowerCase()+', '+$('weather').value+'.';
     $('saveDialog').showModal();$('mapName').select();
   };
   $('saveForm').onsubmit=async e=>{

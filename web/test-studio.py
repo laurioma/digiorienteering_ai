@@ -75,9 +75,11 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
         page.mouse.click(x,y)
     page.click('#pan')
     page.select_option('#season', 'winter')
+    page.select_option('#weather', 'cloudy')
     save('browser','run.html')
     save('session','edit.fieldwork')
     saved = json.loads((tmp/'edit.fieldwork').read_text(encoding='utf8'))
+    assert saved['weather'] == 'cloudy' and '"weather":"cloudy"' in (tmp/'run.html').read_text(encoding='utf8')
     assert saved['season'] == 'winter' and '"season":"winter"' in (tmp/'run.html').read_text(encoding='utf8')
     assert saved['version'] == 2 and not {'image','active'} & saved.keys()
 
@@ -101,9 +103,10 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as folder:
     with page.expect_file_chooser() as chooser:
         page.keyboard.press('Enter')
     page.select_option('#season', 'auto')
+    page.select_option('#weather', 'sunny')
     chooser.value.set_files(tmp/'edit.fieldwork')
     page.wait_for_selector(opened)
-    assert page.input_value('#season') == 'winter'
+    assert page.input_value('#season') == 'winter' and page.input_value('#weather') == 'cloudy'
     assert exported('b.zip') == original
 
     change()
