@@ -1,24 +1,47 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {track,trackPath} from './track.mjs';
+import {track,trackPath,encodeTrack,decodeTrack} from './track.mjs';
 
 test('track samples movement, preserves endpoints and clears on restart',()=>{
  const route=track();
- route.reset(10,20);route.add(10,20);route.add(10.1,20);
+ route.reset(10,20);route.add(10,20,5);route.add(10.1,20,10);
  assert.equal(route.points.length,1);
- route.add(11,21);route.add(11.1,21,true);
- assert.deepEqual(route.points,[{x:10,z:20},{x:11,z:21},{x:11.1,z:21}]);
+ route.add(11,21,90);route.add(11.1,21,100,true);route.split(95);route.finish(101);
+ assert.deepEqual(route.points,[{x:10,z:20,t:0},{x:11,z:21,t:90},{x:11.1,z:21,t:101}]);
+ assert.deepEqual(route.splits,[95,101]);
  assert.equal(trackPath(route.points,100),'M10 80 L11 79 L11.1 79');
  route.reset(5,6);
- assert.deepEqual(route.points,[{x:5,z:6}]);
+ assert.deepEqual([route.points,route.splits,route.distance],[[{x:5,z:6,t:0}],[],0]);
 });
 
-test('long tracks stay bounded without losing the start or finish',()=>{
+test('long tracks stay bounded without losing the start, finish or distance',()=>{
  const route=track();
  route.reset(0,0);
- for(let x=1;x<40000;x++)route.add(x,0);
- route.add(40000,0,true);
+ for(let x=1;x<40000;x++)route.add(x,x%2,x);
+ route.add(40000,0,40000,true);route.finish(40001);
  assert.ok(route.points.length<=8192);
- assert.deepEqual(route.points[0],{x:0,z:0});
- assert.deepEqual(route.points.at(-1),{x:40000,z:0});
+ assert.deepEqual(route.points[0],{x:0,z:0,t:0});
+ assert.deepEqual(route.points.at(-1),{x:40000,z:0,t:40001});
+ assert.ok(Math.abs(route.distance-40000*Math.SQRT2)<.01);
+});
+
+test('controls punched in one slow frame get increasing times within the finish time',()=>{
+ const route=track();
+ for(const t of [40,400,400,400])route.split(t);
+ route.finish(400);
+ assert.deepEqual(route.splits,[40,397,398,399,400]);
+});
+
+test('encoded tracks keep decimetres and tenths of a second without drifting',()=>{
+ const points=Array.from({length:8192},(_,i)=>({x:500+400*Math.sin(i/97),z:Math.max(0,9000*Math.cos(i/31)),t:i*1234.5}));
+ const text=encodeTrack(points),back=decodeTrack(text);
+ assert.match(text,/^H4sI[A-Za-z0-9+/]+=*$/);
+ assert.ok(text.length<=100000,String(text.length));
+ assert.equal(back.length,points.length);
+ back.forEach((p,i)=>{
+  assert.ok(Math.abs(p.x-points[i].x)<.0501&&Math.abs(p.z-points[i].z)<.0501&&Math.abs(p.t-points[i].t)<=50);
+ });
+ assert.deepEqual(decodeTrack(encodeTrack([{x:0,z:0,t:0},{x:10000,z:.1,t:86400000},{x:0,z:0,t:86400000}])),
+  [{x:0,z:0,t:0},{x:10000,z:.1,t:86400000},{x:0,z:0,t:86400000}]);
+ assert.throws(()=>decodeTrack(btoa('nonsense')));
 });

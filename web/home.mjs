@@ -2,6 +2,7 @@ import {createClient} from '@supabase/supabase-js';
 import {hostedSurvey} from './keskus.mjs';
 import {listMaps,saveMap,removeMap,unpack} from './library.mjs';
 import {trackPath} from './track.mjs';
+import {clock,gap,extra,details,compare} from './splits.mjs';
 
 const $=id=>document.getElementById(id);
 const db=SERVICE_URL&&PUBLIC_KEY?createClient(SERVICE_URL,PUBLIC_KEY,{auth:{flowType:'pkce',storageKey:'orienteering-'+location.pathname}}):null;
@@ -10,6 +11,8 @@ const base=location.origin+location.pathname;
 const url=id=>base+'?map='+encodeURIComponent(id);
 const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0');
 let maps=[],selected,frame,user,attempt,running,starting,runningMap,resultMap;
+// Runs with leg times and the leaderboard's fastest time, each for one course. Rows are null until loaded.
+let runs,fastest;
 // touched: the player chose something, so late online results must not move the selection.
 // managed: the database has the owner functions from deploy/courses-owner.sql.
 // waiting: the online list may still arrive. Unlike loading, it also ends on failure.
@@ -73,19 +76,66 @@ function reveal(id){
 }
 // Times saved before the database recorded this have no label.
 const daylight=night=>night===true?'☾ Night':night===false?'☀ Day':'';
-async function leaderboard(m){
+async function leaderboard(m,again){
+  loadRuns(m,again).catch(error);
   $('board').replaceChildren();
   $('message').textContent=m.created?'Private course. Publish to enable shared scores.':!db?'Online scores are currently unavailable.':'Loading times…';
   if(m.created||!db)return;
   const rows=await rpc('course_scores',{course:m.id});
   if(m!==selected)return;
+  fastest={id:m.id,elapsed:rows[0]?.elapsed};showSplits();
   $('message').textContent=rows.length?'Fastest 50 runners':'No times yet. Be the first to finish.';
   $('board').replaceChildren(...rows.map((r,i)=>{
     const row=element('div',i+1+'.');
     row.append(element('span',r.runner),element('small',daylight(r.night)),element('time',time(r.elapsed)));return row;
   }));
 }
+// Only fetched when there is a run to compare.
+async function loadRuns(m,again){
+  if(m.created||!db||!user&&attempt?.id!==m.id||!again&&runs?.id===m.id)return;
+  const before=runs,next=runs={id:m.id,rows:before?.id===m.id?before.rows:null};
+  try{
+    const rows=await rpc('course_splits',{course:m.id});
+    if(runs!==next)return;
+    next.rows=rows||[];
+    if(selected?.id===m.id)showSplits();
+  }catch(e){
+    // Without courses-owner.sql there is nothing to compare with.
+    if(e.code==='PGRST202')return;
+    if(runs===next)runs=before;
+    throw e;
+  }
+}
+function showSplits(){
+  const m=selected,rows=runs?.id===m.id&&runs.rows,fresh=attempt?.id===m.id;
+  const run=fresh?attempt:rows&&rows.find(r=>r.mine);
+  $('splits').hidden=!run?.splits;
+  if($('splits').hidden)return;
+  const {rival,size,leads,rows:legs}=compare(run,rows||[]);
+  $('splits-title').textContent=fresh?'Your legs':['Your best run',time(run.elapsed),daylight(run.night)].filter(Boolean).join(' · ');
+  $('length').textContent=[run.distance!=null&&'Ran '+run.distance+' m',m.distance>0&&'straight lines '+m.distance+' m',
+    run.distance!=null&&m.distance>0&&extra(run.distance,m.distance)].filter(Boolean).join(' · ');
+  let text=rows&&!rival?'No other leg times to compare with yet.':'';
+  if(rival){
+    const unknown=fastest?.id===m.id&&fastest.elapsed<Math.min(run.elapsed,...rows.map(r=>r.elapsed));
+    const who=[rival.runner,time(rival.elapsed),daylight(rival.night)].filter(Boolean).join(' · ');
+    text=(unknown?'Compared with the fastest other run that has leg times: '+who+'. The leaderboard’s fastest time has none.':
+      leads?'You lead. Compared with the next fastest: '+who+'.':'Compared with the winner: '+who+'.')
+      +' Places are among the '+size+' runners with leg times.';
+  }
+  $('rival').textContent=text;
+  $('legs').replaceChildren(...[null,...legs].map((l,i)=>{
+    const row=element('tr','');
+    const cells=l?[i===legs.length?'Finish':i,clock(l.leg),l.rank,gap(l.behind),clock(l.time),l.place+'/'+size]:['Control','Leg','Rank','Behind','Time','Place'];
+    row.append(...cells.map((v,j)=>element(l&&j?'td':'th',v)).filter((c,j)=>rival||j===0||j===1||j===4));
+    row.firstChild.scope=l?'row':'col';
+    if(l&&rival&&l.rank===1)row.className='best';
+    if(l&&rival&&l.behind)row.children[3].className=l.behind<0?'ahead':'behind';
+    return row;
+  }));
+}
 function showResult(){
+  showSplits();
   const a=attempt;
   $('result').hidden=!a||a.id!==selected.id;
   $('result-map').hidden=$('result').hidden||resultMap?.id!==a?.id;
@@ -96,8 +146,9 @@ function showResult(){
     for(const path of $('result-track').querySelectorAll('path'))path.setAttribute('d',trackPath(resultMap.track,resultMap.height));
   }
   $('finish').textContent=['Your time',time(a.elapsed),daylight(a.night)].filter(Boolean).join(' · ');
-  $('hint').textContent=a.saved?'Personal best · '+time(a.saved):selected.created?'Publish this map to share your time.':
-    !db?'Guest run · Online scores unavailable.':user?'Only your fastest time counts.':'Use a nickname. Your Google name and email stay private.';
+  const stores=a.splits||a.track?' Saving also stores your leg times, distance and route. Others can see all but the route.':'';
+  $('hint').textContent=a.saved?'Personal best · '+time(a.saved)+(a.stored?' · Saved with your leg times and route. Others cannot see the route.':''):selected.created?'Publish this map to share your time.':
+    !db?'Guest run · Online scores unavailable.':(user?'Only your fastest time counts.':'Use a nickname. Your Google name and email stay private.')+stores;
   $('submit').hidden=!!a.saved||!!selected.created||!db;
   $('submit').textContent=user?'Save my time':'Save my time with Google';
 }
@@ -119,22 +170,33 @@ function askNickname(current=''){
 function forgetPending(id){
   if(JSON.parse(sessionStorage.getItem(pendingKey)||'null')?.id===id)sessionStorage.removeItem(pendingKey);
 }
-async function saveTime({id,elapsed,night},nickname){
-  const run={course:id,milliseconds:elapsed,nickname};
-  try{return await rpc('save_time',{...run,night:night??null})}
-  // Without courses-owner.sql the database cannot store day or night.
-  catch(e){if(e.code!=='PGRST202')throw e;return rpc('save_time',run)}
+// A full or blocked storage must not stop the sign-in. The route is the largest part.
+function keepPending(a){
+  const run={...a,when:Date.now()},{track,...light}=run,{splits,distance,...bare}=light;
+  try{sessionStorage.removeItem(pendingKey)}catch{}
+  for(const v of [run,light,bare])try{return sessionStorage.setItem(pendingKey,JSON.stringify(v))}catch{}
+}
+async function saveTime(a,nickname){
+  const {id,elapsed,night,splits,distance,track}=a,run={course:id,milliseconds:elapsed,nickname};
+  // Databases without the current courses-owner.sql cannot store the leg times, or day and night.
+  const calls=[{...run,night:night??null},run],more=!!splits||distance!=null||!!track;
+  if(more)calls.unshift({...calls[0],splits,distance,track});
+  for(const [i,args] of calls.entries())try{
+    a.saved=await rpc('save_time',args);
+    a.stored=more&&i===0&&!!splits&&!!track&&a.saved===elapsed;
+    return;
+  }catch(e){if(e.code!=='PGRST202'||args===run)throw e}
 }
 async function submit(){
   const a=attempt;
   if(!a||selected.id!==a.id||selected.created||a.saved)return;
-  if(!user){sessionStorage.setItem(pendingKey,JSON.stringify({...a,when:Date.now()}));return signIn()}
+  if(!user){keepPending(a);return signIn()}
   const key='runner:'+user.id;
   const nickname=localStorage.getItem(key)||askNickname();
   if(!nickname)return forgetPending(a.id);
-  a.saved=await saveTime(a,nickname);
+  await saveTime(a,nickname);
   localStorage.setItem(key,nickname);forgetPending(a.id);
-  if(selected?.id===a.id){showResult();await leaderboard(selected)}
+  if(selected?.id===a.id){showResult();await leaderboard(selected,true)}
 }
 $('submit').onclick=async()=>{
   $('submit').disabled=true;
@@ -153,7 +215,7 @@ $('rename').onclick=async()=>{
     if(!nickname)return;
     await rpc('rename_runner',{nickname});
     localStorage.setItem(key,nickname);
-    if(selected)await leaderboard(selected);
+    if(selected)await leaderboard(selected,true);
   }catch(e){error(e)}
 };
 $('publish').onclick=async()=>{
@@ -181,6 +243,7 @@ $('unpublish').onclick=async()=>{
     await rpc('unpublish_course',{course:id});
     Object.assign(m,{payload,created:Date.now(),mine:false});
     if(attempt?.id===id)attempt=null;
+    runs=null;
     reveal(selected?.id);
   }catch(e){error(e)}finally{$('unpublish').disabled=false}
 };
@@ -258,12 +321,9 @@ window.addEventListener('message',e=>{
   if(e.data?.type!=='course-finished')return;
   const {elapsed,night}=e.data;
   if(!Number.isSafeInteger(elapsed)||elapsed<1)return;
-  const track=e.data.track;
-  resultMap=Array.isArray(track)&&track.length>0&&track.length<=8192&&
-    track.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&
-      p.x>=0&&p.x<=runningMap.width&&p.z>=0&&p.z<=runningMap.height)?
-    {...runningMap,id:running.id,track}:null;
-  attempt={id:running.id,elapsed,night:typeof night==='boolean'?night:undefined};closeGame();reveal(running.id);
+  const {points,...more}=details(e.data,{...runningMap,controls:running.controls});
+  resultMap=points?{...runningMap,id:running.id,track:points}:null;runs=null;
+  attempt={id:running.id,elapsed,night:typeof night==='boolean'?night:undefined,...more};closeGame();reveal(running.id);
   $('result').scrollIntoView({block:'center'});
   if(db&&user&&!selected.created&&localStorage.getItem('runner:'+user.id))$('submit').click();
 });

@@ -18,10 +18,12 @@ and course exports outside the public directory.
 Run [courses.sql](courses.sql) once in a new Supabase database, then
 [courses-owner.sql](courses-owner.sql). An existing database needs only
 courses-owner.sql, which is safe to run again. It adds unpublishing, nickname
-changes and day or night labels on times, and limits each account to 10 courses and 40 MB of encoded data.
+changes, day or night labels, and leg times, distance and track for each best time.
+It limits each account to 10 courses and 40 MB of encoded data.
+Run it again after every update of this file: existing times are kept.
 To change the limits, edit the `published>=10` and `40000000` check in
 `publish_course` and run the file again. Apply it before enabling sign-in.
-Until then the site works without the owner controls and account limits.
+Until then the site works without the owner controls, account limits and leg comparison.
 
 Enable only
 [Google login](https://supabase.com/docs/guides/auth/social-login/auth-google).
@@ -39,7 +41,8 @@ See [online services](../docs/online-services.md) for status and verification.
 
 Publishing stores a compressed snapshot in Postgres (12 MB encoded limit per course).
 The leaderboard trusts browser-reported times. It checks identity and keeps
-each person's fastest time, but cannot verify gameplay.
+each person's fastest time, but cannot verify gameplay. A stored track takes at
+most 100 kB per player and course.
 
 ## Run on a Linux server
 

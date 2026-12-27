@@ -31,7 +31,7 @@ class Site:
         self.html, self.hang = html, set(hang)
         self.calls, self.waiting, self.errors, self.fail = [], [], [], {}
         self.public = [dict(id=forest, name='Forest', distance=900, controls=4, thumb='')]
-        self.owned, self.answer, self.prompts, self.scores = [forest], '', [], []
+        self.owned, self.answer, self.prompts, self.scores, self.runs = [forest], '', [], [], []
         self.context = browser.new_context()
         self.context.route('**/*', self.serve)
         if signed_in:
@@ -70,6 +70,8 @@ class Site:
             body = [dict(id=v) for v in self.owned]
         elif name == 'course_scores':
             body = self.scores
+        elif name == 'course_splits':
+            body = self.runs
         elif name == 'course_data':
             body = payload
         elif name == 'save_time':
@@ -245,6 +247,154 @@ def pending_finish(browser, html):
     s.close()
 
 
+missing = (404, dict(code='PGRST202', message='Could not find the function', details=None, hint=None))
+rivals = [dict(runner='Mari', elapsed=60000, splits=[10000, 20000, 30000, 45000, 60000], distance=1100, night=True, mine=False),
+          dict(runner='Jaan', elapsed=61000, splits=[9000, 21000, 32000, 44000, 61000], distance=None, night=None, mine=False)]
+
+
+def finish(page, **data):
+    """Run the selected course and post a finish from its frame."""
+    page.click('#run')
+    page.wait_for_selector('iframe')
+    page.frames[1].evaluate("data=>parent.postMessage({type:'course-finished',...data},'*')", data)
+    page.wait_for_selector('iframe', state='detached')
+
+
+def table(page):
+    return [row.split('\t') for row in page.inner_text('#legs').splitlines()]
+
+
+def splits(browser, html):
+    # The mocked course must unpack here, because the finish comes from its frame.
+    global payload
+    kept, payload = payload, base64.b64encode(local['payload'].encode('latin1')).decode()
+    run = dict(elapsed=60500, night=False, splits=[9000, 20000, 31000, 44000, 60500], distance=1233,
+               track=[dict(x=50, z=50, t=0), dict(x=50, z=85, t=60500)])
+    # A guest compares an unsaved run.
+    s = Site(browser, html)
+    page = s.page
+    s.runs, s.scores = rivals, [dict(runner='Mari', elapsed=60000, night=True)]
+    page.goto(site)
+    s.name('Forest')
+    assert not s.named('course_splits')
+    finish(page, **run)
+    expect(page.locator('#rival')).to_have_text('Compared with the winner: Mari · 1:00.000 · ☾ Night. '
+                                                'Places are among the 3 runners with leg times.')
+    expect(page.locator('#length')).to_have_text('Ran 1233 m · straight lines 900 m · +37%')
+    assert table(page) == [['Control', 'Leg', 'Rank', 'Behind', 'Time', 'Place'],
+                           ['1', '0:09.0', '1', '−1.0', '0:09.0', '1/3'], ['2', '0:11.0', '2', '+1.0', '0:20.0', '1/3'],
+                           ['3', '0:11.0', '2', '+1.0', '0:31.0', '2/3'], ['4', '0:13.0', '2', '−2.0', '0:44.0', '1/3'],
+                           ['Finish', '0:16.5', '2', '+1.5', '1:00.5', '2/3']], table(page)
+    expect(page.locator('#legs .best')).to_have_count(1)
+    expect(page.locator('#hint')).to_contain_text('Others can see all but the route.')
+    # The fastest time may come from before leg times were stored.
+    s.scores = [dict(runner='Early', elapsed=50000, night=None)] + s.scores
+    finish(page, **run)
+    expect(page.locator('#rival')).to_contain_text('Mari · 1:00.000 · ☾ Night. The leaderboard’s fastest time has none.')
+    # Unusable details do not cost the player the time.
+    finish(page, elapsed=60500, splits=[1, 2, 60500], distance=-1, track='x')
+    expect(page.locator('#finish')).to_have_text('Your time · 1:00.500')
+    expect(page.locator('#splits')).to_be_hidden()
+    expect(page.locator('#result-map')).to_be_hidden()
+    s.close()
+
+    # Without the database update the time is saved as before and own legs remain.
+    s = Site(browser, html, signed_in=True)
+    page = s.page
+    s.fail['course_splits'] = missing
+    page.goto(site)
+    expect(page.locator('#login')).to_have_text('Sign out')
+    page.evaluate("id=>localStorage.setItem('runner:'+id,'Mari')", user['id'])
+    reply = s.reply
+    def old(route, name):
+        if name == 'save_time':
+            s.fail.pop(name, None)
+            if set(s.calls[-1][1]) - {'course', 'milliseconds', 'nickname'}:
+                s.fail[name] = missing
+        reply(route, name)
+    s.reply = old
+    finish(page, **run)
+    expect(page.locator('#hint')).to_have_text('Personal best · 1:00.500')
+    assert [len(c) for c in s.named('save_time')] == [7, 4, 3]
+    assert table(page)[0] == ['Control', 'Leg', 'Time'] and len(table(page)) == 6
+    expect(page.locator('#rival')).to_have_text('')
+    expect(page.locator('#notice')).to_have_text('')
+    s.close()
+
+    # After saving, the player's stored run is the current one. Later visits show it.
+    s = Site(browser, html, signed_in=True)
+    page = s.page
+    s.runs = rivals + [dict(runner='Me', elapsed=70000, splits=[1, 2, 3, 4, 70000], distance=1500, night=False, mine=True)]
+    page.goto(site)
+    expect(page.locator('#splits-title')).to_have_text('Your best run · 1:10.000 · ☀ Day')
+    assert table(page)[-1][-1] == '3/3'
+    page.evaluate("id=>localStorage.setItem('runner:'+id,'Me')", user['id'])
+    s.runs = [dict(s.runs[2], elapsed=59000, splits=[9000, 20000, 31000, 44000, 59000])] + rivals
+    finish(page, **{**run, 'elapsed': 59000, 'splits': [9000, 20000, 31000, 44000, 59000],
+                    'track': [dict(x=50, z=50, t=0), dict(x=50, z=85, t=59000)]})
+    expect(page.locator('#hint')).to_contain_text('Personal best · 0:59.000 · Saved with your leg times')
+    expect(page.locator('#rival')).to_contain_text('You lead. Compared with the next fastest: Mari')
+    assert table(page)[-1][-1] == '1/3'
+    saved = s.named('save_time')[-1]
+    assert saved['splits'][-1] == 59000 and saved['distance'] == 1233 and saved['track'].startswith('H4sI')
+    s.runs = s.runs[:1]
+    page.reload()
+    expect(page.locator('#rival')).to_have_text('No other leg times to compare with yet.')
+    assert table(page)[0] == ['Control', 'Leg', 'Time']
+    s.close()
+    payload = kept
+
+
+def pending_details(browser, html):
+    """The finish must reach the sign-in page with as much detail as storage accepts."""
+    pending = dict(id=forest, elapsed=60000, night=True, splits=[1, 2, 3, 4, 60000], distance=1200, track='H4sI' + 'A' * 400)
+    for limit, kept in (10**6, {'splits', 'distance', 'track'}), (250, {'splits', 'distance'}), (130, set()), (0, None):
+        s = Site(browser, html)
+        page, visits = s.page, []
+        page.goto(site)
+        s.name('Forest')
+        reply = s.reply
+        def answer(route, name):
+            if name == 'settings':
+                return route.fulfill(json=dict(external=dict(google=True)), headers={'Access-Control-Allow-Origin': '*'})
+            if name == 'authorize':
+                visits.append(route.request.url)
+                return route.fulfill(body='Google')
+            reply(route, name)
+        s.reply = answer
+        s.runs = rivals
+        page.evaluate("""a=>{sessionStorage.setItem('finish:/',JSON.stringify({...a,when:Date.now()}))}""", pending)
+        # A finish is restored before the list loads and dropped for guests, so hold the list back.
+        s.hang.add('course_list')
+        page.reload()
+        page.wait_for_timeout(200)
+        s.release()
+        expect(page.locator('#rival')).to_contain_text('Mari')
+        page.evaluate("""limit=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){
+            if(this===sessionStorage&&v.length>limit)throw new DOMException('Full','QuotaExceededError');set.call(this,k,v)}}""", limit)
+        page.click('#submit')
+        page.wait_for_url('https://backend.test/**')
+        assert len(visits) == 1
+        s.html = 'Empty page with the same storage'
+        page.goto(site)
+        stored = json.loads(page.evaluate("sessionStorage.getItem('finish:/')") or 'null')
+        if kept is None:
+            assert stored is None
+        else:
+            assert {k: stored[k] for k in ('id', 'elapsed', 'night')} == {k: pending[k] for k in ('id', 'elapsed', 'night')}
+            assert set(stored) - {'id', 'elapsed', 'night', 'when'} == kept, stored
+        s.close()
+    s = Site(browser, html, signed_in=True)
+    s.page.goto(site)
+    s.page.evaluate("id=>localStorage.setItem('runner:'+id,'Mari')", user['id'])
+    s.page.evaluate("a=>{sessionStorage.setItem('finish:/',JSON.stringify({...a,when:Date.now()}))}", pending)
+    s.page.reload()
+    expect(s.page.locator('#hint')).to_contain_text('Personal best')
+    sent = s.named('save_time')[0]
+    assert all(sent[k] == pending[k] for k in ('splits', 'distance', 'track', 'night')), sent
+    s.close()
+
+
 (root / 'Builds').mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(dir=root / 'Builds') as folder, sync_playwright() as pw:
     home = Path(folder) / 'Home.html'
@@ -254,7 +404,7 @@ with tempfile.TemporaryDirectory(dir=root / 'Builds') as folder, sync_playwright
     html = home.read_text(encoding='utf8')
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),
                                  args=['--enable-unsafe-swiftshader'])
-    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish:
+    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, pending_details:
         test(browser, html)
         print(test.__name__, 'passed')
     browser.close()

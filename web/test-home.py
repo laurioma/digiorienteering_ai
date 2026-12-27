@@ -57,6 +57,8 @@ with sync_playwright() as pw:
     page.wait_for_selector('#result')
     assert page.is_hidden('#submit')
     page.wait_for_selector('#result-map')
+    assert page.locator('#legs tr').count() == 2
+    assert page.inner_text('#length').startswith('Ran ')
     assert page.locator('#result-track path').first.get_attribute('d').startswith('M')
     assert page.locator('#result-sheet').get_attribute('src').startswith('data:image/png;base64,')
     assert page.locator('.card').count() == 2

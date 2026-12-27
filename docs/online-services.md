@@ -19,14 +19,15 @@ changes were tested with a mock. They still need live verification.
    location and map image can be shared. After a successful upload, the
    local snapshot is removed. Retain the editable session separately.
 3. A public finish offers **Save my time with Google**. The app holds
-   the course ID and elapsed milliseconds in session storage when sign-in
-   starts. The pending attempt expires after one hour. Reloading before
+   the course ID, elapsed milliseconds, leg times, distance and encoded track
+   in session storage when sign-in starts. If storage is full, it leaves out the
+   track, then the leg times and distance. Sign-in continues in every case. The pending attempt expires after one hour. Reloading before
    starting sign-in can lose the displayed result.
 4. After the redirect, the player selects a public nickname of 1–24
    characters. The browser remembers it for that account. Later signed-in
    finishes with a remembered nickname submit automatically.
 5. The board shows the fastest 50 personal bests for that course. The public
-   response exposes nicknames and times. Google names and emails are not
+   response exposes nicknames, times, day or night, leg times and distance. Google names and emails are not
    required as leaderboard labels.
 6. **Change nickname** updates the player's name on every board. The browser
    remembers the new name for that account.
@@ -34,6 +35,32 @@ changes were tested with a mock. They still need live verification.
    the browser saves a private copy, then deletes the public course and its
    leaderboard permanently. If deletion fails, the course stays public.
    Publishing the private copy again starts an empty board.
+
+## What is stored
+
+For each player and course the database keeps only the fastest run: nickname,
+time, day or night, the time at every control, distance and the timed track. A
+faster run replaces all of it. If it arrives without leg times, for example from
+a page opened before the update, the old ones are removed.
+
+Everyone, signed in or not, can read the nickname, time, day or night, leg
+times and distance. No function returns the track, so other players cannot see
+it. People with access to the Supabase project can. Unpublishing a course
+deletes all of its runs.
+
+## Comparing legs
+
+After a finish the map browser shows each leg with its rank, the difference
+from the winner on that leg, the time so far and the place at that control.
+Guests see it before saving. A signed-in player also sees it for a stored run.
+[splits.mjs](../web/splits.mjs) contains the calculations.
+
+- The comparison covers runs with leg times for the same number of controls, up
+  to the fastest 500. Older times on the leaderboard have none. If the fastest
+  time is one of them, the page says who is compared instead.
+- The player's current run replaces their stored one. Ties share a place.
+- A player who leads is compared with the next fastest.
+- The percentage compares the distance run with straight lines between controls.
 
 ## Slow or unavailable backend
 
@@ -58,7 +85,8 @@ adds the owner functions and publishing limits. The site calls these functions.
 | `course_data` | Anyone | Encoded compressed course payload for the chosen ID |
 | `course_scores` | Anyone | Ranked nicknames and times, each marked day, night or unknown |
 | `publish_course` | Google-authenticated player | Insert a new snapshot owned by the account |
-| `save_time` | Google-authenticated player | Keep the lower elapsed time for the course and account, and whether it was run by day or night |
+| `course_splits` | Anyone | Up to 500 fastest runs with leg times: nickname, time, leg times, distance, day or night, and whether the run is the caller's own |
+| `save_time` | Google-authenticated player | Keep the fastest run for the course and account, with day or night, leg times, distance and track |
 | `my_courses` | Signed-in player | IDs of the account's published courses |
 | `unpublish_course` | Course owner | Delete the course and all its times |
 | `rename_runner` | Signed-in player | Change the nickname on all the account's times |
@@ -66,6 +94,17 @@ adds the owner functions and publishing limits. The site calls these functions.
 An account can publish 10 courses and 40 MB of encoded data in total. If
 `my_courses` is missing (`PGRST202`), the site hides **Unpublish** and
 **Change nickname**. Everything else keeps working, without account limits.
+
+`save_time` accepts splits only if they increase, end at the elapsed time and
+match the course's number of controls. Distance is limited to 2,000 km and the
+track to 100,000 characters. An unusable value is stored as empty and the time
+still counts. If the database lacks the newest version, the site retries without
+these values, then without day or night. If `course_splits` is missing, players
+see only their own legs.
+
+The track is gzip data in base64. Positions are in decimetres and times in
+tenths of a second, each stored as the difference from the previous point.
+`encodeTrack` and `decodeTrack` in [track.mjs](../web/track.mjs) define it.
 
 The map browser lists only published courses and courses saved on the device.
 Databases created before 27 December 2026 also contain an unused `nomme-v1` row.
@@ -103,5 +142,6 @@ player completed a run legitimately.
 | Online courses are not responding | Check the Supabase project status and the `course_list` request. Local courses still run. |
 | Publishing limit reached | The account has 10 courses or would exceed 40 MB. Unpublish one first. |
 | Times have no Day or Night label | They were saved before `courses-owner.sql` was run. |
+| Only own legs are shown | Run the current `courses-owner.sql`. Other runners appear after they save a faster time. |
 | No **Unpublish** or **Change nickname** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |
 | No times yet | A successful leaderboard query returned no scores for that course. |

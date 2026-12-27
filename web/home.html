@@ -26,8 +26,13 @@ section{padding:22px}section+section{border-top:1px solid #dae1d9}section .row>d
 #result-track{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #result-track path{fill:none;stroke:#e4002b;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 #result-track path:first-child{stroke:white;stroke-width:6}
+#splits{margin:18px 0}#legs{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+#legs th,#legs td{padding:7px 5px;text-align:right;border-top:1px solid #ebefec;font-weight:450;white-space:nowrap}#legs th:first-child{text-align:left}
+#legs [scope=col]~th,#legs [scope=col]{border:0;color:#547065;font-size:12px;font-weight:700}#legs [scope=row]{font-weight:700}
+#legs .best td:nth-child(2),#legs .best td:nth-child(3){background:#dff5b8;font-weight:750}#legs .ahead{color:#13644e}#legs .behind{color:#a33a12}
 #game{position:fixed;inset:0;background:#123831;z-index:3;display:flex;flex-direction:column}#game button{margin:5px auto 5px 8px;padding:6px 12px}
 iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
+@media(max-width:480px){#legs{font-size:13px}#legs th,#legs td{padding:7px 3px}}
 @media(max-width:780px){.grid{grid-template-columns:1fr}#list{display:flex;overflow:auto;padding:3px}.card{min-width:255px}main{padding-block:20px}input{width:55%}nav{gap:7px}nav button,nav a{font-size:13px;padding:9px}h1{width:100%}}
 </style></head><body>
 <header><nav><b>Orienteering</b><button id="rename" hidden>Change nickname</button><button id="login" hidden>Sign in with Google</button><a href="studio/">＋ Fieldwork</a></nav></header>
@@ -42,6 +47,7 @@ iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
 <div id="result" hidden><strong id="finish"></strong><p id="hint"></p>
 <div id="result-map" hidden><img id="result-sheet" alt="Course map with your completed track in red"><svg id="result-track" aria-label="Your completed track"><path vector-effect="non-scaling-stroke"/><path vector-effect="non-scaling-stroke"/></svg></div>
 <button id="submit">Save my time with Google</button></div>
+<div id="splits" hidden><strong id="splits-title"></strong><p id="length"></p><p id="rival"></p><table id="legs" aria-label="Your leg times"></table></div>
 <p id="message"></p><div id="board"></div></section></article></div></main>
 <div id="game" hidden><div id="bar"><button id="back">← Map browser</button><button id="full" hidden>Full screen</button></div></div>
 <script type="module">__STUDIO__</script></body></html>

@@ -60,6 +60,17 @@ it. The radius is measured from the mapped coordinate, even if the visible
 flag had to move beside a tree. The final target stops the timer and sends
 the elapsed milliseconds to the [map browser](online-services.md).
 
+## Leg times and distance
+
+[track.mjs](../web/track.mjs) records the elapsed milliseconds at every punch.
+The last one is the finish time. Controls punched in the same slow frame are
+placed 1 ms apart. The distance adds up every movement step after collisions.
+The track keeps up to 8192 points, each with its time, and drops every second
+point when it is full. Restarting clears all of it.
+
+The finish screen shows the leg times and distance. The map browser also
+[compares them](online-services.md#comparing-legs) with other runners.
+
 ## Night running
 
 The start panel offers day or night. Night uses a headlamp that follows the view.

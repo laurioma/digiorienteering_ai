@@ -112,6 +112,9 @@ with sync_playwright() as pw:
         path = page.locator("#track path").first.get_attribute("d")
         assert path.startswith("M50 50 L"), path
         assert float(path.split()[-1]) < 35, path
+        expect(page.locator("#legs span")).to_have_count(1)
+        assert page.locator("#legs").inner_text().startswith("Finish 0:0")
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
         page.locator("#plus").tap()
         expect(page.locator("#sheet")).to_have_attribute(
             "style", "transform: translate(0px, 0px) scale(1.5);")
@@ -167,4 +170,33 @@ with sync_playwright() as pw:
     assert brightness(page) < 60
     print("Desktop map, bearing, keyboard movement-to-finish and night start passed")
     context.close()
+
+    # The homepage receives splits, distance and a timed track from the frame.
+    course = dict(world, controls=[dict(x=50, z=53), dict(x=50, z=54), dict(x=50, z=70)])
+    page = browser.new_context(viewport=dict(width=1280, height=800)).new_page()
+    page.set_content("<iframe style='width:1200px;height:700px'></iframe>")
+    page.evaluate("""html=>{window.got=[];addEventListener('message',e=>got.push(e.data));
+        document.querySelector('iframe').srcdoc=html}""", html.replace(json.dumps(world), json.dumps(course)))
+    page.wait_for_function("got.some(m=>m.type==='course-ready')")
+    game = page.frames[1]
+    game.locator("#start").click()
+    page.keyboard.down("w")
+    page.wait_for_timeout(700)
+    page.keyboard.press("r")
+    # A restart must forget the first attempt. The blocked frame then punches two controls at once.
+    game.evaluate("()=>{const t=performance.now();while(performance.now()-t<400);}")
+    page.keyboard.up("w")
+    page.keyboard.down("w")
+    page.wait_for_function("got.some(m=>m.type==='course-finished')")
+    page.keyboard.up("w")
+    run = page.evaluate("got.find(m=>m.type==='course-finished')")
+    marks = run["splits"]
+    assert len(marks) == 3 and marks[-1] == run["elapsed"], run
+    assert 0 < marks[0] < marks[1] < marks[2], marks
+    assert 15 <= run["distance"] <= 17, run["distance"]
+    times = [p["t"] for p in run["track"]]
+    assert times == sorted(times) and times[0] == 0 and times[-1] == run["elapsed"], times
+    expect(game.locator("#legs b")).to_have_text(["1", "2", "Finish"])
+    expect(game.locator("#intro")).to_contain_text(f"in {run['distance']} m")
+    print("Splits, distance and timed track in the finish message passed")
     browser.close()

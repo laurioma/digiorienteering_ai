@@ -5,6 +5,7 @@ import {architecture,waterways} from './structures.mjs';
 import {speedKmh,frameSteps} from './movement.mjs';
 import {touchControls} from './touch.mjs';
 import {track,trackPath} from './track.mjs';
+import {legs,clock as precise} from './splits.mjs';
 import {levels,chooseLevel,adjustLevel,frameMeter} from './quality.mjs';
 import {chunkGrid,chunkGeometry,jump,noise} from './terrain.mjs';
 import {groundMaterials,fromLand,grain} from './textures.mjs';
@@ -449,7 +450,7 @@ el('contours').textContent=world.interval?world.interval+' m contours':g?'Height
 el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.';
 function reset(){
  x=spawn.x;z=spawn.z; yaw=0;pitch=-.056;index=0;start=performance.now();last=start;until=0;
- route.reset(x,z);trace.setAttribute('hidden','');document.body.classList.remove('finished');
+ route.reset(x,z);trace.setAttribute('hidden','');el('legs').hidden=true;document.body.classList.remove('finished');
  clearTimeout(clickTimer);clickTimer=null;navigation.reset();keys.clear();touch.reset();msg.hidden=true;fitMap();
 }
 const touch=touchControls({field,pad:el('move'),knob:el('knob'),
@@ -469,9 +470,10 @@ function inRange(){return distance(controls[index])<=5}
 function clock(ms){
  const s=Math.floor(ms/1000);return [Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
+function ran(){return Math.max(1,Math.round(performance.now()-start))}
 function punch(){
  if(++index===controls.length){
-  route.add(x,z,true);
+  route.add(x,z,ran(),true);
   clearTimeout(clickTimer);navigation.mode(false);document.exitPointerLock?.();
   active=false;touch.reset();panel.hidden=false;foot.hidden=true;map.hidden=false;msg.hidden=true;fitMap();
   document.body.classList.remove('running');document.body.classList.add('finished');
@@ -479,12 +481,18 @@ function punch(){
   for(const path of trace.querySelectorAll('path'))path.setAttribute('d',trackPath(route.points,H));
   trace.removeAttribute('hidden');positionTrack();el('mapHint').textContent='Your track · Drag to pan';
   el('tag').textContent='COURSE COMPLETE';
-  const elapsed=Math.max(1,Math.round(performance.now()-start));
+  const elapsed=ran(),metres=Math.round(route.distance);
+  route.finish(elapsed);
   el('heading').textContent=el('time').textContent=clock(elapsed);
-  if(parent!==window)parent.postMessage({type:'course-finished',elapsed,night:night.on,track:route.points},'*');
-  el('intro').textContent='All '+controls.length+' flags punched. Your track is shown in red on the map.';
+  if(parent!==window)parent.postMessage({type:'course-finished',elapsed,night:night.on,
+   splits:route.splits,distance:metres,track:route.points},'*');
+  el('intro').textContent='All '+controls.length+' flags punched in '+metres+' m. Your track is shown in red on the map.';
+  el('legs').replaceChildren(...legs(route.splits).map((ms,i,all)=>{
+   const leg=document.createElement('span'),name=document.createElement('b');
+   name.textContent=i===all.length-1?'Finish':i+1;leg.append(name,' '+precise(ms));return leg;
+  }));el('legs').hidden=false;
   el('start').textContent='Run again →';el('next').textContent='Finished';
- }else{until=performance.now()+1200;msg.textContent='Control '+index+' punched'}
+ }else{route.split(ran());until=performance.now()+1200;msg.textContent='Control '+index+' punched'}
 }
 window.onkeydown=e=>{
  if(!active)return;
@@ -532,7 +540,7 @@ function advance(dt){
     }
    }
    ({x,z}=limits.slide(fromX,fromZ,clamp(x,0,W),clamp(z,0,H)));
-   route.add(x,z);
+   route.add(x,z,ran());
   }
   if(inRange())punch();
 }

@@ -122,7 +122,9 @@ then `npm --prefix web run studio`. Keep the OSM samples and survey centres alig
 
 After finishing, your actual track appears in red on the course map, both
 in standalone games and the map browser's result. It stays hidden during
-the run, clears on restart, and is not uploaded with leaderboard times.
+the run and clears on restart. Saving a leaderboard time also stores your leg
+times, distance and timed track. Others can see the leg times and distance,
+but not the track.
 
 On Android phones and tablets a run opens in full screen. iPhones allow this
 only for sites opened from the Home Screen: tap Share, then Add to Home Screen.
