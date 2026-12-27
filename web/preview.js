@@ -539,6 +539,8 @@ const touch=touchControls({field,also:[[map,()=>{if(active&&!reading)toggleMap()
   if(!active||reading)return;
   yaw+=dx*.004;pitch=clamp(pitch-dy*.004,-1.3,1.3);
  }});
+// Nobody keeps running behind the request to turn the phone.
+matchMedia('(orientation:portrait)').addEventListener('change',()=>touch.reset());
 reset();
 el('start').onclick=()=>{
  reset();active=true;panel.hidden=true;foot.hidden=false;reading=false;

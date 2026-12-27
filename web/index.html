@@ -76,7 +76,7 @@ footer,#msg{bottom:4vh;left:50%;transform:translateX(-50%);white-space:nowrap}#m
 .aligned.running:not(.touch).map-open #map{right:max(4vw,13vh)}
 .aligned.running:not(.touch):not(.map-open) #map{right:max(3vw,36px);margin-bottom:12px}
 .aligned.touch.running:not(.map-open) #map{right:max(32px,env(safe-area-inset-right));bottom:max(32px,env(safe-area-inset-bottom))}
-@media(min-height:740px){.aligned.touch.running.map-open #map{top:max(100px,env(safe-area-inset-top))}}
+@media(min-height:740px){.aligned.touch.running.map-open #map{top:max(100px,env(safe-area-inset-top))}.aligned.touch.running:not(.map-open) #map{right:62px;bottom:62px}}
 #track{position:absolute;pointer-events:none}
 .track-outline{fill:none;stroke:white;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
 .track-line{fill:none;stroke:#e4002b;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
@@ -87,6 +87,14 @@ body.finished{overflow:auto}
 .finished #map{display:block!important;position:relative;left:auto;right:auto;top:auto;margin:12px auto;transform:none;width:fit-content;--wide:calc(min(750px,94vw) - 24px);--cap:max(120px,calc(100dvh - 280px));pointer-events:auto}
 .finished #map-tools{display:flex;flex-wrap:wrap;gap:6px}
 .finished #close,.finished #leg{display:none}
+/* Phones are played sideways. Tablets have room both ways. Exit stays above this. */
+#turn{display:none}
+@media(orientation:portrait) and (pointer:coarse) and (max-width:600px){
+body:not(.finished) #turn{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;background:#102e27;text-align:center;touch-action:none}
+.touch.embedded #exit{z-index:11}}
+#turn svg{width:104px;animation:turn 2.4s ease-in-out infinite}#turn b{font-size:23px}#turn p{margin:0;max-width:290px}
+@keyframes turn{0%,20%{transform:none}60%,100%{transform:rotate(-90deg)}}
+@media(prefers-reduced-motion:reduce){#turn svg{animation:none;transform:rotate(-90deg)}}
 #legs{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 14px;font-size:14px}#legs b{color:#d8f78e}
 </style>
 <body>
@@ -107,13 +115,14 @@ body.finished{overflow:auto}
 <button id="close" aria-label="Close map">Close</button></div></div>
 <aside id="panel"><small id="tag">ORIENTEERING &nbsp; / &nbsp; FIELD TEST</small><h1 id="heading">Find your line</h1>
 <p id="intro"></p><div id="legs" aria-label="Your leg times" hidden></div><p class="desktop-help">Move with WASD or ↑ ↓. Move the mouse to look. Esc releases it. Run 50% faster on roads and paths, 15% faster on open ground. Left-click or M for the map. It stays small in the corner when closed. The compass stays visible. Pass within 5 metres of each flag to punch automatically.</p>
-<p class="touch-help">Use the left thumb pad to move. Drag the scenery with your right thumb to look. Tap the small map to open it. Pinch or double-tap to zoom, or tap Leg to see the way to the next control. Flags punch automatically within 5 metres. Landscape gives more room.</p>
+<p class="touch-help">Use the left thumb pad to move. Drag the scenery with your right thumb to look. Tap the small map to open it. Pinch or double-tap to zoom, or tap Leg to see the way to the next control. Flags punch automatically within 5 metres.</p>
 <fieldset id="daylight"><legend>Time of day</legend><label><input type="radio" name="daylight" value="day" checked><span>☀ Day</span></label><label><input type="radio" name="daylight" value="night"><span>☾ Night</span></label></fieldset>
 <label id="hear"><input type="checkbox" id="sound"> Sound</label>
 <button id="start">Start course &nbsp; →</button></aside>
 <footer hidden>WASD / ↑↓ move · Left / M map · N sound</footer>
 <div id="msg" hidden></div>
 <button id="exit">Exit</button>
+<div id="turn" role="status"><svg viewBox="0 0 80 80" fill="none" stroke="#d8f78e" stroke-width="4" aria-hidden="true"><rect x="22" y="6" width="36" height="68" rx="7"/><path d="M35 66h10"/></svg><b>Turn your phone sideways</b><p>If the picture does not turn, switch off the rotation lock of your phone.</p></div>
 <div id="touch-controls"><div id="move" role="group" aria-label="Movement thumb pad"><div id="knob"></div></div></div>
 <script id="data" type="application/json">__WORLD__</script>
 <!--

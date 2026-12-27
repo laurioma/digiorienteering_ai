@@ -84,6 +84,7 @@ with sync_playwright() as pw:
     for full in True, False:
         phone = browser.new_context(viewport=dict(width=390,height=844),is_mobile=True,has_touch=True).new_page()
         phone.on('pageerror', lambda e: errors.append(str(e)))
+        phone.add_init_script("window.locks=[];ScreenOrientation.prototype.lock=async way=>{window.locks.push(way)}")
         if not full:
             phone.add_init_script("Object.defineProperty(Document.prototype,'fullscreenEnabled',{get:()=>false})")
         phone.goto('http://127.0.0.1:5181/')
@@ -98,6 +99,15 @@ with sync_playwright() as pw:
         phone.wait_for_selector('iframe')
         phone.wait_for_function('full=>!!document.fullscreenElement===full', arg=full)
         assert phone.is_hidden('#full')
+        # Android is turned sideways. Until the phone is sideways the game only asks for that, and Exit works.
+        phone.wait_for_function('n=>window.locks.length===n', arg=int(full))
+        assert phone.evaluate('window.locks') == ['landscape']*full
+        turn = phone.frame_locator('iframe').locator('#turn')
+        turn.wait_for()
+        phone.set_viewport_size(dict(width=844,height=390))
+        turn.wait_for(state='hidden')
+        phone.set_viewport_size(dict(width=390,height=844))
+        turn.wait_for()
         if full:
             phone.evaluate('document.exitFullscreen()')
             phone.locator('#full').tap()

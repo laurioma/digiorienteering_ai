@@ -396,7 +396,11 @@ $('cover').onclick=()=>{
 // Browsers allow full screen only during a tap, so ask before the course downloads.
 const phone=matchMedia('(pointer: coarse)').matches,page=document.documentElement;
 function enterFull(){
-  if(phone&&document.fullscreenEnabled)page.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+  if(!phone||!document.fullscreenEnabled)return;
+  // Android turns phones sideways until full screen ends. Elsewhere the game asks for it.
+  page.requestFullscreen({navigationUI:'hide'}).then(()=>{
+    if(Math.min(screen.width,screen.height)<600)return screen.orientation?.lock?.('landscape');
+  }).catch(()=>{});
 }
 function leaveFull(){
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});

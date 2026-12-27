@@ -144,7 +144,8 @@ next control and keeps up with your progress. The small map keeps
 the same view. Both maps turn so that up is the way
 you are facing. Clear **Align to compass** on the open map to keep north up.
 Movement stops when opening the map; the timer continues. Exit returns to the
-maps without saving the run. Landscape provides more room. Touch
+maps without saving the run. Phones are played sideways: Android turns the screen when a
+map starts, and iPhones ask you to turn the phone. Touch
 controls do not require mouse capture. The editor remains desktop-first;
 real-device performance and offline installation are not yet verified.
 

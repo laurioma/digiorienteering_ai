@@ -45,7 +45,8 @@ def brightness(page):
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"),
                                 args=["--enable-unsafe-swiftshader"])
-    for width, height in [(844, 390), (390, 844)]:
+    # Phones are played sideways, tablets also upright.
+    for width, height in [(844, 390), (768, 1024)]:
         context = browser.new_context(viewport=dict(width=width, height=height),
                                       device_scale_factor=2, is_mobile=True, has_touch=True)
         page = context.new_page()
@@ -54,7 +55,8 @@ with sync_playwright() as pw:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.set_content(html)
         expect(page.locator(".touch-help")).to_be_visible()
-        # The canvas once kept the page wider than a portrait phone.
+        expect(page.locator("#turn")).to_be_hidden()
+        # The canvas once kept the page wider than an upright screen.
         assert page.evaluate("innerWidth") == width
         box = page.locator("#start").bounding_box()
         assert box["y"] + box["height"] <= page.locator("#panel").bounding_box()["y"] + page.locator("#panel").bounding_box()["height"]
@@ -106,7 +108,7 @@ with sync_playwright() as pw:
         # In the corner it shows the same part, small and clear of the other controls.
         small, corner = page.locator("#map").bounding_box(), shown()
         assert all(abs(corner[k] - zoomed[k]) < .005 for k in corner), (corner, zoomed)
-        assert .05 * width * height < small["width"] * small["height"] < .08 * width * height, small
+        assert .05 * width * height < small["width"] * small["height"] < (.08 if height < 600 else .11) * width * height, small
         for selector in ["#hud", "#move", "#compass"]:
             box = page.locator(selector).bounding_box()
             assert (box["x"] >= small["x"] + small["width"] or box["x"] + box["width"] <= small["x"] or

@@ -33,6 +33,7 @@ export function touchControls({field,also=[],pad,knob,look}){
  for(const event of ['pointerup','pointercancel','lostpointercapture'])
   pad.addEventListener(event,stopStick);
  for(const [area,tapped] of [[field],...also]){
+ let opened=false;
  area.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch'||aim||area!==field&&e.target!==area)return;
   enable();
@@ -51,8 +52,10 @@ export function touchControls({field,also=[],pad,knob,look}){
    if(aim?.id!==e.pointerId)return;
    const tap=event==='pointerup'&&aim.far<=10;
    aim=null;
-   if(tap)tapped?.();
+   if(tap&&tapped){opened=true;tapped()}
   });
+ // The browser would also click whatever the action put under the finger.
+ area.addEventListener('touchend',e=>{if(opened)e.preventDefault();opened=false});
  }
  win.addEventListener('blur',reset);
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)reset()});
