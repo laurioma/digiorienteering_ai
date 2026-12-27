@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {woodland} from './woodland.mjs';
+import {woodland,thickets} from './woodland.mjs';
 
 // Forest with an open strip in the west and a path across the middle.
 function world(extra={}){
@@ -27,4 +27,14 @@ test('mapped trees keep their place and surveyed or imported worlds are left alo
 test('large forests stay within the tree limit',()=>{
   const count=woodland(world(),1000).length;
   assert.ok(count>700&&count<=1100,String(count));
+});
+test('dense growth is filled with bushes, off paths, flags and other ground',()=>{
+  const values=Array.from({length:512*512},(_,i)=>i%512<256?1:Math.abs(Math.floor(i/512)-256)<2?5:3);
+  const scrub=world({land:{cols:512,rows:512,values}}),bushes=thickets(scrub),area=500*250;
+  assert.ok(area/bushes.length>8.5&&area/bushes.length<10,String(area/bushes.length));
+  assert.ok(bushes.every(b=>b.x>250.9&&Math.abs(b.z-250)>1&&b.height>=1&&b.height<=2.5));
+  assert.ok(bushes.every(b=>Math.hypot(b.x-300,b.z-300)>=2.5));
+  assert.deepEqual(thickets(scrub),bushes);
+  assert.ok(thickets(scrub,2000).length<=2200);
+  assert.deepEqual(thickets(world()),[]);
 });

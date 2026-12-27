@@ -29,3 +29,19 @@ export function woodland({width,height,land,trees,features,spawn,controls,centre
   }
   return result;
 }
+// Bushes for ground that slows the runner as dense growth, so it never looks like grass.
+// Each covers 9 m², more in very large areas. They stay off paths and flags.
+export function thickets({width,height,land,spawn,controls},limit=25000){
+  if(!land)return [];
+  const area=land.values.reduce((n,v)=>n+(v===3),0)*width*height/land.values.length;
+  const step=Math.max(3,Math.sqrt(area/limit)),result=[];
+  const dense=(x,z)=>x>=0&&z>=0&&x<width&&z<height&&
+    land.values[Math.floor(z/height*land.rows)*land.cols+Math.floor(x/width*land.cols)]===3;
+  for(let row=0;row*step<height;row++)for(let col=0;col*step<width;col++){
+    const x=(col+noise(col,row,31))*step,z=(row+noise(col,row,32))*step;
+    if(![[0,0],[1,0],[-1,0],[0,1],[0,-1]].every(([dx,dz])=>dense(x+dx,z+dz)))continue;
+    if([spawn,...controls].some(p=>Math.hypot(p.x-x,p.z-z)<2.5))continue;
+    result.push({x,z,height:1+1.5*noise(col,row,33)**1.5,shade:noise(col,row,34)});
+  }
+  return result;
+}

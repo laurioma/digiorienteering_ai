@@ -35,6 +35,8 @@ for the release checklist.
 - [ ] Check the detected depressions, knolls, banks and gullies on foot in Nõmme.
   Record false and missed features before wider rollout.
 - [ ] Estimate forest density, visibility and runnability from vegetation returns.
+  Mapped scrub slows evenly, but measured heights by control 6 in Kadriorg show
+  about a third bushes and the rest grass.
   Validate separately from decorative bushes and tree crowns.
 - [ ] Find a live source for surveyed trees, and add ETAK marshes to the map.
 - [ ] Explore small trails and marshes using terrain, aerial imagery and

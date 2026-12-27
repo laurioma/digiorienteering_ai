@@ -126,5 +126,7 @@ ones. The data only tells conifers from broadleaf trees, so pine or spruce is a
 guess from height and position. Trunk positions and radii come from the data.
 Without a survey, [woodland.mjs](../web/woodland.mjs) fills mapped forest with
 solid trees at the density measured in Nõmme. They are the same for every
-runner, stay off paths and are not shown on the map. Check that new details remain
+runner, stay off paths and are not shown on the map. It also fills mapped scrub,
+green on the map, with bushes. They are not solid. The slowdown comes from the
+ground class and covers the whole scrub area. Check that new details remain
 legible near flags and do not obscure the paper map or compass.

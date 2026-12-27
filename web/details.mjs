@@ -1,3 +1,4 @@
+import {thickets} from './woodland.mjs';
 export const surfaces={trail:0xa78054,gravel:0xbdb29d,paved:0x626568,steps:0x94897b};
 export function detailModels({world,add,box,log,crown,at,tree,obstacle,surface,rand}){
  const {width:W,height:H}=world;
@@ -118,5 +119,7 @@ export function detailModels({world,add,box,log,crown,at,tree,obstacle,surface,r
    const h=(type===3?1.2:.46)*(.5+rand());
    add('growth',crown,x,at(x,z)+h*.35,z,h*.78,h*.68,h*.71,rand()<.5?0x537838:0x698844);
  }
+ for(const {x,z,height:h,shade} of thickets(world))
+   add('growth',crown,x,at(x,z)+h*.3,z,h*.85,h*.7,h*.8,[0x4b6f33,0x537838,0x5f8440][Math.floor(shade*3)]);
  return wires;
 }
