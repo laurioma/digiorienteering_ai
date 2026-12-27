@@ -44,7 +44,11 @@ test('measured heights decide where trees stand and how tall they are',()=>{
   values[10*cols+5]=9;
   const trees=woodland(world({canopy:{cell:5,cols,rows:cols,values}}));
   const forest=trees.filter(t=>t.x>100),open=trees.filter(t=>t.x<98);
-  assert.ok(forest.length>1500&&forest.every(t=>t.z>=250&&t.height>=17&&t.height<=23));
+  // One tall tree per 24 m² as in the forest register, and young ones between them.
+  const grown=forest.filter(t=>t.height>10),young=forest.filter(t=>t.height<=10),area=400*250;
+  assert.ok(grown.every(t=>t.z>=250&&t.height>=17&&t.height<=23)&&young.every(t=>t.z>=250&&t.height>=1.4&&t.height<=5.6));
+  assert.ok(area/grown.length>22&&area/grown.length<29,String(area/grown.length));
+  assert.ok(young.length>area/400&&young.length<area/60,String(young.length));
   assert.equal(open.length,1);
   assert.ok(Math.hypot(open[0].x-27.5,open[0].z-52.5)<2&&open[0].height>7&&open[0].height<11);
 });

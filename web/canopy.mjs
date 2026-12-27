@@ -50,5 +50,5 @@ export function canopyPatches(canopy,metres,forest,gap=()=>false){
 // grass below: parks are often mapped as lawn only.
 export function openPatches(canopy,metres,scrub,open){
   return [{type:1,rough:true,ground:2,rings:regions(canopy,metres,scrub,h=>h<1,150)},
-    {type:0,ground:1,rings:regions(canopy,metres,open,h=>h>=6,400)}].filter(p=>p.rings.length);
+    {type:0,ground:1,rings:regions(canopy,metres,open,h=>h>=10,400)}].filter(p=>p.rings.length);
 }

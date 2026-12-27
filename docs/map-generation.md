@@ -74,7 +74,9 @@ on them for a competition.
 
 Prepared surveys include the 2022 canopy height model with 4 m cells. Live areas
 download the national tree heights (`ndsm-5`, 5 m cells, about 160 kB for a square
-kilometre). [live.mjs](../web/live.mjs) clears buildings from them with a margin.
+kilometre). [live.mjs](../web/live.mjs) clears buildings from them with a margin. The service gives the mean of each cell, which
+includes gaps between crowns. In 23 registered stands near Harku it was half of the tree
+height, so heights above 2 m are raised to match.
 Canopy height guides decorative undergrowth, and in live areas also where trees and
 bushes stand and how tall they are ([woodland.mjs](../web/woodland.mjs)).
 A connected patch of at least 800 m² of low forest becomes light green, and a

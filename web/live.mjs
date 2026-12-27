@@ -194,6 +194,9 @@ async function terrain(frame,signal,progress){
   },signal);
 }
 
+// The model holds the mean of each cell with the gaps between crowns, about half of the
+// tree height in the forest register. Low growth has no such gaps.
+const treeTop=mean=>Math.min(40,mean<=2?mean:2+1.9*(mean-2));
 // Height of trees above the ground in 5 m cells, south row first. The model also holds
 // buildings, so they are cleared with a margin for cells that lie half on a roof.
 async function treeHeights(frame,signal){
@@ -206,7 +209,7 @@ async function treeHeights(frame,signal){
   for(let j=0;j<cols;j++)for(let i=0;i<cols;i++){
     const [e,n]=toGrid(frame.west+(i+.5)*c/frame.dx,frame.south+(j+.5)*c/frame.dy);
     const v=grid.values[Math.min(height-1,Math.max(0,Math.floor((high[1]-n)/c)))*width+Math.min(width-1,Math.max(0,Math.floor((e-low[0])/c)))];
-    values.push(v!==grid.nodata&&v>0&&v<60?Math.round(v):0);
+    values.push(v!==grid.nodata&&v>0&&v<60?Math.round(treeTop(v)):0);
   }
   return {cell:c,cols,rows:cols,values};
 }

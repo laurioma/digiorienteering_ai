@@ -22,8 +22,10 @@ export function standAt(stands=[]){
 // Fill it at the density and sizes measured in the Nõmme survey: one tree per
 // 58 m², mostly 13 to 24 m tall, two thirds of them conifers. Positions depend
 // only on the place, so every runner meets the same trees. With a canopy model the
-// trees take its heights, leave its gaps open and also stand in parks and gardens.
-export function woodland({width,height,land,trees,features,spawn,controls,centre,canopy,stands,ground},limit=40000){
+// trees take its heights, leave its gaps open and also stand in parks and gardens. They
+// then stand as close as the forest register reports for their height, with young trees
+// between them. Worlds without measured heights keep the wider spacing they were run with.
+export function woodland({width,height,land,trees,features,spawn,controls,centre,canopy,stands,ground},limit=canopy?90000:40000){
   if(!centre||!land||trees.some(t=>t.crown))return [];
   const type=(x,z)=>x>=0&&z>=0&&x<width&&z<height?
     land.values[Math.floor(z/height*land.rows)*land.cols+Math.floor(x/width*land.cols)]:4;
@@ -34,7 +36,14 @@ export function woodland({width,height,land,trees,features,spawn,controls,centre
   const free=canopy?(x,z)=>type(x,z)<4:(x,z)=>type(x,z)===0;
   const wooded=canopy?canopy.values.reduce((n,v)=>n+(v>=3),0)*canopy.cell**2:
     land.values.reduce((n,v)=>n+(v===0),0)*width*height/land.values.length;
-  const step=Math.sqrt(Math.max(58,wooded/limit)),result=[],stand=standAt(stands);
+  const least=Math.max(canopy?16:58,wooded/limit),step=Math.sqrt(least),result=[],stand=standAt(stands);
+  // Square metres for each tree: 24 at 20 m and 34 above 28 m. Parks are more open.
+  const room=(x,z)=>natural(x,z)?Math.max(least,Math.min(34,1.2*tall(x,z))):58;
+  // Smooth noise, so young trees come in groups of 20 to 40 m.
+  function patch(x,z){
+    const u=x/22,v=z/22,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,n=(p,q)=>noise(p,q,35);
+    return (n(i,j)*(1-a)+n(i+1,j)*a)*(1-b)+(n(i,j+1)*(1-a)+n(i+1,j+1)*a)*b;
+  }
   // Keep clear of flags and of trees and rocks that are really mapped.
   const taken=new Map(),key=(x,z)=>Math.floor(x/5)+','+Math.floor(z/5);
   const keep=(p,r)=>{const k=key(p.x,p.z);if(!taken.has(k))taken.set(k,[]);taken.get(k).push({x:p.x,z:p.z,r})};
@@ -75,8 +84,17 @@ export function woodland({width,height,land,trees,features,spawn,controls,centre
     const x=(i+.3+.4*noise(i,j,27))*cell,z=(j+.3+.4*noise(i,j,28))*cell;
     if(top&&plant(x,z,i+7000,j))keep({x,z},5);
   }
-  for(let row=0;row*step<height;row++)for(let col=0;col*step<width;col++)
-    plant((col+.5+.76*(noise(col,row,21)-.5))*step,(row+.5+.76*(noise(col,row,22)-.5))*step,col,row);
+  for(let row=0;row*step<height;row++)for(let col=0;col*step<width;col++){
+    const x=(col+.5+.76*(noise(col,row,21)-.5))*step,z=(row+.5+.76*(noise(col,row,22)-.5))*step;
+    if(!canopy||x<width&&z<height&&noise(col,row,29)*room(x,z)<least)plant(x,z,col,row);
+  }
+  if(canopy)for(let row=0,gap=Math.max(4.6,step);row*gap<height&&result.length<limit*1.2;row++)for(let col=0;col*gap<width;col++){
+    const x=(col+noise(col,row,36))*gap,z=(row+noise(col,row,37))*gap;
+    if(x>=width||z>=height||!natural(x,z)||tall(x,z)<6||noise(col,row,38)>1.5*(patch(x,z)-.3))continue;
+    if(![[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]].every(([dx,dz])=>free(x+dx,z+dz))||!clear(x,z))continue;
+    const h=1.4+4.2*noise(col,row,39)**1.6,conifer=noise(col,row,40)<.72;
+    result.push({x,z,height:h,crown:h*(conifer?.42:.5),conifer,species:conifer?'KU':'KS'});
+  }
   return result;
 }
 // Bushes for ground that slows the runner as dense growth, so it never looks like grass.

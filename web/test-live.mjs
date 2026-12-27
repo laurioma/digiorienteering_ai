@@ -208,7 +208,7 @@ test('tree heights follow the map from the south-west and leave buildings out',a
     feature(1,'Polygon',[square(400,100,420,120)],{tyyp_tekst:'Muu hoone',korgus_m:9}))}});
   const {cell,cols,rows,values}=pack.canopy,at=(x,z)=>values[Math.floor(z/cell)*cols+Math.floor(x/cell)];
   assert.deepEqual([cell,cols,rows,values.length],[5,100,100,10000]);
-  assert.deepEqual([at(100,250),at(450,250),at(410,110),at(397,110),at(390,110)],[0,18,0,0,18]);
+  assert.deepEqual([at(100,250),at(450,250),at(410,110),at(397,110),at(390,110)],[0,32,0,0,32]);
   t.mock.restoreAll();
   const failed=(await offline(t,{trees:null})).pack;
   assert.equal(failed.canopy,undefined);
