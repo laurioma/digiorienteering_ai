@@ -72,6 +72,10 @@ export function soundscape(){
    left=!left;burst(stepSound(ground,snow),left?-.18:.18);
    if(ground!==4)burst([95,.8,.5,.07]);
   },
+  bump(){
+   if(!on||!ctx)return;
+   burst([150,.7,1,.13]);burst([900,.8,.35,.07]);
+  },
   punch(last){
    if(!on||!ctx)return;
    const t=ctx.currentTime;

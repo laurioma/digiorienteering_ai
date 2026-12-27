@@ -46,6 +46,13 @@ Slow frames are split into steps of at most 50 ms, up to half a second per
 frame, so a low frame rate does not shorten the distance run. Each movement
 cell covers 2 × 2 map pixels. A path touching any of them sets the cell.
 
+Worlds saved with `rules: 2` have firm trees. Running into a trunk of a tree over
+about 13 m, or a boulder, slows the runner for up to 0.6 s and turns the heading by up
+to 4° to the side on which they pass. In a simulated pine forest near Harku a runner
+who held the key hit a flag 200 m away every time before and in about a quarter of the
+runs now. Slowing alone did not change that. Older worlds keep their rules, so their
+times stay comparable. Raise the number when a change makes times incomparable.
+
 [movement.mjs](../web/movement.mjs) uses a base speed of 35 km/h. Direction is
 normalized so diagonal movement is no faster. There is no walking.
 

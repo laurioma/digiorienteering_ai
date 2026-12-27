@@ -25,8 +25,6 @@ for the release checklist.
   Test narrow gaps, high-speed diagonal movement and riverbanks on all three scales.
 - [ ] Review clipping and duplicate objects at survey boundaries. Test offset
   Nõmme squares, out-of-coverage areas and intentional OSM-only saves.
-- [ ] Decide how to version competitive courses when terrain, routes, collision
-  rules or speed changes make existing times incomparable. Keep old results accessible.
 - [ ] Evaluate server-side run validation before treating scores as competitive.
   Players need only a name, so anyone can use any name. Elapsed time still comes from the browser.
 
@@ -68,6 +66,8 @@ for the release checklist.
 - [x] Touch controls, full screen on Android, an Exit button, and a map that zooms
   by pinch, double-tap or to the current leg and keeps its view.
 - [x] Synthesised wind, birds and footsteps that follow the ground.
+- [x] Dense forest with real tree heights, and trees that slow and turn the runner, for
+  new maps. Saved courses carry the version of their rules.
 - [x] Stony ground, bogs, reed beds and the sea for new maps in Estonia.
 - [x] Seasons chosen by the map maker, clouds, wind, moving water, falling snow and leaves.
 - [x] Measured tree heights, forest species and springs for new maps in Estonia.

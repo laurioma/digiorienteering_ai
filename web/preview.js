@@ -2,7 +2,7 @@ import {compass} from './compass.js';
 import {detailModels,surfaces} from './details.mjs';
 import {barriers} from './barriers.mjs';
 import {architecture,waterways} from './structures.mjs';
-import {speedKmh,frameSteps} from './movement.mjs';
+import {speedKmh,frameSteps,bump,bumps} from './movement.mjs';
 import {touchControls} from './touch.mjs';
 import {track,trackPath} from './track.mjs';
 import {mapView} from './mapview.mjs';
@@ -366,6 +366,9 @@ flora.finish();
 scene.updateMatrixWorld();scene.matrixWorldAutoUpdate=false;
 const keys=new Set(),panel=el('panel'),map=el('map'),msg=el('msg'),foot=document.querySelector('footer');
 let x,z,yaw,pitch,index,start,last,active=false,until=0;
+// slowed: seconds left after a bump. twist: turn still to come. struck: the last tree hit.
+const firm=world.rules>=2;
+let slowed=0,twist=0,struck=null;
 const view=el('map-view'),sheet=el('sheet');
 const route=track(),trace=el('track');
 const showHeading=compass();
@@ -508,9 +511,9 @@ el('title').textContent=el('place').textContent=world.name;
 document.title=world.name+' · Orienteering';
 el('scale').textContent=Math.round(W)+' × '+Math.round(H)+' m';
 el('contours').textContent=world.interval?world.interval+' m contours':g?'Height grid':'Flat preview';
-el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.';
+el('intro').textContent='Start at the triangle. '+(controls.length>1?'Visit the numbered flags in order, then punch':'Punch')+' the double circle to finish. Your position stays hidden.'+(world.rules>=2?' Big trees slow you down and turn you a little, so check the compass.':'');
 function reset(){
- x=spawn.x;z=spawn.z; yaw=0;pitch=-.056;index=0;start=performance.now();last=start;until=0;
+ x=spawn.x;z=spawn.z; yaw=0;slowed=twist=0;struck=null;pitch=-.056;index=0;start=performance.now();last=start;until=0;
  route.reset(x,z);trace.setAttribute('hidden','');el('legs').hidden=true;document.body.classList.remove('finished');
  keys.clear();touch.reset();msg.hidden=true;fitMap();
 }
@@ -585,7 +588,9 @@ function showNext(){
 }
 showNext();
 function advance(dt){
-  const step=dt*speedKmh(surface(x,z))/3.6;
+  const step=dt*speedKmh(surface(x,z))/3.6*(slowed>0?bumps.speed:1);
+  slowed-=dt;
+  if(twist){const turn=Math.abs(twist)<1e-4?twist:twist*Math.min(1,dt*6);yaw+=turn;twist-=turn}
   const forward=keys.has('KeyW')||keys.has('ArrowUp');
   const backward=keys.has('KeyS')||keys.has('ArrowDown');
   const a=forward-backward+(reading?0:touch.forward);
@@ -593,14 +598,18 @@ function advance(dt){
   yaw+=dt*1.7*(keys.has('ArrowRight')-keys.has('ArrowLeft'));
   if(a||b){
    const fromX=x,fromZ=z;
-   const v=step/Math.max(1,Math.hypot(a,b));
+   const v=step/Math.max(1,Math.hypot(a,b)),pace=Math.hypot(a,b);
+   const mx=(a*Math.sin(yaw)+b*Math.cos(yaw))/pace,mz=(a*Math.cos(yaw)-b*Math.sin(yaw))/pace;
    x+=(a*Math.sin(yaw)+b*Math.cos(yaw))*v;z+=(a*Math.cos(yaw)-b*Math.sin(yaw))*v;
    const i=Math.floor(x/12),j=Math.floor(z/12);
    for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
     const nearby=obstacles.get(a+','+b);
     if(nearby)for(const p of nearby){
-     const d=distance(p),r=p.r+.22;
-     if(d<r&&d>.001){x=p.x+(x-p.x)*r/d;z=p.z+(z-p.z)*r/d}
+     const big=firm&&p.r>=bumps.from,d=distance(p),r=p.r+.22+(big?bumps.extra:0);
+     if(d<r&&d>.001){
+      const hit=big&&struck!==p&&bump(p.x-x,p.z-z,mx,mz);
+      if(hit){struck=p;slowed=hit.seconds;if(a>0)twist+=hit.turn;sound.bump()}
+      x=p.x+(x-p.x)*r/d;z=p.z+(z-p.z)*r/d}
     }
    }
    ({x,z}=limits.slide(fromX,fromZ,clamp(x,0,W),clamp(z,0,H)));
