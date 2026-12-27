@@ -46,8 +46,8 @@ faster run replaces all of it. If it arrives without leg times, for example from
 a page opened before the update, the old ones are removed.
 
 Everyone, signed in or not, can read the nickname, time, day or night, leg
-times and distance. No function returns the track, so other players cannot see
-it. People with access to the Supabase project can. Unpublishing a course
+times and distance. Only `my_track` returns a track, and only to the player who
+ran it, so other players cannot see it. People with access to the Supabase project can. Unpublishing a course
 deletes all of its runs.
 
 ## Comparing legs
@@ -63,6 +63,19 @@ Guests see it before saving. A signed-in player also sees it for a stored run.
 - The player's current run replaces their stored one. Ties share a place.
 - A player who leads is compared with the next fastest.
 - The percentage compares the distance run with straight lines between controls.
+
+**Analyse the run on the map** opens the full comparison for the finished or
+stored run ([review.mjs](../web/review.mjs)):
+
+- The table adds the total behind the winner at each control, the speed along the
+  straight line, the time won or lost against the player's own average speed, and
+  the detour on each leg. The last one needs the track.
+- The average is all straight lines divided by the total time. Up to three legs
+  that lost most, and over 5%, are marked red in the table and on the route.
+  The ground counts too: a leg through marsh or thick forest is slower for everyone, which
+  the winner column shows.
+- Choosing a leg zooms the map to it. The map drags, pinches and scrolls.
+- The graph shows the time behind the winner for the player and up to five others.
 
 ## Slow or unavailable backend
 
@@ -92,6 +105,7 @@ adds the owner functions and publishing limits. The site calls these functions.
 | `my_nickname` | Signed-in player | The nickname on the account's saved times |
 | `log_event` | Anyone | Add one to the daily totals. See [privacy](privacy.md) |
 | `usage_report` | Administrator | Totals for the last 30 days. Empty for everyone else |
+| `my_track` | Signed-in player | The track of the account's own stored run |
 | `my_courses` | Signed-in player | IDs of the account's published courses |
 | `unpublish_course` | Course owner | Delete the course and all its times |
 | `rename_runner` | Signed-in player | Change the nickname on all the account's times |
@@ -150,4 +164,5 @@ player completed a run legitimately.
 | Only own legs are shown | Run the current `courses-owner.sql`. Other runners appear after they save a faster time. |
 | No **Unpublish** or **Change nickname** when signed in | Run `courses-owner.sql`. Unpublish appears only on courses the account owns. |
 | No **Statistics** button | Run `courses-owner.sql`, [add your account](privacy.md#reading-the-statistics), sign in and reload. |
+| The route of this run is not available | Run the current `courses-owner.sql`. Runs saved without a track have no route. |
 | No times yet | A successful leaderboard query returned no scores for that course. |

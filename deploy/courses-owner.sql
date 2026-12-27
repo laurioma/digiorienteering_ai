@@ -148,8 +148,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Null for times saved without them. Splits are milliseconds from the start to
--- each control and the finish. Distance is in metres. The track is private: no
--- function returns it.
+-- each control and the finish. Distance is in metres. The track is private:
+-- only my_track returns it, to the player who ran it.
 alter table orienteering.times
   add column if not exists splits int[],
   add column if not exists distance int,
@@ -162,6 +162,11 @@ language sql stable security definer set search_path = '' as $$
   select t.runner,t.elapsed,t.splits,t.distance,t.night,coalesce(t.player=auth.uid(),false)
   from orienteering.times t where t.map_id=course and t.splits is not null
   order by t.elapsed,t.runner limit 500;
+$$;
+
+create or replace function public.my_track(course text) returns text
+language sql stable security definer set search_path = '' as $$
+  select t.track from orienteering.times t where t.map_id=course and t.player=auth.uid();
 $$;
 
 -- Only one version may exist, or calls with fewer arguments become ambiguous.
@@ -211,8 +216,8 @@ $$;
 revoke all on function public.save_time(text,int,text,boolean,int[],int,text) from public,anon,authenticated;
 grant execute on function public.save_time(text,int,text,boolean,int[],int,text) to authenticated;
 grant execute on function public.course_scores(text),public.course_splits(text) to anon,authenticated;
-revoke all on function public.my_courses(),public.my_nickname(),public.unpublish_course(text),public.rename_runner(text),
+revoke all on function public.my_courses(),public.my_nickname(),public.my_track(text),public.unpublish_course(text),public.rename_runner(text),
   public.publish_course(text,text,int,int,text,text) from public,anon,authenticated;
-grant execute on function public.my_courses(),public.my_nickname(),public.unpublish_course(text),public.rename_runner(text),
+grant execute on function public.my_courses(),public.my_nickname(),public.my_track(text),public.unpublish_course(text),public.rename_runner(text),
   public.publish_course(text,text,int,int,text,text) to authenticated;
 commit;

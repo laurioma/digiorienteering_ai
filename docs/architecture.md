@@ -34,7 +34,7 @@ flowchart LR
 | Merge sources, draw features and place the route | [layers.mjs](../web/layers.mjs), [world.mjs](../web/world.mjs), [course.mjs](../web/course.mjs) |
 | Draw the paper map | [paper.mjs](../web/paper.mjs), [symbols.mjs](../web/symbols.mjs), [relief.mjs](../web/relief.mjs) |
 | Render the world and process player input | [preview.js](../web/preview.js), [gameplay design](gameplay.md) |
-| Record the track, compare leg times | [track.mjs](../web/track.mjs), [splits.mjs](../web/splits.mjs) |
+| Record the track, compare leg times | [track.mjs](../web/track.mjs), [splits.mjs](../web/splits.mjs), [review.mjs](../web/review.mjs) |
 | Local HTTP routes and optional Python queries | [serve.mjs](../web/serve.mjs), [estonia.py](../tools/estonia.py) |
 | Database access and deployment | [courses.sql](../deploy/courses.sql), [hosting guide](../deploy/README.md) |
 

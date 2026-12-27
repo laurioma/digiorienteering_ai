@@ -33,10 +33,24 @@ section{padding:22px}section+section{border-top:1px solid #dae1d9}section .row>d
 #game{position:fixed;inset:0;background:#123831;z-index:3;display:flex;flex-direction:column}#game button{margin:5px auto 5px 8px;padding:6px 12px}
 dialog{border:0;border-radius:18px;padding:24px;width:min(430px,92vw);color:inherit}dialog::backdrop{background:#102e27ad}dialog .row{margin-top:16px;justify-content:flex-end}
 #offer-time{font-size:22px;font-weight:700;color:#143a33}#offer-yes{background:#c9f480;border:none}
+#review{width:min(1320px,97vw);max-width:none;max-height:96dvh;padding:18px 22px}#review .row{margin:0;flex-wrap:nowrap}#review-text{font-size:15px;color:#143a33}#review-note:empty{display:none}
+#review-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;margin-top:12px}
+#review-map{position:relative;overflow:hidden;height:min(56dvh,600px);background:#e6ebe4;border-radius:12px;touch-action:none;cursor:grab}
+#review-sheet{position:absolute}#review-image,#review-track{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none}
+#review-track path{fill:none;stroke:#0b62d6;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}#review-track path:first-child{stroke:white;stroke-width:7}
+#review-track .slow path:last-child{stroke:#e4002b}#review-track .faded{opacity:.22}
+#review-tools{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}#review-tools button{padding:8px 13px}
+#review-keys{font-size:12px}#review-keys i{display:inline-block;width:20px;height:4px;border-radius:2px;background:#0b62d6;vertical-align:middle}#review-keys i.slow{background:#e4002b;margin-left:10px}
+#review-graph{width:100%;font-size:12px;fill:#526960}#review-graph line{stroke:#9db0a6;stroke-dasharray:4 4}#review-graph polyline{fill:none;stroke:#b9c6be;stroke-width:1.5}#review-graph .mine{stroke:#0b62d6;stroke-width:3}
+#review-table{overflow:auto}#review-legs{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+#review-legs :is(th,td){padding:6px 7px;text-align:right;border-top:1px solid #ebefec;font-weight:450;white-space:nowrap}#review-legs thead th{border:0;white-space:normal;vertical-align:bottom;color:#547065;font-size:12px;font-weight:700}
+#review-legs :is(th,td):first-child{position:sticky;left:0;background:white;text-align:left}#review-legs tbody tr{cursor:pointer}#review-legs tbody tr:not(.chosen):hover td{background:#f3f5ef}#review-legs tr.chosen :is(td,th){background:#e3eefc}
+#review-legs button{padding:4px 10px;min-width:38px}#review-legs .slow button{background:#e4002b;border-color:#e4002b;color:white}#review-legs .ahead{color:#13644e}#review-legs .behind{color:#a33a12}
 #version,#privacy{text-align:right;font-size:12px}#version{margin-top:26px}
 #report{width:min(620px,94vw)}#tables table{width:100%;border-collapse:collapse;font-size:14px}#tables h4{margin:20px 0 6px}#tables td,#tables th{padding:6px 4px;border-top:1px solid #ebefec;text-align:right}#tables :is(td,th):first-child{text-align:left;overflow-wrap:anywhere}
 #version a,#privacy a{border:0;background:none;padding:0;font-weight:450;text-decoration:underline}
 iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
+@media(max-width:900px){#review{padding:14px}#review-body{grid-template-columns:minmax(0,1fr);gap:10px}#review-side{display:contents}#review-graph{order:1}#review-map{height:44dvh}}
 @media(max-width:480px){#legs{font-size:13px}#legs th,#legs td{padding:7px 3px}}
 @media(max-width:780px){.grid{grid-template-columns:1fr}#list{display:flex;overflow:auto;padding:3px}.card{min-width:255px}main{padding-block:20px}input{width:55%}nav{gap:7px}nav button,nav a{font-size:13px;padding:9px}h1{width:100%}}
 </style></head><body>
@@ -52,9 +66,16 @@ iframe{flex:1;border:0;width:100%}[hidden]{display:none!important}
 <div id="result" hidden><strong id="finish"></strong><p id="hint"></p>
 <div id="result-map" hidden><img id="result-sheet" alt="Course map with your completed track in red"><svg id="result-track" aria-label="Your completed track"><path vector-effect="non-scaling-stroke"/><path vector-effect="non-scaling-stroke"/></svg></div>
 <button id="submit">Save my time with Google</button></div>
-<div id="splits" hidden><strong id="splits-title"></strong><p id="length"></p><p id="rival"></p><table id="legs" aria-label="Your leg times"></table></div>
+<div id="splits" hidden><strong id="splits-title"></strong><p id="length"></p><p id="rival"></p><table id="legs" aria-label="Your leg times"></table><button id="analyse">Analyse the run on the map →</button></div>
 <p id="message"></p><div id="board"></div></section></article></div>
 <p id="version"></p><p id="privacy">Visits and runs are counted without cookies or identifying anyone. <a href="https://github.com/laurioma/digiorienteering_ai/blob/main/docs/privacy.md" target="_blank" rel="noopener">Privacy</a></p></main>
+<dialog id="review" aria-labelledby="review-title"><div class="row"><h3 id="review-title"></h3><button id="review-close">Close</button></div>
+<p id="review-text"></p><p id="review-note" role="status"></p>
+<div id="review-body"><div id="review-side"><div id="review-map" hidden><div id="review-sheet"><img id="review-image" alt="Course map with your route" draggable="false"><svg id="review-track"></svg></div>
+<div id="review-tools"><button id="review-plus" aria-label="Zoom in">+</button><button id="review-minus" aria-label="Zoom out">−</button><button id="review-fit">Whole map</button></div></div>
+<p id="review-keys" hidden><i></i> Your route <i class="slow"></i> Your slowest legs against your average speed. Choose a leg to zoom to it.</p>
+<svg id="review-graph" viewBox="0 0 640 170" role="img" aria-label="Time behind at each control"></svg></div>
+<div id="review-table"><table id="review-legs" aria-label="Every leg compared"><thead></thead><tbody></tbody></table></div></div></dialog>
 <dialog id="report"><div class="row"><h3>Statistics</h3><button id="report-close">Close</button></div><div id="tables"></div></dialog>
 <dialog id="offer" aria-labelledby="offer-title"><h3 id="offer-title">Save your time?</h3><p id="offer-time"></p>
 <p id="offer-text"></p><div class="row"><button id="offer-no">Not now</button><button id="offer-yes">Sign in with Google</button></div></dialog>

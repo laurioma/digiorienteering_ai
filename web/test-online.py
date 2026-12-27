@@ -31,7 +31,7 @@ class Site:
         self.html, self.hang = html, set(hang)
         self.calls, self.waiting, self.errors, self.fail = [], [], [], {}
         self.public = [dict(id=forest, name='Forest', distance=900, controls=4, thumb='')]
-        self.known = self.report = None
+        self.known = self.report = self.track = None
         self.owned, self.answer, self.prompts, self.scores, self.runs = [forest], '', [], [], []
         self.context = browser.new_context()
         self.context.route('**/*', self.serve)
@@ -79,6 +79,8 @@ class Site:
             body = self.known
         elif name == 'usage_report':
             body = self.report
+        elif name == 'my_track':
+            body = self.track
         elif name == 'save_time':
             body = self.calls[-1][1]['milliseconds']
         elif name == 'unpublish_course':
@@ -353,6 +355,70 @@ def splits(browser, html):
     payload = kept
 
 
+def analysis(browser, html):
+    """The review of a run: every leg against the winner and the own average, and the route."""
+    global payload
+    kept = payload
+    course = {**world, 'width': 400, 'height': 400, 'spawn': dict(x=50, z=50),
+              'controls': [dict(x=50, z=150), dict(x=150, z=150), dict(x=150, z=250), dict(x=250, z=250), dict(x=350, z=250)]}
+    sheet = gzip.compress(json.dumps(dict(image=png, world=course)).encode())
+    payload = base64.b64encode(sheet).decode()
+    run = dict(elapsed=60500, night=False, splits=[9000, 20000, 31000, 44000, 60500], distance=520,
+               track=[dict(x=50, z=50, t=0), dict(x=50, z=150, t=9000), dict(x=150, z=150, t=20000), dict(x=150, z=250, t=31000),
+                      dict(x=250, z=250, t=44000), dict(x=300, z=300, t=52000), dict(x=350, z=250, t=60500)])
+    def rows(page):
+        return [row.split('\t') for row in page.inner_text('#review-legs').splitlines()]
+    def check(page):
+        page.click('#analyse')
+        expect(page.locator('#review-track g')).to_have_count(5)
+        expect(page.locator('#review-note')).to_have_text('')
+        assert rows(page)[0] == ['To', 'Leg', 'Rank', 'Leg vs winner', 'Time', 'Place', 'Total vs winner', 'km/h', 'vs own average', 'Detour'], rows(page)
+        assert rows(page)[1] == ['1', '0:09.0', '1', '−1.0', '0:09.0', '1/3', '−1.0', '40.0', '−3.1', '+0%'], rows(page)
+        assert rows(page)[5] == ['Finish', '0:16.5', '2', '+1.5', '1:00.5', '2/3', '+0.5', '21.8', '+4.4', '+41%'], rows(page)
+        expect(page.locator('#review-text')).to_have_text(
+            'Behind Mari, the fastest of 3 runners with leg times: +0.5. Most lost to Mari on the leg to the finish: +1.5. '
+            'Average 29.8 km/h along straight lines. Slowest against it: Finish (+4.4), 4 (+0.9).')
+        assert page.locator('#review-track .slow').count() == 2
+        whole = page.locator('#review-sheet').bounding_box()
+        page.click('#review-legs tbody tr:last-child')
+        near = page.locator('#review-sheet').bounding_box()
+        assert near['width'] > 1.8 * whole['width'], (whole, near)
+        assert page.locator('#review-track .faded').count() == 4
+        # The chosen leg lies inside the window.
+        leg, window = page.locator('#review-track g').last.bounding_box(), page.locator('#review-map').bounding_box()
+        assert window['x'] <= leg['x'] and leg['x'] + leg['width'] <= window['x'] + window['width'] + 1, (leg, window)
+        page.click('#review-fit')
+        assert page.locator('#review-track .faded').count() == 0
+        page.click('#review-close')
+    # Right after a finish.
+    s = Site(browser, html)
+    s.runs = rivals
+    s.page.goto(site)
+    s.name('Forest')
+    finish(s.page, **run)
+    expect(s.page.locator('#rival')).to_contain_text('Mari')
+    check(s.page)
+    assert not s.named('my_track')
+    s.close()
+    # A stored run fetches its own route, also on a phone.
+    s = Site(browser, html, signed_in=True)
+    s.page.set_viewport_size(dict(width=390, height=844))
+    script = "import {encodeTrack} from './web/track.mjs';console.log(encodeTrack(%s))" % json.dumps(run['track'])
+    s.track = subprocess.run(['node', '--input-type=module', '-e', script], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+    s.runs = rivals + [dict(runner='Me', mine=True, **{k: run[k] for k in ('elapsed', 'splits', 'distance', 'night')})]
+    s.page.goto(site)
+    check(s.page)
+    assert s.page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    assert s.named('my_track') == [dict(course=forest)]
+    # Without the database update everything but the route still works.
+    s.fail['my_track'] = missing
+    s.page.click('#analyse')
+    expect(s.page.locator('#review-note')).to_have_text('The route of this run is not available.')
+    assert len(rows(s.page)[0]) == 9
+    s.close()
+    payload = kept
+
+
 def saving(browser, html):
     global payload
     kept, payload = payload, base64.b64encode(local['payload'].encode('latin1')).decode()
@@ -537,7 +603,7 @@ with tempfile.TemporaryDirectory(dir=root / 'Builds') as folder, sync_playwright
     html = home.read_text(encoding='utf8')
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),
                                  args=['--enable-unsafe-swiftshader'])
-    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, saving, statistics, pending_details:
+    for test in hung_backend, shared_link, before_owner_sql, unpublish, day_and_night, nickname, pending_finish, splits, analysis, saving, statistics, pending_details:
         test(browser, html)
         print(test.__name__, 'passed')
     browser.close()

@@ -38,5 +38,32 @@ export function compare(run,runs=[]){
   const best=Math.min(...[run,...runs.filter(r=>r.mine)].map(total));
   return {rival,size:rivals.length+1,leads:!!rival&&best<total(rival),
     rows:legs(run.splits).map((leg,i)=>({leg,rank:place(others.map(o=>o[i]),leg),behind:rival?leg-others[0][i]:0,
-      time:run.splits[i],place:place(rivals.map(r=>r.splits[i]),run.splits[i])}))};
+      total:rival?run.splits[i]-rival.splits[i]:0,time:run.splits[i],place:place(rivals.map(r=>r.splits[i]),run.splits[i])}))};
+}
+
+const apart=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
+// The part of the track run on each leg, cut at the punch times.
+export function sections(points,splits){
+  const at=t=>{
+    const i=points.findIndex(p=>p.t>=t),b=points[i];
+    if(i<1)return b||points.at(-1);
+    const a=points[i-1],part=(t-a.t)/(b.t-a.t);
+    return {x:a.x+(b.x-a.x)*part,z:a.z+(b.z-a.z)*part,t};
+  };
+  return splits.map((end,i)=>{
+    const from=splits[i-1]??0;
+    return [at(from),...points.filter(p=>p.t>from&&p.t<end),at(end)];
+  });
+}
+// Speed along the straight line of each leg, against the average of the whole run.
+// route: the start, the controls and the finish. lost: milliseconds compared with
+// running the leg at the average speed. worst: up to three legs that lost over 5%.
+export function speeds(splits,route,parts){
+  const straight=splits.map((_,i)=>apart(route[i],route[i+1])),length=straight.reduce((a,b)=>a+b,0);
+  const each=length?splits.at(-1)/length:0;
+  const rows=legs(splits).map((t,i)=>({straight:straight[i],kmh:straight[i]/t*3600,lost:Math.round(t-each*straight[i]),
+    ran:parts?parts[i].slice(1).reduce((d,p,j)=>d+apart(parts[i][j],p),0):null}));
+  const worst=rows.map((r,i)=>i).filter(i=>rows[i].lost>.05*each*rows[i].straight&&rows[i].lost>=100)
+    .sort((a,b)=>rows[b].lost-rows[a].lost).slice(0,3);
+  return {rows,worst,kmh:length/splits.at(-1)*3600};
 }

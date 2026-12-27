@@ -1,7 +1,8 @@
 import {createClient} from '@supabase/supabase-js';
 import {hostedSurvey} from './keskus.mjs';
 import {listMaps,saveMap,removeMap,unpack} from './library.mjs';
-import {trackPath} from './track.mjs';
+import {trackPath,decodeTrack} from './track.mjs';
+import {showReview} from './review.mjs';
 import {showVersion} from './version.mjs';
 import {count,drawReport} from './usage.mjs';
 import {clock,gap,extra,details,compare} from './splits.mjs';
@@ -100,7 +101,7 @@ async function loadRuns(m,again){
     const rows=await rpc('course_splits',{course:m.id});
     if(runs!==next)return;
     next.rows=rows||[];
-    if(selected?.id===m.id)showSplits();
+    if(selected?.id===m.id){showSplits();if($('review').open)refresh()}
   }catch(e){
     // Without courses-owner.sql there is nothing to compare with.
     if(e.code==='PGRST202')return;
@@ -108,16 +109,43 @@ async function loadRuns(m,again){
     throw e;
   }
 }
+// The finished run, or the player's stored one.
+function currentRun(m){
+  const rows=runs?.id===m.id&&runs.rows,fresh=attempt?.id===m.id;
+  return {rows:rows||[],loaded:!!rows,fresh,run:fresh?attempt:rows&&rows.find(r=>r.mine)};
+}
+const runTitle=(run,fresh)=>[fresh?'Your run':'Your best run',time(run.elapsed),daylight(run.night)].filter(Boolean).join(' · ');
+const sheetOf=({image,world})=>({image,width:world.width,height:world.height,route:[world.spawn,...world.controls]});
+// The table opens at once. The map and route follow, because a stored run downloads both.
+let refresh;
+async function analyse(){
+  const m=selected,{run,fresh}=currentRun(m),shown={run,title:runTitle(run,fresh)+' · '+m.name};
+  const show=more=>(refresh=()=>showReview({...shown,runs:currentRun(m).rows,...more}))();
+  show({note:'Loading the map…'});
+  const open=()=>$('review').open&&selected===m&&currentRun(m).run?.elapsed===run.elapsed;
+  let course,points,note='';
+  try{
+    if(fresh&&resultMap?.id===m.id){course=resultMap;points=resultMap.track}
+    else{
+      const [sheet,track]=await Promise.all([coursePayload(m).then(unpack),fresh?run.track:
+        rpc('my_track',{course:m.id}).catch(e=>{if(e.code!=='PGRST202')throw e})]);
+      course=sheetOf(sheet);
+      if(track)points=decodeTrack(track);
+    }
+    if(!points)note='The route of this run is not available.';
+  }catch(e){note='The map or route could not be loaded. '+(e.message||e)}
+  if(open())show({course,points,note});
+}
+$('analyse').onclick=()=>analyse().catch(error);
 function showSplits(){
-  const m=selected,rows=runs?.id===m.id&&runs.rows,fresh=attempt?.id===m.id;
-  const run=fresh?attempt:rows&&rows.find(r=>r.mine);
+  const m=selected,{rows,loaded,fresh,run}=currentRun(m);
   $('splits').hidden=!run?.splits;
   if($('splits').hidden)return;
-  const {rival,size,leads,rows:legs}=compare(run,rows||[]);
+  const {rival,size,leads,rows:legs}=compare(run,rows);
   $('splits-title').textContent=fresh?'Your legs':['Your best run',time(run.elapsed),daylight(run.night)].filter(Boolean).join(' · ');
   $('length').textContent=[run.distance!=null&&'Ran '+run.distance+' m',m.distance>0&&'straight lines '+m.distance+' m',
     run.distance!=null&&m.distance>0&&extra(run.distance,m.distance)].filter(Boolean).join(' · ');
-  let text=rows&&!rival?'No other leg times to compare with yet.':'';
+  let text=loaded&&!rival?'No other leg times to compare with yet.':'';
   if(rival){
     const unknown=fastest?.id===m.id&&fastest.elapsed<Math.min(run.elapsed,...rows.map(r=>r.elapsed));
     const who=[rival.runner,time(rival.elapsed),daylight(rival.night)].filter(Boolean).join(' · ');
@@ -336,7 +364,7 @@ $('run').onclick=async()=>{
     frame=document.createElement('iframe');frame.title=m.name;
     frame.setAttribute('sandbox','allow-scripts allow-pointer-lock');
     frame.srcdoc=GAME_TEMPLATE.replace('__PNG__',()=>image).replace('__WORLD__',()=>JSON.stringify(world).replaceAll('<','\\u003c'));
-    running=m;runningMap={image,width:world.width,height:world.height};
+    running=m;runningMap=sheetOf({image,world});
     $('game').append(frame);$('game').hidden=false;
   }catch(e){error(e)}finally{
     if(starting===start){starting=null;$('run').disabled=false}
