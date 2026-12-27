@@ -412,7 +412,7 @@ $('full').onclick=enterFull;
 // iPhones have no full screen for web pages, only for sites on the home screen.
 $('homescreen').hidden=!phone||document.fullscreenEnabled||matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
 // Choices made in the game, whose sandboxed frame cannot store them.
-const gameOptions={aligned:['0','1'],sound:['0','1'],season:['auto','summer','autumn','winter']};
+const gameOptions={aligned:['0','1'],sound:['0','1']};
 const keptOption=name=>gameOptions[name].find(v=>v===localStorage.getItem(name));
 function closeGame(){
   frame?.remove();frame=null;$('game').hidden=true;$('back').hidden=false;updateBar();leaveFull();

@@ -315,7 +315,9 @@ function flagSite(p,start=false){
  }
  return p;
 }
-let season='summer';
+// The map maker sets the season. Without one it follows the calendar. Speeds never change.
+const season=seasons.includes(world.season)?world.season:seasonNow(new Date(),world.centre?.lat??59);
+setSeason(season);
 const sky=outdoors(scene,camera,level),shadows=sunShadows({sun:sky.sun,renderer,at,level});
 const night=nightRun({scene,camera,renderer,world,at,level,sky,shadows,on:readNight(()=>localStorage),daylight:()=>moodOf(season)}),flakes=drift(scene,camera,renderer);
 const cloth=reflective(new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),night.mood);
@@ -445,19 +447,6 @@ function option(name,on,apply){
   const on=e.target.checked;set(on);
   try{localStorage.setItem('fieldwork-'+name,on?'1':'0')}catch{}
   if(parent!==window)parent.postMessage({type:'course-option',name,on},'*');
- };
-}
-// The same for a list of values.
-function choice(name,apply){
- const list=el(name),known=[...list.options].map(o=>o.value);
- let value=document.body.dataset[name];
- try{value||=localStorage.getItem('fieldwork-'+name)}catch{}
- if(known.includes(value))list.value=value;
- apply(list.value);
- list.onchange=()=>{
-  apply(list.value);
-  try{localStorage.setItem('fieldwork-'+name,list.value)}catch{}
-  if(parent!==window)parent.postMessage({type:'course-option',name,value:list.value},'*');
  };
 }
 option('sound',true,setAudible);
@@ -633,11 +622,6 @@ for(const input of document.querySelectorAll('[name=daylight]')){
  input.checked=input.value===(night.on?'night':'day');
  input.onchange=()=>setLight(input.value);
 }
-// The season follows the calendar unless the player picks one. Speeds never change.
-choice('season',value=>{
- season=seasons.includes(value)?value:seasonNow(new Date(),world.centre?.lat??59);
- setSeason(season);night.set(night.on);frame.compiled=false;stale=true;
-});
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame(t){
  requestAnimationFrame(frame);

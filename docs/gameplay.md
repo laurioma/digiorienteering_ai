@@ -112,8 +112,8 @@ mapped cover. Saved courses without that grid use their movement classes.
 ones. The data only tells conifers from broadleaf trees, so pine or spruce is a
 guess from height and position. Trunk positions and radii come from the data.
 [look.mjs](../web/look.mjs) holds the season, light and wind for all shaders. The
-season follows the calendar and the latitude unless the player picks one on the
-start panel. It changes colours only: speeds, the haze and the size of tree crowns
+map maker picks the season in Fieldwork. Otherwise it follows the calendar and the
+latitude. Players cannot change it. It changes colours only: speeds, the haze and the size of tree crowns
 stay the same, so results are comparable.
 Wind, falling snow and leaves stop for players who ask for reduced motion, and the
 lowest quality level has no wind.
