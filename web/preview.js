@@ -12,6 +12,8 @@ import {chunkGrid,chunkGeometry,jump,noise} from './terrain.mjs';
 import {groundMaterials,fromLand,grain} from './textures.mjs';
 import {plants,groundCover} from './foliage.mjs';
 import {outdoors} from './sky.mjs';
+import {air,moodOf,seasons,seasonNow,setSeason,weathered} from './look.mjs';
+import {drift} from './drift.mjs';
 import {sunShadows} from './shadows.mjs';
 import {nightRun,reflective,readNight,saveNight} from './night.mjs';
 import {woodland} from './woodland.mjs';
@@ -59,7 +61,7 @@ function at(x,z){
 // depend on what follows, and their trunks are solid.
 let seed=g?.cols===501&&g.rows===501?jump(9,510*510):jump(9,(g?.cols||2)*(g?.rows||2));
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
-const mat=new T.MeshLambertMaterial({flatShading:true});
+const mat=weathered(new T.MeshLambertMaterial({flatShading:true}),'things',.8);
 const batches=new Map(), dummy=new T.Object3D();
 function add(key,geo,x,y,z,w,h,d,c,rot=0,tilt=0){
  if(key==='growth'){
@@ -166,7 +168,7 @@ function buildingModel(faces){
  }
  return vertices.length>before;
 }
-const facade=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+const facade=weathered(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'facade',.95);
 const limits=barriers(world);
 const housing=architecture({add,box,at,scene});
 waterways({world,scene,at,add,rock});
@@ -312,8 +314,10 @@ function flagSite(p,start=false){
  }
  return p;
 }
-const sky=outdoors(scene,camera),shadows=sunShadows({sun:sky.sun,renderer,at,level});
-const night=nightRun({scene,camera,renderer,world,at,level,sky,shadows,on:readNight(()=>localStorage)});
+// evening: a low sun. For the leaderboard an evening run is a day run.
+let evening=false,season='summer';
+const sky=outdoors(scene,camera,level),shadows=sunShadows({sun:sky.sun,renderer,at,level});
+const night=nightRun({scene,camera,renderer,world,at,level,sky,shadows,on:readNight(()=>localStorage),daylight:()=>moodOf(season,evening?'evening':'day')}),flakes=drift(scene,camera,renderer);
 const cloth=reflective(new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),night.mood);
 const flags=[flagSite(spawn,true),...controls.map(p=>flagSite(p))];
 for(const [number,{x,z}] of flags.entries()){
@@ -435,6 +439,19 @@ function option(name,on,apply){
   const on=e.target.checked;set(on);
   try{localStorage.setItem('fieldwork-'+name,on?'1':'0')}catch{}
   if(parent!==window)parent.postMessage({type:'course-option',name,on},'*');
+ };
+}
+// The same for a list of values.
+function choice(name,apply){
+ const list=el(name),known=[...list.options].map(o=>o.value);
+ let value=document.body.dataset[name];
+ try{value||=localStorage.getItem('fieldwork-'+name)}catch{}
+ if(known.includes(value))list.value=value;
+ apply(list.value);
+ list.onchange=()=>{
+  apply(list.value);
+  try{localStorage.setItem('fieldwork-'+name,list.value)}catch{}
+  if(parent!==window)parent.postMessage({type:'course-option',name,value:list.value},'*');
  };
 }
 option('aligned',true,on=>{aligned=on;document.body.classList.toggle('aligned',on);if(active)following?showLeg():positionMap()});
@@ -598,13 +615,19 @@ function setLevel(name){
  if(name===level.name)return;
  level=levels[name];uniforms.detail.value=level.detail;resize();
 }
-function setNight(on){
- night.set(on);saveNight(()=>localStorage,on);frame.compiled=false;stale=true;
+function setLight(value){
+ evening=value==='evening';night.set(value==='night');saveNight(()=>localStorage,night.on);frame.compiled=false;stale=true;
 }
 for(const input of document.querySelectorAll('[name=daylight]')){
- input.checked=(input.value==='night')===night.on;
- input.onchange=()=>setNight(input.value==='night');
+ input.checked=input.value===(night.on?'night':'day');
+ input.onchange=()=>setLight(input.value);
 }
+// The season follows the calendar unless the player picks one. Speeds never change.
+choice('season',value=>{
+ season=seasons.includes(value)?value:seasonNow(new Date(),world.centre?.lat??59);
+ setSeason(season);night.set(night.on);frame.compiled=false;stale=true;
+});
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame(t){
  requestAnimationFrame(frame);
  const elapsed=t-last,steps=frameSteps(elapsed/1000),followed=frame.drawn;last=t;frame.drawn=false;
@@ -622,7 +645,10 @@ function frame(t){
  if(turnNow()!==turned)positionMap();
  camera.position.set(x,at(x,z)+1.72,-z);camera.rotation.set(pitch,-yaw,0,'YXZ');
  const pose=[x,z,yaw,pitch,innerWidth,innerHeight].join();
- if(frame.pose!==pose||stale){
+ // Wind and snowfall go on while the runner stands still, at half the frame rate.
+ const lively=active&&!reading&&level.wind&&!calm;
+ if(frame.pose!==pose||stale||lively&&t-frame.at>30){
+  frame.at=t;air.time.value=t/1000;air.wind.value=lively?1:0;
   const times=active&&!reading&&followed?meter.add(elapsed):null;
   if(times)setLevel(adjustLevel(level.name,times));
   frame.pose=pose;frame.drawn=true;
@@ -630,7 +656,7 @@ function frame(t){
   for(const {mesh,x:u,z:v,radius} of cells)mesh.visible=Math.hypot(u-x,v-z)<level.reach+radius;
   const building=terrainNear(x,z);
   flora.update(x,z,level);cover.update(x,z,level);
-  sky.update();night.update(x,z,level);
+  sky.update();night.update(x,z,level);flakes.update(!calm,night.on);
   stale=shadows.update(x,z,level,Math.min(.1,elapsed/1000))||building;
   // Start every shader at once, so the driver can build them side by side.
   if(!frame.compiled){frame.compiled=true;renderer.compile(scene,camera)}

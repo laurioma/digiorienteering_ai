@@ -43,10 +43,12 @@ with sync_playwright() as pw:
     game.locator('#start').click()
     page.keyboard.press('m')
     game.locator('#aligned').uncheck()
+    game.locator('#season').evaluate("e=>{e.value='autumn';e.onchange()}")
     page.click('#back')
     page.click('#run')
     game.locator('#aligned').wait_for(state='attached')
     assert not game.locator('#aligned').is_checked()
+    assert game.locator('#season').input_value() == 'autumn'
     page.click('#back')
     page.click('nav a[href="studio/"]')
     page.wait_for_selector('#objects:not(:empty)')

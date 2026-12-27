@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {noise} from './terrain.mjs';
+import {air,weathered} from './look.mjs';
 
 // Tree shapes use unit height and unit crown radius with the trunk base at zero.
 function shape(){
@@ -109,29 +110,51 @@ function tuft(){
  }
  return finish();
 }
+// How far the wind moves each kind of plant, by its height above the ground. The trunk
+// uses the same rule as the crown, so they stay together.
+const sway={leaf:['transformed.y','span.y*.012*lift*lift'],needle:['transformed.y','span.y*.009*lift*lift'],bark:['transformed.y*.8+.37','span.y*.013*lift*lift'],
+ bush:['max(0.,transformed.y+.5)','span.y*.05*lift'],grass:['transformed.y','span.y*.4*lift']};
+// Colours of autumn and winter, applied after the usual colour. Bare crowns keep their
+// size, so nobody sees further in winter.
+const turning={
+ leaf:`if(autumn>0.||snow>0.){
+ float tone=clamp(max(vColor.g,vColor.r)*2.1,.45,1.3)*(.5+.85*leaves);
+ vec3 fall=mix(mix(vec3(.74,.45,.06),vec3(.66,.24,.03),smoothstep(.4,.7,vTurn)),vec3(.42,.1,.04),smoothstep(.82,.94,vTurn));
+ diffuseColor.rgb=mix(diffuseColor.rgb,fall*tone,autumn*smoothstep(.05,.2,vTurn));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.23,.21)*tone,snow);
+}`,
+ bush:'diffuseColor.rgb=mix(mix(diffuseColor.rgb,vec3(.4,.23,.07)*(.45+leaves),autumn*.75*vTurn),vec3(.25,.2,.17)*(.45+leaves),snow*.8);',
+ grass:'diffuseColor.rgb=mix(mix(diffuseColor.rgb,vec3(.5,.38,.17),autumn*.6),vec3(.66,.64,.56),snow*.8);'
+};
 // Leaves break up near the camera. The pattern fades into plain colour with distance.
 export function foliageMaterial(tile,kind){
- const reach={value:180},leafy=kind!=='bark'&&kind!=='grass',material=new T.MeshLambertMaterial({vertexColors:true,side:kind==='bark'?T.FrontSide:T.DoubleSide,shadowSide:T.DoubleSide});
+ const reach={value:180},leafy=kind!=='bark'&&kind!=='grass',tree=kind==='leaf'||kind==='needle',material=new T.MeshLambertMaterial({vertexColors:true,side:kind==='bark'?T.FrontSide:T.DoubleSide,shadowSide:T.DoubleSide});
  material.userData.reach=reach;
  material.onBeforeCompile=shader=>{
-  shader.uniforms.reach=reach;shader.uniforms.tile=tile;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float reach;varying vec2 vLeaf;varying float vAway;')
+  Object.assign(shader.uniforms,air,{reach,tile});
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float reach,time,wind;varying vec2 vLeaf;varying float vAway,vTurn;')
    .replace('#include <begin_vertex>',`#include <begin_vertex>
 vec3 rooted=(modelMatrix*instanceMatrix[3]).xyz;
 vAway=distance(rooted.xz,cameraPosition.xz);
 transformed*=1.-smoothstep(reach*.82,reach,vAway);
+vTurn=fract(sin(dot(floor(rooted.xz*2.),vec2(12.9898,78.233)))*43758.5453);
+if(wind>0.){
+ vec3 span=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+ float lift=${sway[kind][0]},gust=wind*(.6+.4*sin(time*.31+rooted.x*.021-rooted.z*.017));
+ transformed.xz+=gust*${sway[kind][1]}*vec2(sin(time*1.3+rooted.x*.17+rooted.z*.11),.6*cos(time*1.07+rooted.z*.19))/span.xz;
+}
 vec4 leafed=instanceMatrix*vec4(transformed,1.);
 vLeaf=${leafy?'vec2(leafed.x+leafed.z*.61,leafed.y*.9-leafed.z*.43)*.42':'vec2((leafed.x+leafed.z)*1.4,leafed.y*.22)'};`);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D tile;varying vec2 vLeaf;varying float vAway;')
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D tile;uniform float snow,autumn;varying vec2 vLeaf;varying float vAway,vTurn;')
    .replace('#include <map_fragment>',leafy?`
 float leaves=texture2D(tile,vLeaf).b;
-${kind==='leaf'?'if(leaves<.36*(1.-smoothstep(8.,38.,vAway)))discard;':''}
-diffuseColor.rgb*=.55+.9*leaves;`:'diffuseColor.rgb*=.6+.8*texture2D(tile,vLeaf).a;');
+${tree?`float thin=${kind==='leaf'?'snow':'0.'};if(leaves<mix(.36,.56,thin)*(1.-smoothstep(8.,mix(38.,90.,thin),vAway)))discard;`:''}
+diffuseColor.rgb*=.55+.9*leaves;`:'diffuseColor.rgb*=.6+.8*texture2D(tile,vLeaf).a;')
+   .replace('#include <color_fragment>','#include <color_fragment>\n'+(turning[kind]||''));
   // Both sides of a blade take the light of the ground they stand on.
   if(kind==='grass'||kind==='bush')shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');
  };
- material.customProgramCacheKey=()=>'foliage'+kind;
- return material;
+ return weathered(material,'foliage-'+kind,{leaf:.5,needle:.85,bark:0,bush:.75,grass:.5}[kind]);
 }
 
 // One instanced mesh for each shape and distance level. Only plants near the runner
@@ -211,9 +234,9 @@ export function scatter(scene,size=32){
 }
 
 export function plants(scene,tile){
- const place=scatter(scene),leaf=foliageMaterial(tile,'leaf'),bark=foliageMaterial(tile,'bark'),low=foliageMaterial(tile,'bush');
+ const place=scatter(scene),leaf=foliageMaterial(tile,'leaf'),needle=foliageMaterial(tile,'needle'),bark=foliageMaterial(tile,'bark'),low=foliageMaterial(tile,'bush');
  const trees=l=>[...l.near,l.reach];
- for(const [name,make] of Object.entries(kinds))place.kind(name,make(),leaf,trees,true);
+ for(const [name,make] of Object.entries(kinds))place.kind(name,make(),['spruce','fir','pine','flat'].includes(name)?needle:leaf,trees,true);
  place.kind('trunk',[trunk(8),trunk(5),trunk(3)],bark,trees,true);
  place.kind('pineTrunk',[trunk(8,true),trunk(5,true),trunk(3,true)],bark,trees,true);
  place.kind('bush',bush(),low,l=>[l.shrubs*.45,l.shrubs]);

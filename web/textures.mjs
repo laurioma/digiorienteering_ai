@@ -1,3 +1,4 @@
+import {air,weathered} from './look.mjs';
 import * as T from 'three';
 import {noise} from './terrain.mjs';
 
@@ -101,7 +102,7 @@ export function shadeMap(world,cols,rows){
  const {width:W,height:H,land,canopy}=world,shade=new Float32Array(cols*rows).fill(1);
  for(const {x,z,crown,height} of world.trees){
   if(!crown)continue;
-  const u=(x-height*.13)*cols/W,v=(z-height*.08)*rows/H;
+  const u=(x+height*.03)*cols/W,v=(z+height*.1)*rows/H;
   const r=Math.max(1,crown*.7*cols/W);
   for(let j=Math.max(0,Math.floor(v-r));j<=Math.min(v+r,rows-1);j++)
    for(let i=Math.max(0,Math.floor(u-r));i<=Math.min(u+r,cols-1);i++){
@@ -149,13 +150,13 @@ export function groundMaterials(world,renderer,level){
    shadeMap:{value:texture(baked,cols,rows,T.RedFormat,false,renderer)},
    extent:{value:new T.Vector2(world.width,world.height)}});
   soil.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,uniforms);
+   Object.assign(shader.uniforms,uniforms,air);
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vGround;')
     .replace('#include <begin_vertex>','#include <begin_vertex>\nvGround=vec2(position.x,-position.z);');
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
 varying vec2 vGround;
 uniform sampler2D tileA,tileB,splatA,splatB,shadeMap;
-uniform vec3 tones[24];uniform vec2 extent;uniform int detail;`)
+uniform vec3 tones[24];uniform vec2 extent;uniform int detail;uniform float snow,autumn;`)
     .replace('#include <map_fragment>',`
 vec4 da=texture2D(tileA,vGround*.27),db=texture2D(tileB,vGround*.27);
 vec4 patches=vec4(.5);
@@ -176,19 +177,30 @@ for(int i=0;i<4;i++){
  if(wa[i]>.004)soil+=wa[i]*mix(mix(tones[i*3],tones[i*3+1],da[i]),tones[i*3+2],blotch*(1.-da[i]*.6));
  if(wb[i]>.004)soil+=wb[i]*mix(mix(tones[i*3+12],tones[i*3+13],db[i]),tones[i*3+14],blotch*(1.-db[i]*.6));
 }
+soil/=total;
+if(autumn>0.){
+ float grown=(wa.r+wa.g+wa.b)/total,litter=wa.r/total*smoothstep(.4,.62,da.r*.6+patches.b*.4);
+ soil*=mix(vec3(1.),vec3(1.2,.95,.66),autumn*grown);
+ soil=mix(soil,vec3(.33,.155,.04)*(.6+.8*da.r),autumn*.6*litter);
+}
+if(snow>0.){
+ // Used ground is trodden or cleared, so paths stay as clear as in summer.
+ float cover=(dot(wa,vec4(.86,.97,.92,.94))+dot(wb,vec4(.24,.4,.3,.8))+wet*.4)/total;
+ soil=mix(soil,vec3(.78,.84,.92)*(.84+.3*da.g),snow*cover);
+}
 float shade=texture2D(shadeMap,vGround/extent).r;
-diffuseColor.rgb*=soil/total*pow(shade,1.45)*(.88+.28*patches.a);`);
+diffuseColor.rgb*=soil*pow(shade,1.45-.7*snow)*(.88+.28*patches.a);`);
   };
- }else soil=plain();
+ }else soil=weathered(plain(),'plain',.95);
  // Road strips keep their mapped colour. The attribute picks a detail channel.
  const road=plain();
  road.side=T.DoubleSide;
  road.polygonOffset=true;road.polygonOffsetFactor=road.polygonOffsetUnits=-2;
  road.onBeforeCompile=shader=>{
-  Object.assign(shader.uniforms,uniforms);
+  Object.assign(shader.uniforms,uniforms,air);
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 strip;varying vec4 vRoad;')
    .replace('#include <begin_vertex>','#include <begin_vertex>\nvRoad=vec4(position.x,-position.z,strip);');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vRoad;uniform sampler2D tileB;')
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vRoad;uniform sampler2D tileB;uniform float snow;')
    .replace('#include <map_fragment>',`
 if(vRoad.w>=0.){
  vec4 grain=texture2D(tileB,vRoad.xy*.31);
@@ -197,7 +209,8 @@ if(vRoad.w>=0.){
  // Trodden edges are uneven. Asphalt keeps a clean kerb.
  if(kind>0&&abs(vRoad.z)>.74+.4*grain.b)discard;
  diffuseColor.rgb*=.62+.76*value;
-}`);
+}`)
+   .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.75,.8),snow*(vRoad.w<0.?.45:.2));');
  };
  return {soil,road,uniforms,shadeAt,tint:values?0:0x899954};
 }

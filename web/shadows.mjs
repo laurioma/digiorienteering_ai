@@ -1,10 +1,16 @@
 import * as T from 'three';
 
-// The sun and its shadow camera keep one direction, so moving by whole texels
+// During a run the sun and its shadow camera keep one direction, so moving by whole texels
 // leaves every static shadow exactly where it was.
-export const sunDirection=new T.Vector3(45,50,-30).normalize();
-const right=new T.Vector3().crossVectors(new T.Vector3(0,1,0),sunDirection).normalize();
-const up=new T.Vector3().crossVectors(sunDirection,right);
+export const sunDirection=new T.Vector3();
+const right=new T.Vector3(),up=new T.Vector3();
+// Compass direction and height of the sun in degrees. North is -z.
+export function aimSun(direction,height){
+ const a=direction*Math.PI/180,h=height*Math.PI/180;
+ sunDirection.set(Math.sin(a)*Math.cos(h),Math.sin(h),-Math.cos(a)*Math.cos(h));
+ right.crossVectors(new T.Vector3(0,1,0),sunDirection).normalize();up.crossVectors(sunDirection,right);
+}
+aimSun(205,46);
 export function snapToTexel(p,texel){
  const v=new T.Vector3(p.x,p.y,p.z);
  const a=Math.round(v.dot(right)/texel)*texel,b=Math.round(v.dot(up)/texel)*texel,c=v.dot(sunDirection);
@@ -49,14 +55,17 @@ float sunShadow(sampler2D depths,vec2 size,float strength,float bias,float soft,
 
 // Shadows follow the runner in whole steps. The map is only redrawn after a step.
 export function sunShadows({sun,renderer,at,level}){
- if(!level.shadow)return {enable(){},update:()=>false};
+ if(!level.shadow)return {enable(){},turn(){},update:()=>false};
  softShadows(T.ShaderChunk);
- const view=sun.shadow.camera,follow=shadowTracker(level.radius,level.shadow);
+ const view=sun.shadow.camera;
+ let follow=shadowTracker(level.radius,level.shadow);
  renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;
  sun.shadow.mapSize.set(level.shadow,level.shadow);sun.shadow.radius=level.soft;
  sun.shadow.bias=-.0006;sun.shadow.normalBias=.06;
  Object.assign(view,{left:-level.radius,right:level.radius,top:level.radius,bottom:-level.radius,near:1,far:260});
  let fade=1;
+ const size=level;
+ function turn(){follow=shadowTracker(size.radius,size.shadow);renderer.shadowMap.needsUpdate=true}
  function enable(on){sun.castShadow=on;renderer.shadowMap.needsUpdate=true}
  enable(true);
  // A lower quality level fades the shadows out. Returns true while that lasts.
@@ -72,5 +81,5 @@ export function sunShadows({sun,renderer,at,level}){
   }
   return fade!==target;
  }
- return {enable,update};
+ return {enable,turn,update};
 }

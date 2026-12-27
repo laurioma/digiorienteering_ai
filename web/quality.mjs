@@ -1,9 +1,9 @@
 const names=['high','medium','low'];
 // Every level draws the same mapped objects. Only decoration, light and resolution differ.
 export const levels={
- high:{name:'high',ratio:2,shadow:2048,radius:58,soft:2,reach:180,near:[46,105],shrubs:95,tufts:26,detail:2,lamps:6,tile:512},
- medium:{name:'medium',ratio:1.5,shadow:1024,radius:42,soft:1,reach:180,near:[30,80],shrubs:65,tufts:13,detail:1,lamps:4,tile:256},
- low:{name:'low',ratio:1,shadow:0,radius:0,soft:1,reach:140,near:[16,50],shrubs:36,tufts:0,detail:0,lamps:2,tile:256}
+ high:{name:'high',ratio:2,shadow:2048,radius:58,soft:2,reach:180,near:[46,105],shrubs:95,tufts:26,detail:2,lamps:6,tile:512,wind:1},
+ medium:{name:'medium',ratio:1.5,shadow:1024,radius:42,soft:1,reach:180,near:[30,80],shrubs:65,tufts:13,detail:1,lamps:4,tile:256,wind:1},
+ low:{name:'low',ratio:1,shadow:0,radius:0,soft:1,reach:140,near:[16,50],shrubs:36,tufts:0,detail:0,lamps:2,tile:256,wind:0}
 };
 // Browsers may hide any of these hints. Unknown phones start at medium at most.
 export function chooseLevel({gpu='',cores,memory,touch=false,shortSide=Infinity}={}){

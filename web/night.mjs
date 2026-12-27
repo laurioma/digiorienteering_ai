@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {day} from './sky.mjs';
+import {aimSun} from './shadows.mjs';
 
 export const lampReach=75;
 // Nearest lamps with their strength. A lamp has faded out by the time it leaves the pool.
@@ -17,7 +17,7 @@ export function saveNight(storage,on){
 }
 const dark={sky:0x03060f,fog:0x070c14,density:.012,stars:1,hemisphere:[0x6d86b4,0x2b3331,.3],sun:[0x9db6e6,.16]};
 
-export function nightRun({scene,camera,renderer,world,at,level,sky,shadows,on}){
+export function nightRun({scene,camera,renderer,world,at,level,sky,shadows,on,daylight}){
  const mood={value:0},lamps=(world.fixtures||[]).filter(f=>f.kind==='street_lamp').map(({x,z})=>({x:x+1,y:at(x,z)+5,z}));
  // The lamp sits just above the eyes, so close objects still show some shape.
  const head=new T.SpotLight(0xfff0d8,14,110,.72,.95,.7);
@@ -40,7 +40,9 @@ gl_FragColor=vec4(vec3(1.,.72,.38)*(a*a*.55+smoothstep(.16,.05,d)*.6)*glow,1.);}
  }
  function set(value){
   on=value;mood.value=on?1:0;
-  sky.paint(on?dark:day);shadows.enable(!on);
+  const light=daylight();
+  if(!on)aimSun(light.sun[2],light.sun[3]);
+  sky.paint(on?dark:light);shadows.turn();shadows.enable(!on);
   head.visible=on;for(const l of pool)l.visible=on;
   if(bulbs)bulbs.visible=halos.visible=on;
  }

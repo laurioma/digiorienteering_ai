@@ -412,7 +412,8 @@ $('full').onclick=enterFull;
 // iPhones have no full screen for web pages, only for sites on the home screen.
 $('homescreen').hidden=!phone||document.fullscreenEnabled||matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
 // Choices made in the game, whose sandboxed frame cannot store them.
-const gameOptions=['aligned'];
+const gameOptions={aligned:['0','1'],season:['auto','summer','autumn','winter']};
+const keptOption=name=>gameOptions[name].find(v=>v===localStorage.getItem(name));
 function closeGame(){
   frame?.remove();frame=null;$('game').hidden=true;$('back').hidden=false;updateBar();leaveFull();
 }
@@ -443,7 +444,7 @@ $('run').onclick=async()=>{
     if(!/^[a-zA-Z0-9+/]+=*$/.test(image))throw Error('Invalid map image');
     frame=document.createElement('iframe');frame.title=m.name;
     frame.setAttribute('sandbox','allow-scripts allow-pointer-lock');
-    frame.srcdoc=GAME_TEMPLATE.replace('<body>','<body'+gameOptions.map(name=>{const on=localStorage.getItem(name);return on?' data-'+name+'="'+(on==='1'?1:0)+'"':''}).join('')+'>').replace('__PNG__',()=>image).replace('__WORLD__',()=>JSON.stringify(world).replaceAll('<','\\u003c'));
+    frame.srcdoc=GAME_TEMPLATE.replace('<body>','<body'+Object.keys(gameOptions).map(name=>keptOption(name)?' data-'+name+'="'+keptOption(name)+'"':'').join('')+'>').replace('__PNG__',()=>image).replace('__WORLD__',()=>JSON.stringify(world).replaceAll('<','\\u003c'));
     running=m;runningMap=sheetOf({image,world});
     $('game').append(frame);$('game').hidden=false;
   }catch(e){error(e)}finally{
@@ -454,7 +455,11 @@ $('run').onclick=async()=>{
 window.addEventListener('message',e=>{
   if(!frame||e.source!==frame.contentWindow)return;
   if(e.data?.type==='course-exit')return closeGame();
-  if(e.data?.type==='course-option')return void(gameOptions.includes(e.data.name)&&localStorage.setItem(e.data.name,e.data.on===true?'1':'0'));
+  if(e.data?.type==='course-option'){
+    const {name,on,value=on?'1':'0'}=e.data;
+    if(Object.hasOwn(gameOptions,name)&&gameOptions[name].includes(value))localStorage.setItem(name,value);
+    return;
+  }
   if(e.data?.type==='course-ready'){$('back').hidden=phone;return updateBar()}
   const place={course:running.created?'private':running.id,member:member()};
   if(e.data?.type==='course-started')return count('run',{...place,night:e.data.night===true});

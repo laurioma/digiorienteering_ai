@@ -1,3 +1,4 @@
+import {air,weathered} from './look.mjs';
 import * as T from 'three';
 
 // Architectural detail is illustrative. Surveyed building surfaces remain intact.
@@ -56,7 +57,7 @@ export function architecture({add,box,at,scene}){
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(roofs,3));
   geo.computeVertexNormals();
-  scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({color:0x914e39,side:T.DoubleSide})));
+  scene.add(new T.Mesh(geo,weathered(new T.MeshLambertMaterial({color:0x914e39,side:T.DoubleSide}),'roof',.96)));
  }
  return {building,flush};
 }
@@ -103,5 +104,22 @@ export function waterways({world,scene,at,add,rock}){
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
  geo.computeVertexNormals();
- scene.add(new T.Mesh(geo,new T.MeshPhongMaterial({color:0x398798,specular:0xa8e5ee,shininess:25,side:T.DoubleSide})));
+ const water=new T.MeshPhongMaterial({color:0x2f7488,specular:0xbfe9ee,shininess:60,side:T.DoubleSide});
+ water.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,air);
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWater;')
+   .replace('#include <begin_vertex>','#include <begin_vertex>\nvWater=position.xz;');
+  // Small waves tilt the surface. It mirrors the haze at flat angles and freezes in winter.
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vWater;uniform float time,snow;')
+   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+vec2 w=vWater;
+vec2 slope=vec2(cos(w.x*2.3+w.y*.7+time*1.5)+.7*cos(w.x*5.1-w.y*3.3-time*2.3),cos(w.y*2.9-w.x*.9-time*1.2)+.7*cos(w.y*4.7+w.x*3.9+time*2.));
+normal=normalize(normal+(viewMatrix*vec4(slope.x,0.,slope.y,0.)).xyz*.085*(1.-snow)*(1.-smoothstep(20.,90.,length(vViewPosition))));
+float flat_=1.-abs(dot(normalize(vViewPosition),normal));
+#ifdef USE_FOG
+diffuseColor.rgb=mix(diffuseColor.rgb,fogColor*.8,.62*flat_*flat_*flat_);
+#endif
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.66,.74)*(.9+.14*sin(w.x*1.7)*sin(w.y*2.1)),snow*.8);`);
+ };
+ scene.add(new T.Mesh(geo,water));
 }

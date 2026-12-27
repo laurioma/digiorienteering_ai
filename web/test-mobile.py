@@ -245,6 +245,8 @@ with sync_playwright() as pw:
     assert page.locator("#track path").first.get_attribute("d").startswith("M50 50 L")
     page.locator("[name=daylight][value=day]").focus()
     page.keyboard.press("ArrowRight")
+    expect(page.locator("[name=daylight][value=evening]")).to_be_checked()
+    page.keyboard.press("ArrowRight")
     expect(page.locator("[name=daylight][value=night]")).to_be_checked()
     page.locator("#start").click()
     expect(page.locator("#panel")).to_be_hidden()
