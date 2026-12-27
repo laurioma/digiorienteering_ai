@@ -47,7 +47,8 @@ its times.
 
 ## Reading the statistics
 
-An administrator sees **Admin** at the top of the homepage. It opens a page with the
+An administrator sees **Admin** at the top of the homepage, or opens `/admin/` and
+signs in there. It is a page with the
 statistics and the results, where a false time can be deleted and a rude name changed. It
 also sets the order of the maps.
 The database checks the account for every request. After running

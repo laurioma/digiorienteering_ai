@@ -157,7 +157,7 @@ player completed a run legitimately.
   for this project, `https://sxkxjdkxcenhxagwqdmu.supabase.co/auth/v1/callback`.
   Enter the client ID and secret in the Supabase Google provider settings.
 - Verify the Supabase site URL and redirect allowlist include the game
-  homepage `https://laurioma.github.io/digiorienteering_ai/`. Allow
+  homepage `https://digiorienteering.net/`. The old github.io address redirects there. Allow
   `http://127.0.0.1:5181/` separately for local tests.
 - Pages uses a public project URL and publishable key with repository variable
   overrides. Local builds read `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`

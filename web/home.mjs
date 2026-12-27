@@ -506,6 +506,10 @@ async function init(){
     user=session.data.session?.user;
     $('login').hidden=false;
     if(member())$('login').textContent='Sign out';
+    // Someone who signed in from the admin page goes back there.
+    const admin='admin:'+location.pathname,back=sessionStorage.getItem(admin);
+    sessionStorage.removeItem(admin);
+    if(back&&member())return location.replace('admin/');
     const remote=await rpc('course_list');
     maps=maps.filter(l=>!remote.some(m=>m.id===l.id)).concat(remote);
     loading=false;tell('');

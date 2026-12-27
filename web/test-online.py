@@ -708,9 +708,30 @@ def admin(browser, html):
     # Only administrators see the link. The page explains itself to everyone else.
     s = Site(browser, html)
     s.page.goto(site + 'admin/')
-    expect(s.page.locator('#notice')).to_have_text('Sign in with Google on the map browser first, then come back.')
+    expect(s.page.locator('#notice')).to_have_text('Sign in with Google to open this page.')
     expect(s.page.locator('#page')).to_be_hidden()
     assert not s.calls
+    # Google returns to the homepage. A signed-in player continues to the admin page, once.
+    reply, asked = s.reply, []
+    def google(route, name):
+        if name == 'authorize':
+            asked.append(route.request.url)
+            return route.fulfill(body='Google')
+        reply(route, name)
+    s.reply = google
+    s.page.click('#login')
+    s.page.wait_for_url('https://backend.test/**')
+    assert 'redirect_to=https%3A%2F%2Fcourses.test%2F&' in asked[0] + '&', asked
+    s.page.goto(site)
+    s.name('Forest')
+    assert s.page.url.startswith(site + '?')
+    s.page.evaluate("v=>{localStorage.setItem('orienteering-/',v);sessionStorage.setItem('admin:/','1')}", json.dumps(session))
+    s.page.reload()
+    s.page.wait_for_url(site + 'admin/')
+    s.page.goto(site)
+    s.name('Forest')
+    s.page.wait_for_timeout(200)
+    assert s.page.url.startswith(site + '?')
     s.close()
     s = Site(browser, html, signed_in=True)
     page = s.page

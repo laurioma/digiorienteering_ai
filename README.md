@@ -1,6 +1,6 @@
 # Digital Orienteering · Map browser and Fieldwork
 
-[Map browser](https://laurioma.github.io/digiorienteering_ai/) · [Fieldwork](https://laurioma.github.io/digiorienteering_ai/studio/) · [Offline studio](Fieldwork.html) · [Hosting guide](deploy/README.md)
+[Map browser](https://digiorienteering.net/) · [Fieldwork](https://digiorienteering.net/studio/) · [Offline studio](Fieldwork.html) · [Hosting guide](deploy/README.md)
 
 Choose a course in the map browser and run in 3D as a guest. To make a course,
 open **Fieldwork**, select an OpenStreetMap area and place the start, controls and finish.

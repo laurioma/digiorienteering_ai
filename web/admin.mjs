@@ -4,7 +4,8 @@ import {clock} from './splits.mjs';
 
 const $=id=>document.getElementById(id),shown=100;
 // The session of the homepage, one folder up.
-const db=SERVICE_URL&&PUBLIC_KEY?createClient(SERVICE_URL,PUBLIC_KEY,{auth:{flowType:'pkce',storageKey:'orienteering-'+new URL('../',location.href).pathname}}):null;
+const home=new URL('../',location.href);
+const db=SERVICE_URL&&PUBLIC_KEY?createClient(SERVICE_URL,PUBLIC_KEY,{auth:{flowType:'pkce',storageKey:'orienteering-'+home.pathname}}):null;
 let results=[],asked=0;
 const tell=e=>{$('notice').textContent=e.message||String(e)};
 async function rpc(name,args={}){
@@ -92,6 +93,12 @@ function showResults(){
   }));
   $('more').textContent=!found.length?'No results.':found.length>shown?'The newest '+shown+' of '+found.length+'. Search to find others.':'';
 }
+// Google returns to the homepage, which is an accepted address and sends the player on here.
+$('login').onclick=async()=>{
+  sessionStorage.setItem('admin:'+home.pathname,'1');
+  const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:home.href}});
+  if(error)tell(error);
+};
 $('find').oninput=showResults;
 $('period').onchange=()=>loadReport().catch(tell);
 async function init(){
@@ -99,7 +106,7 @@ async function init(){
   const {data,error}=await db.auth.getSession();
   if(error)throw error;
   const user=data.session?.user;
-  if(!user||user.is_anonymous)throw Error('Sign in with Google on the map browser first, then come back.');
+  if(!user||user.is_anonymous){$('login').hidden=false;throw Error('Sign in with Google to open this page.')}
   try{await loadReport();await loadMaps();await loadResults()}
   catch(e){throw e.code==='PGRST202'?Error('Run the current courses-owner.sql in Supabase first.'):e}
   $('notice').textContent='';$('page').hidden=false;

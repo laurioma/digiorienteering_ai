@@ -1,6 +1,6 @@
 # Host Fieldwork
 
-[GitHub Pages](https://laurioma.github.io/digiorienteering_ai/) serves the
+[GitHub Pages](https://digiorienteering.net/) serves the
 map browser at the project root. Fieldwork lives at /studio/, the admin page at /admin/, and /play/ redirects home.
 
 The [Pages workflow](../.github/workflows/pages.yml) runs the JavaScript and
@@ -33,7 +33,7 @@ so players can save times with just a name. For publishing maps, enable
 [Google login](https://supabase.com/docs/guides/auth/social-login/auth-google).
 Configure the Google web client with the callback URL shown by Supabase.
 Keep the Google client secret in Supabase. Set the Supabase site URL and
-allowed redirect URL to `https://laurioma.github.io/digiorienteering_ai/`
+allowed redirect URL to `https://digiorienteering.net/`
 and allow `http://127.0.0.1:5181/` for local tests.
 
 The Pages workflow defaults to the existing public project. For a different
